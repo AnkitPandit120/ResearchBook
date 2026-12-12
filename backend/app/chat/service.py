@@ -1,0 +1,386 @@
+"""Luồng chat: truy xuất nguồn -> gọi AI (stream) -> SSE về trình duyệt -> lưu DB.
+
+Thứ tự event SSE gửi về client:
+    start     {message_id, user_message_id, model_id, model_label, provider, reasoning_level,
+               supports_reasoning, retrieval: {mode, reason, source_count, chunk_count},
+               context: {...ước lượng token, cảnh báo context window...}}
+    thinking  {text}                        (0..n lần - tóm tắt suy luận, nếu model trả về)
+    token     {text}                        (0..n lần)
+    citations {citations: [...], invalid: [...]}   (sau khi trả lời xong)
+    suggestions {questions: ["...", "...", "..."]}   (3 câu hỏi gợi ý, có thể rỗng)
+    usage     {input_tokens, output_tokens, thinking_tokens?, cached_input_tokens?}
+    done      {message_id, status: "done", finish_reason}
+hoặc khi lỗi:
+    error     {code, message, message_id, retry_with_other_model, alternatives: [...]}
+
+Phần suy luận được lưu riêng (messages.thinking) để xem lại, KHÔNG được gửi lại cho AI ở
+các lượt sau và KHÔNG được dùng để tìm trích dẫn (trích dẫn chỉ lấy từ câu trả lời).
+
+Huỷ giữa chừng: khi client ngắt kết nối, Starlette huỷ việc gửi luồng -> CancelledError
+lan vào generator của provider (đóng kết nối HTTP tới nhà cung cấp: dừng sinh token,
+dừng tính phí), rồi khối finally lưu phần đã nhận với status "stopped".
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import sqlite3
+import time
+from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass, field
+
+import anyio
+
+from ..config import settings
+from ..db import connect, new_id, now_iso
+from ..providers.base import ChatMessage, LLMProvider, StreamEvent
+from ..providers.model_info import ModelInfo
+from ..providers.pricing import usage_cost
+from ..retrieval import RetrievalResult, retrieve
+from ..retrieval.service import wide_top_k
+from ..services import budget
+from .citation_check import load_page_labels
+from .citations import map_citations
+from .followups import FollowupSplitter
+from .prompts import SYSTEM_PROMPT, build_user_turn, format_sources, number_chunks, question_block
+from .styles import output_tokens_for, retrieval_factor, style_block
+
+log = logging.getLogger("researchbook.chat")
+
+# Giới hạn độ dài lịch sử gửi kèm (ký tự) để câu hỏi tiếp nối không làm phình prompt.
+HISTORY_MAX_CHARS_PER_MESSAGE = 8000
+# Lỗi mà đổi sang model (thường là hãng) khác có thể giải quyết.
+RETRY_OTHER_MODEL_CODES = frozenset({
+    "quota", "rate_limit", "overloaded", "server", "timeout", "model_not_found",
+    "permission", "auth", "missing_key", "context_too_long", "refused", "interrupted", "connection",
+    "too_large_for_plan", "runtime_missing", "runtime_failed", "copilot_permission", "copilot_no_plan",
+})
+MAX_THINKING_CHARS = 200_000
+
+
+@dataclass
+class ChatRequest:
+    notebook_id: str
+    question: str
+    model: ModelInfo
+    provider: LLMProvider
+    reasoning_level: str | None
+    history_turns: int
+    retrieval_mode: str = "auto"
+    retry_of: str | None = None             # id câu hỏi đã có (thử lại bằng model khác)
+    alternatives: Sequence[ModelInfo] = field(default_factory=tuple)  # để gợi ý khi lỗi
+    context: dict | None = None             # ước lượng context (chat/context.py)
+    # Cấu hình cuộc trò chuyện của notebook (nút "Tuỳ chỉnh"): phong cách, độ dài, chỉ dẫn riêng.
+    style: str = "default"
+    length: str = "default"
+    custom_prompt: str | None = None
+
+    @property
+    def system_prompt(self) -> str:
+        return SYSTEM_PROMPT + style_block(self.style, self.length, self.custom_prompt)
+
+
+def sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def load_history(conn: sqlite3.Connection, notebook_id: str, turns: int,
+                 before_rowid: int | None = None) -> list[ChatMessage]:
+    """Các lượt hỏi-đáp hoàn chỉnh gần nhất (bỏ lượt lỗi/bị dừng), cũ -> mới.
+
+    Chỉ dùng câu hỏi và câu trả lời - KHÔNG gửi kèm phần suy luận (messages.thinking).
+    before_rowid: chỉ lấy các tin nhắn trước câu hỏi này (khi thử lại một câu hỏi cũ).
+    """
+    if turns <= 0:
+        return []
+    sql = "SELECT rowid, id, role, content, status, reply_to FROM messages WHERE notebook_id = ?"
+    params: list = [notebook_id]
+    if before_rowid is not None:
+        sql += " AND rowid < ?"
+        params.append(before_rowid)
+    rows = conn.execute(sql + " ORDER BY created_at, rowid", params).fetchall()
+    # Ghép câu trả lời thành công với câu hỏi của nó (kể cả khi đã thử lại nhiều lần).
+    questions = {r["id"]: r for r in rows if r["role"] == "user"}
+    answered: dict[str, str] = {}
+    order: list[str] = []
+    last_q: str | None = None
+    for r in rows:
+        if r["role"] == "user":
+            last_q = r["id"]
+            continue
+        qid = r["reply_to"] or last_q
+        if qid in questions and r["status"] == "done" and r["content"].strip():
+            if qid not in answered:
+                order.append(qid)
+            answered[qid] = r["content"]  # lần trả lời thành công gần nhất
+    out: list[ChatMessage] = []
+    for qid in order[-turns:]:
+        out.append(ChatMessage("user", _clip(questions[qid]["content"])))
+        out.append(ChatMessage("assistant", _clip(answered[qid])))
+    return out
+
+
+def _clip(text: str) -> str:
+    if len(text) <= HISTORY_MAX_CHARS_PER_MESSAGE:
+        return text
+    return text[:HISTORY_MAX_CHARS_PER_MESSAGE] + "…"
+
+
+def _insert_messages(conn: sqlite3.Connection, req: ChatRequest) -> tuple[str, str]:
+    ts = now_iso()
+    assistant_id = new_id()
+    with conn:
+        if req.retry_of:
+            user_id = req.retry_of
+        else:
+            user_id = new_id()
+            conn.execute(
+                "INSERT INTO messages (id, notebook_id, role, content, model_id, reasoning, status, created_at)"
+                " VALUES (?, ?, 'user', ?, ?, ?, 'done', ?)",
+                (user_id, req.notebook_id, req.question, req.model.id, req.reasoning_level, ts),
+            )
+        conn.execute(
+            "INSERT INTO messages (id, notebook_id, role, content, model_id, reasoning, status,"
+            " reply_to, created_at) VALUES (?, ?, 'assistant', '', ?, ?, 'streaming', ?, ?)",
+            (assistant_id, req.notebook_id, req.model.id, req.reasoning_level, user_id, ts),
+        )
+        conn.execute("UPDATE notebooks SET updated_at = ? WHERE id = ?", (ts, req.notebook_id))
+    return user_id, assistant_id
+
+
+def _finish(conn: sqlite3.Connection, message_id: str, *, content: str, thinking: str, status: str,
+            citations: list[dict] | None, usage: dict | None, meta: dict,
+            suggestions: list[str] | None = None, req: ChatRequest | None = None) -> None:
+    if req is not None and usage:
+        # Ghi nhật ký chi phí (cả khi lỗi/bị dừng: phần đã sinh vẫn tính tiền).
+        try:
+            budget.record("chat", notebook_id=req.notebook_id, model_id=req.model.id,
+                          provider=req.model.provider, usage=usage, conn=conn)
+        except Exception:  # noqa: BLE001
+            log.exception("Không ghi được nhật ký chi phí")
+    with conn:
+        conn.execute(
+            "UPDATE messages SET content = ?, thinking = ?, status = ?, citations = ?, usage = ?,"
+            " suggestions = ? WHERE id = ?",
+            (
+                content,
+                thinking[:MAX_THINKING_CHARS] or None,
+                status,
+                json.dumps(citations, ensure_ascii=False) if citations is not None else None,
+                json.dumps({**(usage or {}), **meta}, ensure_ascii=False),
+                json.dumps(suggestions, ensure_ascii=False) if suggestions else None,
+                message_id,
+            ),
+        )
+
+
+def _alternatives(req: ChatRequest) -> list[dict]:
+    """Model khác để gợi ý khi lỗi: ưu tiên hãng khác (lỗi hạn mức/quá tải thường theo hãng)."""
+    others = [m for m in req.alternatives if m.id != req.model.id]
+    others.sort(key=lambda m: (m.provider == req.model.provider, not m.cheap))
+    return [{"id": m.id, "label": m.label, "provider": m.provider} for m in others[:4]]
+
+
+async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
+    """Generator SSE. Mọi thao tác DB dùng kết nối riêng (không phụ thuộc request)."""
+    conn = connect()
+    message_id: str | None = None
+    answer: list[str] = []
+    thinking: list[str] = []
+    splitter = FollowupSplitter()
+    refs: list = []
+    page_labels: dict[str, list[str]] = {}
+    usage: dict | None = None
+    finished = False
+    started = time.monotonic()
+    stream: AsyncIterator[StreamEvent] | None = None
+    retrieval: RetrievalResult | None = None
+    try:
+        before = None
+        if req.retry_of:
+            row = conn.execute("SELECT rowid FROM messages WHERE id = ?", (req.retry_of,)).fetchone()
+            before = row["rowid"] if row else None
+        history = load_history(conn, req.notebook_id, req.history_turns, before_rowid=before)
+        # Câu hỏi tiếp nối ngắn ("tại sao vậy?") tra cứu kèm câu hỏi trước để đúng chủ đề đang nói.
+        retrieval = await asyncio.to_thread(
+            _retrieve, req.notebook_id, contextual_query(req.question, history), req.retrieval_mode,
+            req.model.context_window, retrieval_factor(req.length),
+        )
+        refs = number_chunks(retrieval.chunks)
+        page_labels = load_page_labels(conn, (r.chunk.source_id for r in refs))
+        # Chế độ tìm kiếm chỉ thấy một phần tài liệu: kèm bản đồ chương / mục để AI hiểu cấu trúc.
+        outline = _outline(conn, req.notebook_id) if retrieval.mode == "search" else None
+        user_id, message_id = _insert_messages(conn, req)
+
+        yield sse("start", {
+            "message_id": message_id,
+            "user_message_id": user_id,
+            "model_id": req.model.id,
+            "model_label": req.model.label,
+            "provider": req.model.provider,
+            "reasoning_level": req.reasoning_level,
+            "supports_reasoning": req.model.supports_reasoning,
+            "retry_of": req.retry_of,
+            "retrieval": {
+                "mode": retrieval.mode,
+                "reason": retrieval.reason,
+                "source_count": retrieval.source_count,
+                "chunk_count": len(retrieval.chunks),
+                "sources_used": len({c.source_id for c in retrieval.chunks}),
+                "retrievers": retrieval.retrievers,
+            },
+            "context": req.context,
+        })
+
+        messages = [*history, user_turn(req.question, refs, page_labels, retrieval.mode, outline)]
+        stream = req.provider.stream_chat(
+            messages,
+            req.system_prompt,
+            req.model,
+            req.reasoning_level,  # type: ignore[arg-type]
+            max_output_tokens=output_tokens_for(req.length, req.model.max_output_tokens, 16_000),
+        )
+        finish_reason = "stop"
+        async for event in stream:
+            if event.type == "token":
+                visible = splitter.feed(event.text)
+                if visible:
+                    answer.append(visible)
+                    yield sse("token", {"text": visible})
+            elif event.type == "thinking":
+                thinking.append(event.text)
+                yield sse("thinking", {"text": event.text})
+            elif event.type == "usage" and event.usage:
+                usage = event.usage.as_dict()
+                cost = usage_cost(req.model.price, usage)
+                if cost is not None:
+                    usage["cost_usd"] = cost
+                finish_reason = event.finish_reason or finish_reason
+            elif event.type == "error" and event.error:
+                _finish(conn, message_id, content="".join(answer), thinking="".join(thinking),
+                        status="error", citations=None, usage=usage,
+                        meta={"error": event.error.code, "error_message": event.error.message}, req=req)
+                finished = True
+                retry = event.error.code in RETRY_OTHER_MODEL_CODES
+                yield sse("error", {
+                    "code": event.error.code,
+                    "message": event.error.message,
+                    "message_id": message_id,
+                    "user_message_id": user_id,
+                    "retry_with_other_model": retry,
+                    "alternatives": _alternatives(req) if retry else [],
+                })
+                return
+
+        tail = splitter.flush()
+        if tail:
+            answer.append(tail)
+            yield sse("token", {"text": tail})
+        content = "".join(answer).rstrip()
+        suggestions = splitter.suggestions()
+        # Trích dẫn CHỈ lấy từ câu trả lời, không từ phần suy luận hay câu hỏi gợi ý.
+        citations, invalid = map_citations(content, refs, page_labels)
+        meta = {
+            "finish_reason": finish_reason,
+            "retrieval_mode": retrieval.mode,
+            "retrieval_chunks": len(retrieval.chunks),
+            "retrieval_sources": len({c.source_id for c in retrieval.chunks}),
+            "retrieval_retrievers": retrieval.retrievers,
+            "elapsed_ms": int((time.monotonic() - started) * 1000),
+        }
+        if invalid:
+            meta["invalid_citations"] = invalid
+        _finish(conn, message_id, content=content, thinking="".join(thinking), status="done",
+                citations=citations, usage=usage, meta=meta, suggestions=suggestions, req=req)
+        finished = True
+        yield sse("citations", {"citations": citations, "invalid": invalid})
+        yield sse("suggestions", {"questions": suggestions})
+        yield sse("usage", usage or {"input_tokens": 0, "output_tokens": 0})
+        yield sse("done", {"message_id": message_id, "status": "done", "finish_reason": finish_reason})
+    except Exception:
+        log.exception("Lỗi khi xử lý chat")
+        if message_id and not finished:
+            _finish(conn, message_id, content="".join(answer), thinking="".join(thinking),
+                    status="error", citations=None, usage=usage, meta={"error": "internal"}, req=req)
+            finished = True
+        yield sse("error", {"code": "internal", "message": "Đã xảy ra lỗi trong ResearchBook. Hãy thử lại.",
+                            "message_id": message_id, "retry_with_other_model": False,
+                            "alternatives": []})
+    finally:
+        # Đóng luồng tới nhà cung cấp (nếu đang dở) - ngắt kết nối HTTP, dừng sinh token.
+        # Phải "shield": khi client ngắt, anyio huỷ cả scope, await thường sẽ bị huỷ
+        # ngay và kết nối tới nhà cung cấp chỉ được đóng khi GC dọn.
+        if stream is not None:
+            aclose = getattr(stream, "aclose", None)
+            if aclose is not None:
+                with anyio.move_on_after(5, shield=True):
+                    try:
+                        await aclose()
+                    except Exception:  # noqa: BLE001 - đang dọn dẹp, bỏ qua lỗi
+                        pass
+        if message_id and not finished:
+            # Client ngắt kết nối giữa chừng (bấm "Dừng", đóng tab...): lưu phần đã nhận,
+            # kèm trích dẫn của phần đó để vẫn bấm được [n].
+            try:
+                partial = "".join(answer)
+                cites = map_citations(partial, refs, page_labels)[0] if partial and refs else None
+                _finish(conn, message_id, content=partial, thinking="".join(thinking),
+                        status="stopped", citations=cites, usage=usage, meta={"stopped": True}, req=req)
+            except Exception:  # noqa: BLE001
+                log.exception("Không lưu được tin nhắn bị dừng %s", message_id)
+            log.info("Chat %s bị huỷ bởi client sau %.1fs", message_id, time.monotonic() - started)
+        conn.close()
+
+
+def _outline(conn: sqlite3.Connection, notebook_id: str) -> str | None:
+    try:
+        from ..retrieval import resolve_scope
+        from ..retrieval.service import build_outline
+
+        scope, _ = resolve_scope(conn, notebook_id)
+        return build_outline(conn, scope) or None
+    except Exception:  # noqa: BLE001 - bản đồ chỉ là phần thêm, không làm hỏng chat
+        log.warning("Không tạo được bản đồ nguồn", exc_info=True)
+        return None
+
+def user_turn(question: str, refs, page_labels, mode: str, outline: str | None = None) -> ChatMessage:
+    """Tin nhắn cuối gửi cho AI.
+
+    Chế độ "full": khối nguồn giống hệt nhau giữa các câu hỏi -> đặt làm cache_prefix để hãng
+    cache lại (Anthropic, OpenAI GPT-5.6+ đánh dấu tường minh; Gemini/DeepSeek/Groq tự cache
+    theo tiền tố). Chế độ "search": đoạn khác nhau mỗi câu hỏi -> không đánh dấu (ghi cache
+    mà không đọc lại chỉ tốn thêm tiền)."""
+    if mode == "full" and settings.prompt_cache:
+        return ChatMessage("user", question_block(question), cache_prefix=format_sources(refs, page_labels))
+    return ChatMessage("user", build_user_turn(question, refs, page_labels, outline))
+
+
+FOLLOWUP_MAX_TERMS = 4  # câu hỏi có ít từ có nghĩa hơn mức này được coi là câu hỏi tiếp nối
+
+def contextual_query(question: str, history: Sequence[ChatMessage]) -> str:
+    """Câu tra cứu cho câu hỏi: câu hỏi tiếp nối ngắn ("còn chương sau?", "tại sao vậy?") thường thiếu
+    từ khoá -> ghép thêm câu hỏi trước đó của người dùng để tìm đúng chủ đề đang nói."""
+    from ..services.vi_text import query_terms
+
+    prev = next((m.content for m in reversed(history) if m.role == "user" and m.content.strip()), None)
+    if not prev or len(query_terms(question)) >= FOLLOWUP_MAX_TERMS:
+        return question
+    return f"{prev}\n{question}"
+
+def _retrieve(notebook_id: str, question: str, mode: str, context_window: int | None,
+              factor: float = 1.0) -> RetrievalResult:
+    """factor > 1 (độ dài "Dài hơn"): tìm nhiều đoạn hơn để đủ chất liệu cho câu trả lời chi tiết."""
+    conn = connect()
+    try:
+        # Model có context nhỏ (vd. giới hạn token/phút của gói miễn phí): chế độ tìm kiếm cũng
+        # không được gửi quá ~40% context cho nguồn.
+        max_tokens = None
+        if context_window and context_window < 40_000:
+            max_tokens = max(int(context_window * 0.4), 1_000)
+        top_k = wide_top_k(context_window, factor) if factor != 1.0 else None
+        return retrieve(conn, notebook_id, question, mode=mode,  # type: ignore[arg-type]
+                        context_window=context_window, top_k=top_k, max_tokens=max_tokens, neighbors=1)
+    finally:
+        conn.close()

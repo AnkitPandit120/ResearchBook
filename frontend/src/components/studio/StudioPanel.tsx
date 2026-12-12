@@ -1,0 +1,578 @@
+import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  BookOpenCheck,
+  CalendarClock,
+  ClipboardCheck,
+  Download,
+  FileText,
+  HelpCircle,
+  ListTree,
+  Loader2,
+  Maximize2,
+  MessageSquareQuote,
+  Minimize2,
+  Network,
+  NotebookPen,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Square,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import { api } from "../../api/client";
+import { keys, useNotes, useSourceGate } from "../../api/hooks";
+import type { Citation, Note, NoteKind, StudioOptions, StudioTaskKey } from "../../api/types";
+import { vi } from "../../i18n/vi";
+import { ModelPicker } from "../ai/ModelPicker";
+import { useAISelection } from "../ai/useAISelection";
+import { AnswerMarkdown, CitationList } from "../chat/MessageView";
+import { InlineError } from "../common/Status";
+import { Button, IconButton, PanelToggleButton, askConfirm, toast } from "../common/ui";
+import { SourceGateNotice } from "../sources/SourceGateNotice";
+import { MindMap } from "./MindMap";
+import { QuizView } from "./Quiz";
+import { StudioTaskDialog, type StudioDialogKind } from "./StudioTaskDialog";
+import { useStudioRun, type StudioRun } from "./useStudioRun";
+
+/**
+ * Các ô tác vụ Studio (lưới 2 cột). Ô có `dialog` mở hộp thoại hỏi thêm (chủ đề, số câu...) trước khi chạy;
+ * "Ôn tập & Câu hỏi" gộp Câu hỏi thường gặp + Hướng dẫn ôn tập.
+ */
+const ACTIONS: {
+  key: string;
+  label: string;
+  hint: string;
+  icon: typeof FileText;
+  task?: StudioTaskKey;
+  dialog?: StudioDialogKind;
+}[] = [
+  { key: "summary", task: "summary", label: "Tóm tắt nguồn", hint: "Ý chính của các nguồn", icon: FileText },
+  { key: "review", dialog: "review", label: "Ôn tập & Câu hỏi", hint: "FAQ / hướng dẫn ôn theo chủ đề", icon: BookOpenCheck },
+  { key: "outline", task: "outline", label: "Mục lục chủ đề", hint: "Nhóm nội dung theo chủ đề", icon: ListTree },
+  { key: "timeline", task: "timeline", label: "Dòng thời gian", hint: "Sự kiện theo trình tự", icon: CalendarClock },
+  { key: "quiz", dialog: "quiz", label: "Bài kiểm tra", hint: "Trắc nghiệm A-B-C-D, 5-50 câu", icon: ClipboardCheck },
+  { key: "mindmap", dialog: "mindmap", label: "Sơ đồ tư duy", hint: "Vẽ nhánh ý theo chủ đề", icon: Network },
+];
+
+const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
+  chat: MessageSquareQuote,
+  summary: FileText,
+  faq: HelpCircle,
+  outline: ListTree,
+  timeline: CalendarClock,
+  study_guide: BookOpenCheck,
+  quiz: ClipboardCheck,
+  mindmap: Network,
+};
+
+const dateFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
+
+/** Tải ghi chú về máy dạng .md (server ghép kèm danh sách nguồn trích dẫn). */
+export function downloadNote(id: string) {
+  const a = document.createElement("a");
+  a.href = api.noteExportUrl(id);
+  a.download = "";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/**
+ * Cột Studio: tạo nội dung từ các nguồn đang bật (tóm tắt, ôn tập & câu hỏi, mục lục, dòng thời gian,
+ * bài kiểm tra, sơ đồ tư duy) và quản lý ghi chú. Kết quả mỗi tác vụ được lưu thành một ghi chú.
+ * Ghi chú đang mở có nút "Mở rộng": cột Studio rộng ra phủ cả khung trò chuyện (expanded / onExpand).
+ */
+export default function StudioPanel({
+  notebookId,
+  onCite,
+  onCollapse,
+  onOpenSources,
+  sourcesOpen,
+  expanded = false,
+  onExpand,
+}: {
+  notebookId: string;
+  onCite?: (c: Citation) => void;
+  onCollapse?: () => void;
+  onOpenSources?: () => void;
+  sourcesOpen?: boolean;
+  expanded?: boolean;
+  onExpand?: (v: boolean) => void;
+}) {
+  const ai = useAISelection(notebookId, "studio");
+  const gate = useSourceGate(notebookId);
+  const qc = useQueryClient();
+  const notes = useNotes(notebookId);
+  const studio = useStudioRun(notebookId);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<StudioDialogKind | null>(null);
+
+  const refresh = () => qc.invalidateQueries({ queryKey: keys.notes(notebookId) });
+  const opened = notes.data?.find((n) => n.id === openId);
+
+  // Mức suy luận do Studio tự chọn theo tác vụ (Thấp / Vừa / Cao) nên chỉ gửi model.
+  const runTask = (key: StudioTaskKey, label: string, modelId?: string, options: StudioOptions = {}) => {
+    if (!gate.ready) return toast(gate.reason ?? vi.sourceGate.noneEnabled, "error");
+    const target = (modelId && ai.models?.models.find((m) => m.id === modelId)) || ai.model;
+    if (!target) return toast(vi.models.noneHint, "error");
+    if (target.id !== ai.model?.id) ai.selectModel(target);
+    void studio.start(key, label, target.id, null, options);
+  };
+
+  // Thu gọn chế độ mở rộng khi đóng ghi chú.
+  const closeNote = () => {
+    setOpenId(null);
+    onExpand?.(false);
+  };
+
+  if (opened) {
+    return (
+      <NoteEditor
+        key={opened.id}
+        note={opened}
+        onBack={closeNote}
+        onCite={onCite}
+        onCollapse={expanded ? undefined : onCollapse}
+        expanded={expanded}
+        onExpand={onExpand}
+        onSaved={refresh}
+        onDeleted={async () => {
+          closeNote();
+          await refresh();
+          await qc.invalidateQueries({ queryKey: keys.messages(notebookId) });
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-10 items-center justify-between border-b border-line px-3.5 max-lg:hidden">
+        <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg-2">
+          <Sparkles className="size-3.5 text-accent-text" /> {vi.workspace.studio}
+        </h2>
+        {onCollapse && (
+          <PanelToggleButton side="right" label="Thu gọn bảng điều khiển studio" onClick={onCollapse} />
+        )}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="space-y-2.5 p-3">
+          {ai.models && (
+            <div className="rounded-xl border border-line/80 bg-subtle/40 p-1">
+              <ModelPicker
+                data={ai.models}
+                value={ai.model}
+                onChange={ai.selectModel}
+                savedDefaultId={ai.savedModelId}
+                onSaveDefault={ai.saveDefault}
+                disabled={studio.busy}
+                fullWidth
+                side="bottom"
+              />
+            </div>
+          )}
+
+          <SourceGateNotice gate={gate} onOpenSources={onOpenSources} sourcesOpen={sourcesOpen} />
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {ACTIONS.map(({ key, task, dialog: dlg, label, hint, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                disabled={studio.busy || !ai.model || !gate.ready}
+                title={gate.ready ? hint : (gate.reason ?? undefined)}
+                onClick={() => (dlg ? setDialog(dlg) : task && runTask(task, label))}
+                className="group flex min-w-0 cursor-pointer flex-col items-start gap-1.5 rounded-xl border border-line/85 bg-raised/60 p-2.5 text-left transition hover:border-accent/55 hover:bg-accent-soft/35 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line/85 disabled:hover:bg-raised/60"
+              >
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent-soft/85 text-accent-text transition group-hover:bg-accent group-hover:text-accent-fg">
+                  <Icon className="size-3.5" />
+                </span>
+                <span className="w-full min-w-0">
+                  <span className="block truncate text-[13px] font-medium text-fg">{label}</span>
+                  <span className="line-clamp-2 block text-[11px] leading-snug text-fg-3">{hint}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {dialog && (
+            <StudioTaskDialog
+              kind={dialog}
+              onClose={() => setDialog(null)}
+              onRun={(task, label, options) => runTask(task, label, undefined, options)}
+            />
+          )}
+
+          {studio.run && (
+            <RunCard
+              key={studio.run.runId}
+              run={studio.run}
+              onStop={studio.stop}
+              onClose={studio.clear}
+              onOpenNote={(id) => {
+                studio.clear();
+                setOpenId(id);
+              }}
+              onRetry={(modelId) => runTask(studio.run!.task, studio.run!.title, modelId ?? undefined, studio.run!.options)}
+            />
+          )}
+        </div>
+
+        <div className="border-t border-line p-3">
+          <div className="mb-2 flex items-center justify-between px-0.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-fg-3">Ghi chú đã lưu</h3>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              onClick={async () => {
+                try {
+                  const n = await api.createNote(notebookId, { title: "Ghi chú mới", content: "" });
+                  await refresh();
+                  setOpenId(n.id);
+                } catch (e) {
+                  toast((e as Error).message, "error");
+                }
+              }}
+            >
+              <Plus className="size-3.5 text-accent-text" /> Thêm ghi chú
+            </Button>
+          </div>
+          {notes.isPending ? (
+            <div className="flex justify-center py-6 text-fg-3" role="status" aria-label="Đang tải ghi chú">
+              <Loader2 className="size-4 animate-spin text-accent-text" />
+            </div>
+          ) : notes.isError ? (
+            <InlineError message={`Không tải được ghi chú. ${notes.error.message}`} onRetry={() => notes.refetch()} />
+          ) : !notes.data?.length ? (
+            <p className="rounded-xl border border-dashed border-line bg-subtle/25 px-3.5 py-7 text-center text-xs leading-relaxed text-fg-3">
+              Chưa có ghi chú. Bấm một tác vụ ở trên, "Lưu vào ghi chú" dưới câu trả lời, hoặc tự viết ghi chú.
+            </p>
+          ) : (
+            <ul className="space-y-1.5">
+              {notes.data.map((n) => (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(n.id)}
+                    className="w-full cursor-pointer rounded-xl border border-line bg-raised/60 px-3 py-2.5 text-left transition hover:border-line-strong hover:bg-subtle/60"
+                  >
+                    {/* Chỉ tiêu đề + thời gian: không hé lộ nội dung (đáp án bài kiểm tra, sơ đồ...) ở danh sách. */}
+                    <span className="flex items-center gap-1.5 font-serif text-[14.5px] font-medium text-fg">
+                      <NoteIcon kind={n.kind} />
+                      <span className="truncate">{n.title}</span>
+                    </span>
+                    <span className="mt-1 block text-[10.5px] text-fg-3">
+                      {dateFmt.format(new Date(n.updated_at))}
+                      {!n.content.trim() && " · (trống)"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NoteEditor({
+  note,
+  onBack,
+  onSaved,
+  onDeleted,
+  onCite,
+  onCollapse,
+  expanded = false,
+  onExpand,
+}: {
+  note: Note;
+  onBack: () => void;
+  onSaved: () => void;
+  onDeleted: () => void;
+  onCite?: (c: Citation) => void;
+  onCollapse?: () => void;
+  expanded?: boolean;
+  onExpand?: (v: boolean) => void;
+}) {
+  const [title, setTitle] = useState(note.title);
+  const [content, setContent] = useState(note.content);
+  const [editing, setEditing] = useState(note.kind === "manual" && !note.content);
+  const [saving, setSaving] = useState(false);
+  const dirty = title !== note.title || content !== note.content;
+
+  const save = async () => {
+    if (!title.trim()) return toast("Tiêu đề không được để trống", "error");
+    setSaving(true);
+    try {
+      await api.updateNote(note.id, { title, content });
+      onSaved();
+      setEditing(false);
+      toast("Đã lưu ghi chú");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center gap-1 border-b border-line px-2.5 py-2">
+        <IconButton
+          label="Quay lại"
+          onClick={async () => {
+            if (dirty) {
+              const ok = await askConfirm({
+                title: "Bỏ thay đổi chưa lưu?",
+                message: "Nội dung bạn vừa chỉnh sửa trong ghi chú này chưa được lưu lại.",
+                confirmLabel: "Bỏ thay đổi",
+                danger: true,
+              });
+              if (!ok) return;
+            }
+            onBack();
+          }}
+        >
+          <ArrowLeft className="size-4" />
+        </IconButton>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={200}
+          aria-label="Tiêu đề ghi chú"
+          className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1 font-serif text-[15.5px] font-medium text-fg outline-none transition hover:bg-subtle focus:bg-subtle"
+        />
+        {onExpand && (
+          <span className="max-lg:hidden">
+            <IconButton
+              label={expanded ? "Thu gọn ghi chú" : "Mở rộng ghi chú (to ngang khung trò chuyện)"}
+              onClick={() => onExpand(!expanded)}
+              className={expanded ? "text-accent-text" : ""}
+            >
+              {expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            </IconButton>
+          </span>
+        )}
+        <IconButton label="Tải về Markdown (.md)" onClick={() => downloadNote(note.id)}>
+          <Download className="size-4" />
+        </IconButton>
+        <IconButton
+          label="Xoá ghi chú"
+          onClick={async () => {
+            const ok = await askConfirm({
+              title: "Xoá ghi chú?",
+              message: `Ghi chú "${note.title}" sẽ bị xoá vĩnh viễn.`,
+              confirmLabel: "Xoá ghi chú",
+              danger: true,
+            });
+            if (!ok) return;
+            await api.deleteNote(note.id).catch((e) => toast((e as Error).message, "error"));
+            onDeleted();
+          }}
+        >
+          <Trash2 className="size-4" />
+        </IconButton>
+        {onCollapse && (
+          <span className="max-lg:hidden">
+            <PanelToggleButton side="right" label="Thu gọn bảng điều khiển studio" onClick={onCollapse} />
+          </span>
+        )}
+      </div>
+      <div className={`min-h-0 flex-1 overflow-y-auto p-4 ${expanded ? "sm:px-8" : ""}`}>
+        {!editing && (
+          <p className="mb-3 text-[11px] text-fg-3">
+            Cập nhật {dateFmt.format(new Date(note.updated_at))}
+            {note.meta?.topic ? <> · Chủ đề: {note.meta.topic}</> : null}
+          </p>
+        )}
+        {editing ? (
+          <textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            autoFocus
+            placeholder="Viết ghi chú (hỗ trợ Markdown)…"
+            className="h-full min-h-64 w-full resize-none rounded-xl border border-line-strong/75 bg-raised p-3.5 text-sm leading-relaxed text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent-soft"
+          />
+        ) : content.trim() ? (
+          <div className={expanded ? "mx-auto max-w-4xl" : ""}>
+            {note.kind === "mindmap" ? (
+              <MindMap content={content} title={note.title} height={expanded ? "calc(100dvh - 15rem)" : 440} />
+            ) : note.kind === "quiz" ? (
+              <QuizView content={content} citations={note.citations} onCite={onCite} />
+            ) : (
+              <AnswerMarkdown content={content} citations={note.citations} onCite={onCite} />
+            )}
+            {note.citations && note.citations.length > 0 && <CitationList citations={note.citations} onCite={onCite} />}
+          </div>
+        ) : (
+          <p className="text-sm text-fg-3">(Ghi chú trống)</p>
+        )}
+      </div>
+      <div className="flex justify-end gap-2 border-t border-line bg-subtle/25 px-3.5 py-2.5">
+        {editing ? (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setContent(note.content);
+                setTitle(note.title);
+                setEditing(false);
+              }}
+            >
+              Huỷ
+            </Button>
+            <Button size="sm" variant="primary" disabled={saving || !dirty} onClick={save}>
+              Lưu
+            </Button>
+          </>
+        ) : (
+          <>
+            {dirty && (
+              <Button size="sm" variant="primary" disabled={saving} onClick={save}>
+                Lưu tiêu đề
+              </Button>
+            )}
+            <Button size="sm" onClick={() => setEditing(true)}>
+              Sửa nội dung
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NoteIcon({ kind }: { kind: NoteKind }) {
+  const Icon = KIND_ICON[kind] ?? NotebookPen;
+  return <Icon className={`size-3.5 shrink-0 font-sans ${kind === "manual" ? "text-fg-3" : "text-accent-text"}`} />;
+}
+
+/** Tiến trình 0-100 và dòng chữ mô tả. KHÔNG dựa vào nội dung chữ AI viết ra (không hé lộ kết quả). */
+function runProgress(run: StudioRun): { pct: number | null; message: string } {
+  const p = run.progress;
+  const multi = run.strategy === "map_reduce";
+  // Nguồn dài: đọc từng phần chiếm 80% thanh, gộp + viết kết quả 20% còn lại.
+  const readShare = multi ? 80 : 0;
+  if (run.stage === "connecting" || !p) {
+    return { pct: null, message: multi ? `Đang chuẩn bị ${run.parts} phần nguồn…` : "Đang chuẩn bị nguồn…" };
+  }
+  if (run.stage === "map") {
+    return { pct: Math.round((p.done / Math.max(1, p.total)) * readShare), message: p.message };
+  }
+  if (run.stage === "reduce") return { pct: readShare + 5, message: p.message };
+  // Bước viết: bài kiểm tra đếm được số câu đã soạn (chỉ đếm, không hiện nội dung câu).
+  if (run.task === "quiz" && run.options.count) {
+    const done = Math.min(run.options.count, run.quizDone);
+    const share = 100 - readShare;
+    return {
+      pct: readShare + Math.round((done / run.options.count) * share),
+      message: done ? `Đang soạn câu ${done}/${run.options.count}…` : "Đang soạn câu hỏi…",
+    };
+  }
+  return { pct: null, message: run.task === "mindmap" ? "Đang vẽ sơ đồ…" : "Đang viết kết quả…" };
+}
+
+function RunCard({
+  run,
+  onStop,
+  onClose,
+  onOpenNote,
+  onRetry,
+}: {
+  run: StudioRun;
+  onStop: () => void;
+  onClose: () => void;
+  onOpenNote: (id: string) => void;
+  onRetry: (modelId: string | null) => void;
+}) {
+  const running = run.status === "running";
+  const raw = runProgress(run);
+  const best = useRef(0);
+  if (raw.pct !== null) best.current = Math.max(best.current, raw.pct);
+  const progress = raw.pct === null ? raw : { ...raw, pct: best.current };
+  return (
+    <div className="rounded-xl border border-line bg-subtle/50 p-3" aria-live="polite">
+      <div className="flex items-center gap-2">
+        {running ? (
+          <Loader2 className="size-4 animate-spin text-accent-text" />
+        ) : run.status === "error" ? (
+          <TriangleAlert className="size-4 text-danger" />
+        ) : (
+          <Sparkles className="size-4 text-accent-text" />
+        )}
+        <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-fg">{run.title}</span>
+        {running ? (
+          <Button size="sm" variant="ghost" onClick={onStop}>
+            <Square className="size-3 fill-current" /> Dừng
+          </Button>
+        ) : (
+          <IconButton label="Đóng" onClick={onClose}>
+            <X className="size-4" />
+          </IconButton>
+        )}
+      </div>
+
+      {/* Đang chạy: chỉ hiện tiến trình. Nội dung được lưu thẳng vào ghi chú, không xem trước ở đây. */}
+      {running && (
+        <div className="mt-2.5" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.pct ?? undefined}>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            {progress.pct === null ? (
+              <div key="indeterminate" className="rb-indeterminate h-full w-1/3 rounded-full bg-accent" />
+            ) : (
+              <div
+                key="determinate"
+                className="h-full rounded-full bg-accent transition-[width] duration-500"
+                style={{ width: `${Math.max(4, progress.pct)}%` }}
+              />
+            )}
+          </div>
+          <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-fg-2">
+            <span className="truncate">{progress.message}</span>
+            {progress.pct !== null && <span className="shrink-0 tabular-nums text-fg-3">{progress.pct}%</span>}
+          </div>
+        </div>
+      )}
+
+      {run.status === "error" && run.error && (
+        <div className="mt-2.5 rounded-xl border border-danger-line bg-danger-soft px-3 py-2 text-xs text-danger">
+          {run.error.message}
+          {run.error.retry && run.error.alternatives.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              <span>Thử lại bằng:</span>
+              {run.error.alternatives.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => onRetry(a.id)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-danger-line bg-raised px-2 py-0.5 font-medium transition hover:brightness-95"
+                >
+                  <RotateCcw className="size-3" /> {a.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {run.status === "stopped" && <p className="mt-2 text-xs text-warn">Đã dừng. Kết quả chưa được lưu.</p>}
+
+      {run.status === "done" && (
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <span className="text-xs text-fg-2">Đã lưu vào danh sách ghi chú</span>
+          {run.noteId && (
+            <Button size="sm" variant="primary" onClick={() => onOpenNote(run.noteId!)}>
+              Mở ghi chú
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,292 @@
+import type {
+  AIConfig,
+  AISettings,
+  ChatConfig,
+  CustomModelCreate,
+  CustomProviderInput,
+  CustomProviderTestResult,
+  ImportModelsResult,
+  KeyResult,
+  ModelTestResult,
+  ProviderSettings,
+  ChatMessage,
+  ChunkDetail,
+  Note,
+  Source,
+  SourceContent,
+  UploadResult,
+  BackupInfo,
+  BudgetStatus,
+  BudgetUpdate,
+  UsageRange,
+  ContextEstimate,
+  Health,
+  IndexStatus,
+  SystemAction,
+  SystemStatus,
+  UsageSummary,
+  ModelsResponse,
+  Notebook,
+  NotebookCreate,
+  NotebookCreated,
+  NotebookPasswordResult,
+  NotebookUpdate,
+  RemoteModelsResponse,
+  RetrievalMode,
+} from "./types";
+import { LOCKED_EVENT, UNLOCK_HEADER, unlockHeaderValue, withUnlock } from "../lib/unlock";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const STALE_SERVER_MESSAGE =
+  "Máy chủ ResearchBook đang chạy bản cũ nên chưa có tính năng này. Hãy đóng cửa sổ start.bat, " +
+  "chạy lại start.bat rồi tải lại trang.";
+
+/**
+ * Giao diện mới gọi API mà máy chủ cũ (chưa khởi động lại sau khi cập nhật) chưa có: FastAPI trả lỗi
+ * mặc định tiếng Anh ("Not Found", "Method Not Allowed") hoặc khớp nhầm route cũ và từ chối trường lạ
+ * ("Extra inputs are not permitted"). Các lỗi do ResearchBook tự trả luôn là tiếng Việt.
+ */
+function isStaleServerError(status: number, message: string): boolean {
+  if (status === 405 || (status === 404 && message === "Not Found")) return true;
+  return status === 422 && /extra inputs are not permitted/i.test(message);
+}
+
+/** Header vé mở khoá notebook có mật khẩu (nếu tab này đang mở khoá notebook nào). */
+export function unlockHeaders(): Record<string, string> {
+  const v = unlockHeaderValue();
+  return v ? { [UNLOCK_HEADER]: v } : {};
+}
+
+/** Máy chủ trả 423: notebook đang khoá (vé hết hạn / máy chủ vừa khởi động lại) -> hiện màn hình khoá. */
+export function reportLocked(status: number, data: unknown): void {
+  if (status === 423 && (data as { locked?: boolean } | null)?.locked) {
+    window.dispatchEvent(new CustomEvent(LOCKED_EVENT));
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  const isForm = init?.body instanceof FormData;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...init,
+      headers: {
+        ...(init?.body && !isForm ? { "Content-Type": "application/json" } : {}),
+        ...unlockHeaders(),
+        ...init?.headers,
+      },
+    });
+  } catch {
+    throw new ApiError(0, "Không kết nối được tới máy chủ. Backend đã chạy chưa?");
+  }
+  if (!res.ok) {
+    let message = `Lỗi ${res.status}`;
+    try {
+      const data = await res.json();
+      if (typeof data?.detail === "string") message = data.detail;
+      reportLocked(res.status, data);
+    } catch {
+      /* phản hồi không phải JSON */
+    }
+    if (isStaleServerError(res.status, message)) message = STALE_SERVER_MESSAGE;
+    throw new ApiError(res.status, message);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => request<Health>("/health"),
+  systemStatus: (fresh = false) => request<SystemStatus>(`/system${fresh ? "?fresh=true" : ""}`),
+  shutdownApp: () => request<SystemAction>("/system/shutdown", { method: "POST" }),
+  updateApp: () => request<SystemAction>("/system/update", { method: "POST" }),
+
+  listNotebooks: () => request<Notebook[]>("/notebooks"),
+  getNotebook: (id: string) => request<Notebook>(`/notebooks/${encodeURIComponent(id)}`),
+  createNotebook: (body: NotebookCreate) =>
+    request<NotebookCreated>("/notebooks", { method: "POST", body: JSON.stringify(body) }),
+  updateNotebook: (id: string, body: NotebookUpdate) =>
+    request<Notebook>(`/notebooks/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  unlockNotebook: (id: string, password: string) =>
+    request<{ token: string }>(`/notebooks/${encodeURIComponent(id)}/unlock`, {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    }),
+  lockNotebook: (id: string) => request<void>(`/notebooks/${encodeURIComponent(id)}/lock`, { method: "POST" }),
+  setNotebookPassword: (id: string, body: { current_password?: string | null; new_password?: string | null }) =>
+    request<NotebookPasswordResult>(`/notebooks/${encodeURIComponent(id)}/password`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  deleteNotebook: (id: string) =>
+    request<void>(`/notebooks/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  listModels: () => request<ModelsResponse>("/models"),
+
+  // ---- cài đặt AI & API key (key KHÔNG BAO GIỜ được trả về, chỉ 4 ký tự cuối)
+  aiConfig: () => request<AIConfig>("/settings/ai"),
+  setKey: (provider: string, key: string, verify = true) =>
+    request<KeyResult>(`/settings/ai/${encodeURIComponent(provider)}/key`, {
+      method: "PUT",
+      body: JSON.stringify({ key, verify }),
+    }),
+  deleteKey: (provider: string) =>
+    request<KeyResult>(`/settings/ai/${encodeURIComponent(provider)}/key`, { method: "DELETE" }),
+  setProviderEnabled: (provider: string, enabled: boolean) =>
+    request<ProviderSettings>(`/settings/ai/${encodeURIComponent(provider)}/enabled`, {
+      method: "PUT",
+      body: JSON.stringify({ enabled }),
+    }),
+  selectModel: (provider: string, modelId: string | null) =>
+    request<ProviderSettings>(`/settings/ai/${encodeURIComponent(provider)}/model`, {
+      method: "PUT",
+      body: JSON.stringify({ model_id: modelId }),
+    }),
+  addCustomModel: (provider: string, body: CustomModelCreate) =>
+    request<ProviderSettings>(`/settings/ai/${encodeURIComponent(provider)}/custom-models`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  deleteCustomModel: (provider: string, model: string) =>
+    request<ProviderSettings>(
+      `/settings/ai/${encodeURIComponent(provider)}/custom-models/${model.split("/").map(encodeURIComponent).join("/")}`,
+      { method: "DELETE" },
+    ),
+  deleteModel: (provider: string, modelId: string) =>
+    request<ProviderSettings>(
+      `/settings/ai/${encodeURIComponent(provider)}/models/${modelId.split("/").map(encodeURIComponent).join("/")}`,
+      { method: "DELETE" },
+    ),
+  restoreModels: (provider: string) =>
+    request<ProviderSettings>(`/settings/ai/${encodeURIComponent(provider)}/models/restore`, { method: "POST" }),
+  testCustomProvider: (body: CustomProviderInput & { provider_id?: string }) =>
+    request<CustomProviderTestResult>("/settings/ai/custom/test", {
+      method: "POST",
+      body: JSON.stringify({
+        kind: body.kind,
+        base_url: body.base_url,
+        api_key: body.api_key,
+        provider_id: body.provider_id ?? null,
+        test_model: body.test_model || null,
+      }),
+    }),
+  createCustomProvider: (body: CustomProviderInput) =>
+    request<ProviderSettings>("/settings/ai/custom", { method: "POST", body: JSON.stringify(body) }),
+  updateCustomProvider: (id: string, body: CustomProviderInput) =>
+    request<ProviderSettings>(`/settings/ai/custom/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  deleteCustomProvider: (id: string) =>
+    request<void>(`/settings/ai/custom/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  importModels: (provider: string, models: string[] = []) =>
+    request<ImportModelsResult>(`/settings/ai/${encodeURIComponent(provider)}/import-models`, {
+      method: "POST",
+      body: JSON.stringify({ models }),
+    }),
+  testModel: (provider: string, modelId: string | null) =>
+    request<ModelTestResult>(`/settings/ai/${encodeURIComponent(provider)}/test`, {
+      method: "POST",
+      body: JSON.stringify({ model_id: modelId }),
+    }),
+  listRemoteModels: (provider: string) =>
+    request<RemoteModelsResponse>(`/models/remote/${encodeURIComponent(provider)}`),
+
+  getChatConfig: (notebookId: string) =>
+    request<ChatConfig>(`/notebooks/${encodeURIComponent(notebookId)}/chat-config`),
+  updateChatConfig: (notebookId: string, body: ChatConfig) =>
+    request<ChatConfig>(`/notebooks/${encodeURIComponent(notebookId)}/chat-config`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  getAISettings: (notebookId: string) =>
+    request<AISettings>(`/notebooks/${encodeURIComponent(notebookId)}/ai-settings`),
+  updateAISettings: (notebookId: string, body: Partial<AISettings>) =>
+    request<AISettings>(`/notebooks/${encodeURIComponent(notebookId)}/ai-settings`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+
+  contextEstimate: (
+    notebookId: string,
+    body: { model?: string | null; question?: string; retrieval_mode?: RetrievalMode; exact?: boolean },
+  ) =>
+    request<ContextEstimate>(`/notebooks/${encodeURIComponent(notebookId)}/context-estimate`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  listMessages: (notebookId: string) =>
+    request<ChatMessage[]>(`/notebooks/${encodeURIComponent(notebookId)}/messages`),
+  clearMessages: (notebookId: string) =>
+    request<void>(`/notebooks/${encodeURIComponent(notebookId)}/messages`, { method: "DELETE" }),
+  chatUrl: (notebookId: string) => `/api/notebooks/${encodeURIComponent(notebookId)}/chat`,
+
+  // ---- nguồn
+  listSources: (notebookId: string) => request<Source[]>(`/notebooks/${encodeURIComponent(notebookId)}/sources`),
+  uploadSources: (notebookId: string, files: File[]) => {
+    const form = new FormData();
+    for (const f of files) form.append("files", f, f.name);
+    return request<UploadResult>(`/notebooks/${encodeURIComponent(notebookId)}/sources/upload`, { method: "POST", body: form });
+  },
+  addTextSource: (notebookId: string, body: { text: string; title?: string | null }) =>
+    request<Source>(`/notebooks/${encodeURIComponent(notebookId)}/sources/text`, { method: "POST", body: JSON.stringify(body) }),
+  addUrlSource: (notebookId: string, url: string) =>
+    request<Source>(`/notebooks/${encodeURIComponent(notebookId)}/sources/url`, { method: "POST", body: JSON.stringify({ url }) }),
+  setSourcesEnabled: (notebookId: string, enabled: boolean, sourceIds?: string[]) =>
+    request<Source[]>(`/notebooks/${encodeURIComponent(notebookId)}/sources/enabled`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled, source_ids: sourceIds ?? null }),
+    }),
+  updateSource: (id: string, body: { title?: string; enabled?: boolean }) =>
+    request<Source>(`/sources/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteSource: (id: string) => request<void>(`/sources/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  reprocessSource: (id: string) =>
+    request<Source>(`/sources/${encodeURIComponent(id)}/reprocess`, { method: "POST" }),
+  sourceContent: (id: string) => request<SourceContent>(`/sources/${encodeURIComponent(id)}/content`),
+  getChunk: (id: number) => request<ChunkDetail>(`/chunks/${id}`),
+  indexStatus: (notebookId: string) =>
+    request<IndexStatus>(`/notebooks/${encodeURIComponent(notebookId)}/index-status`),
+
+  // ---- ghi chú
+  listNotes: (notebookId: string) => request<Note[]>(`/notebooks/${encodeURIComponent(notebookId)}/notes`),
+  createNote: (notebookId: string, body: { title?: string; content?: string }) =>
+    request<Note>(`/notebooks/${encodeURIComponent(notebookId)}/notes`, { method: "POST", body: JSON.stringify(body) }),
+  updateNote: (id: string, body: { title?: string; content?: string }) =>
+    request<Note>(`/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteNote: (id: string) => request<void>(`/notes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  studioUrl: (notebookId: string, task: string) =>
+    `/api/notebooks/${encodeURIComponent(notebookId)}/studio/${encodeURIComponent(task)}`,
+  noteExportUrl: (id: string) => withUnlock(`/api/notes/${encodeURIComponent(id)}/export.md`),
+  saveMessageAsNote: (messageId: string) =>
+    request<Note>(`/messages/${encodeURIComponent(messageId)}/save-as-note`, { method: "POST" }),
+
+  // ---- chi phí, ngân sách
+  /** range: "24h" (24 giờ gần nhất, theo giờ) hoặc số ngày. */
+  usage: (range: UsageRange = 30) =>
+    request<UsageSummary>(range === "24h" ? "/usage?hours=24" : `/usage?days=${range}`),
+  budget: () => request<BudgetStatus>("/budget"),
+  updateBudget: (body: BudgetUpdate) =>
+    request<BudgetStatus>("/budget", { method: "PUT", body: JSON.stringify(body) }),
+
+  // ---- sao lưu, xuất / nhập notebook
+  listBackups: () => request<{ folder: string; backups: BackupInfo[] }>("/backups"),
+  createBackup: () => request<BackupInfo & { folder: string }>("/backups", { method: "POST" }),
+  backupUrl: (name: string) => `/api/backups/${encodeURIComponent(name)}`,
+  notebookExportUrl: (id: string) => withUnlock(`/api/notebooks/${encodeURIComponent(id)}/export.zip`),
+  importNotebook: (file: File) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return request<{ notebook_id: string }>("/notebooks/import", { method: "POST", body: form });
+  },
+};

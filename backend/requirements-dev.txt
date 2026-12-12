@@ -1,0 +1,5 @@
+# Test dependencies (ASCII only, see requirements.txt)
+-r requirements.txt
+pytest>=8.0
+httpx2>=2.16,<3     # transport used by starlette.testclient (plain httpx is deprecated there)
+fpdf2>=2.7          # only needed to regenerate tests/fixtures/*.pdf

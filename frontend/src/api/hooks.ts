@@ -1,0 +1,147 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./client";
+import type { AISettings, NotebookUpdate } from "./types";
+import { vi } from "../i18n/vi";
+
+export const keys = {
+  notebooks: ["notebooks"] as const,
+  notebook: (id: string) => ["notebooks", id] as const,
+  models: ["models"] as const,
+  aiSettings: (id: string) => ["notebooks", id, "ai-settings"] as const,
+  chatConfig: (id: string) => ["notebooks", id, "chat-config"] as const,
+  messages: (id: string) => ["notebooks", id, "messages"] as const,
+  sources: (id: string) => ["notebooks", id, "sources"] as const,
+  notes: (id: string) => ["notebooks", id, "notes"] as const,
+  sourceContent: (id: string) => ["sources", id, "content"] as const,
+  budget: ["budget"] as const,
+};
+
+/** Danh sách nguồn; tự hỏi lại mỗi 1,5 giây khi còn nguồn đang xử lý. */
+export function useSources(notebookId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.sources(notebookId),
+    queryFn: () => api.listSources(notebookId),
+    enabled,
+    refetchInterval: (q) =>
+      q.state.data?.some((s) => s.status === "processing" || s.status === "pending") ? 1500 : false,
+  });
+}
+
+export interface SourceGate {
+  /** Có ít nhất 1 nguồn đang bật và đã xử lý xong: chat được gửi, Studio được chạy. */
+  ready: boolean;
+  /** Lời nhắc khi đang khoá (null khi danh sách nguồn còn đang tải). */
+  reason: string | null;
+  processing: boolean;
+}
+
+/** Chat & Studio chỉ mở khoá khi có ít nhất 1 nguồn đang bật và đã xử lý xong. */
+export function useSourceGate(notebookId: string): SourceGate {
+  const sources = useSources(notebookId);
+  const list = sources.data;
+  const locked = (reason: string | null, processing = false) => ({ ready: false, reason, processing });
+  if (!list) return locked(sources.isError ? vi.sourceGate.loadError : null);
+  const on = list.filter((s) => s.enabled);
+  if (on.some((s) => s.status === "ready")) return { ready: true, reason: null, processing: false };
+  if (!list.length) return locked(vi.sourceGate.empty);
+  if (!on.length) return locked(vi.sourceGate.noneEnabled);
+  return on.some((s) => s.status === "pending" || s.status === "processing")
+    ? locked(vi.sourceGate.processing, true)
+    : locked(vi.sourceGate.failed);
+}
+
+/** Tiến độ mã hoá nguồn (tìm theo ý nghĩa). Hỏi lại thường xuyên khi đang tải model / đang mã hoá. */
+export function useIndexStatus(notebookId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["notebooks", notebookId, "index-status"] as const,
+    queryFn: () => api.indexStatus(notebookId),
+    enabled,
+    retry: false,
+    refetchInterval: (q) => {
+      const phase = q.state.data?.phase;
+      return phase === "downloading" || phase === "indexing" ? 2000 : 30_000;
+    },
+  });
+}
+
+export function useSourceContent(sourceId: string | null) {
+  return useQuery({
+    queryKey: keys.sourceContent(sourceId ?? ""),
+    queryFn: () => api.sourceContent(sourceId!),
+    enabled: !!sourceId,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useNotes(notebookId: string) {
+  return useQuery({ queryKey: keys.notes(notebookId), queryFn: () => api.listNotes(notebookId) });
+}
+
+export function useModels() {
+  return useQuery({ queryKey: keys.models, queryFn: api.listModels, staleTime: 60_000 });
+}
+
+export function useAISettings(notebookId: string) {
+  return useQuery({ queryKey: keys.aiSettings(notebookId), queryFn: () => api.getAISettings(notebookId) });
+}
+
+export function useUpdateAISettings(notebookId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<AISettings>) => api.updateAISettings(notebookId, body),
+    onSuccess: (data) => qc.setQueryData(keys.aiSettings(notebookId), data),
+  });
+}
+
+export function useMessages(notebookId: string) {
+  return useQuery({ queryKey: keys.messages(notebookId), queryFn: () => api.listMessages(notebookId) });
+}
+
+export function useNotebooks() {
+  return useQuery({ queryKey: keys.notebooks, queryFn: api.listNotebooks });
+}
+
+export function useNotebook(id: string) {
+  return useQuery({ queryKey: keys.notebook(id), queryFn: () => api.getNotebook(id) });
+}
+
+export function useCreateNotebook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.createNotebook,
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.notebooks }),
+  });
+}
+
+export function useUpdateNotebook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: NotebookUpdate & { id: string }) => api.updateNotebook(id, body),
+    onSuccess: (nb) => {
+      qc.setQueryData(keys.notebook(nb.id), nb);
+      return qc.invalidateQueries({ queryKey: keys.notebooks });
+    },
+  });
+}
+
+/** Ngân sách / hạn mức sử dụng (USD + token). Tự làm mới 60 giây một lần khi đang hiện. */
+export function useBudget(enabled = true) {
+  return useQuery({ queryKey: keys.budget, queryFn: api.budget, enabled, staleTime: 15_000, refetchInterval: 60_000 });
+}
+
+export function useChatConfig(notebookId: string) {
+  return useQuery({ queryKey: keys.chatConfig(notebookId), queryFn: () => api.getChatConfig(notebookId) });
+}
+
+export function useDeleteNotebook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.deleteNotebook,
+    onSuccess: (_d, id) => {
+      qc.removeQueries({ queryKey: keys.notebook(id) });
+      // Chi phí của notebook vừa xoá chuyển sang dòng "Không rõ/Đã xóa" trong trang Chi phí.
+      void qc.invalidateQueries({ queryKey: ["usage"] });
+      return qc.invalidateQueries({ queryKey: keys.notebooks });
+    },
+  });
+}

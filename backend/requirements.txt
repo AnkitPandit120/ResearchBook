@@ -1,0 +1,17 @@
+# ResearchBook backend dependencies.
+# NOTE: keep this file ASCII-only - pip on Windows reads it with the system
+# code page (cp1252), so Vietnamese characters here would break installation.
+# start.bat reinstalls automatically whenever this file changes.
+fastapi>=0.115,<1.0
+uvicorn>=0.32,<1.0
+pydantic>=2.9,<3.0
+python-dotenv>=1.0,<2.0
+python-multipart>=0.0.18      # file uploads (multipart/form-data)
+
+# --- Source text extraction (all lightweight, no torch/ML) ---
+pypdf[crypto]>=5.0,<8.0       # PDF, pure Python; [crypto] opens AES-encrypted PDFs with empty password
+python-docx>=1.1,<2.0         # DOCX (also brings lxml, used for PPTX/XLSX)
+lxml>=5.0,<7.0                # PPTX / XLSX text (already a python-docx dependency)
+trafilatura>=2.0,<3.0         # main content of web pages (drops menus/ads/footers)
+httpx>=0.27,<1.0              # download web pages, call AI APIs
+charset-normalizer>=3.3,<4.0  # detect TXT encoding (UTF-8, UTF-16, Windows-1258...)

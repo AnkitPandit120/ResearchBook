@@ -1,0 +1,4 @@
+# Optional: GitHub Copilot provider (only installed when GITHUB_TOKEN is set in .env).
+# NOTE: ASCII-only (see requirements.txt). Pinned to 1.x: 2.0 renames the package and
+# breaks the API. The SDK downloads its own runtime (~100 MB) on first use.
+github-copilot-sdk==1.0.34

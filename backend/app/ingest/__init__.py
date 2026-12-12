@@ -1,0 +1,61 @@
+"""Trích xuất văn bản từ các loại nguồn."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from .base import ExtractedDoc, IngestError
+
+# Đuôi file được hỗ trợ -> loại nguồn (cột sources.type)
+FILE_TYPES: dict[str, str] = {
+    ".pdf": "pdf",
+    ".docx": "docx",
+    ".txt": "txt",
+    ".text": "txt",
+    ".md": "md",
+    ".markdown": "md",
+    ".pptx": "pptx",
+    ".xlsx": "xlsx",
+    ".png": "image",
+    ".jpg": "image",
+    ".jpeg": "image",
+    ".webp": "image",
+}
+# Ảnh: kiểu MIME gửi cho AI khi đọc chữ.
+IMAGE_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+
+UNSUPPORTED_HINTS: dict[str, str] = {
+    ".doc": "File Word cũ (.doc) chưa được hỗ trợ. Hãy mở bằng Word và lưu lại thành .docx.",
+    ".rtf": "File .rtf chưa được hỗ trợ. Hãy lưu lại thành .docx hoặc .txt.",
+    ".odt": "File .odt chưa được hỗ trợ. Hãy lưu lại thành .docx.",
+    ".ppt": "File PowerPoint cũ (.ppt) chưa được hỗ trợ. Hãy lưu lại thành .pptx hoặc xuất ra PDF.",
+    ".xls": "File Excel cũ (.xls) chưa được hỗ trợ. Hãy lưu lại thành .xlsx.",
+    ".heic": "Ảnh .heic chưa được hỗ trợ. Hãy chuyển sang .jpg hoặc .png.",
+}
+
+
+def extract_file(path: Path, source_type: str) -> ExtractedDoc:
+    if source_type == "pdf":
+        from .pdf import extract_pdf
+
+        return extract_pdf(path)
+    if source_type == "docx":
+        from .word import extract_docx
+
+        return extract_docx(path)
+    if source_type in ("txt", "md", "text"):
+        from .text import extract_text_file
+
+        return extract_text_file(path)
+    if source_type == "pptx":
+        from .office import extract_pptx
+
+        return extract_pptx(path)
+    if source_type == "xlsx":
+        from .office import extract_xlsx
+
+        return extract_xlsx(path)
+    raise IngestError(f"Loại nguồn không hỗ trợ: {source_type}")
+
+
+__all__ = ["ExtractedDoc", "IngestError", "FILE_TYPES", "IMAGE_MIME", "UNSUPPORTED_HINTS", "extract_file"]

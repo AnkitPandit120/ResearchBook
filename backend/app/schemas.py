@@ -1,0 +1,622 @@
+"""Pydantic model cho request/response."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def _clean_title(v: str) -> str:
+    v = " ".join(v.split())  # gộp khoảng trắng, bỏ xuống dòng
+    if not v:
+        raise ValueError("Tiêu đề không được để trống")
+    return v
+
+
+def _clean_description(v: str | None) -> str | None:
+    """Mô tả notebook: bỏ khoảng trắng thừa ở đầu/cuối; rỗng = không có mô tả."""
+    if v is None:
+        return None
+    v = v.replace("\r\n", "\n").strip()
+    return v or None
+
+
+def _check_password(v: str | None) -> str | None:
+    if v is None or v == "":
+        return None
+    if not v.strip():
+        raise ValueError("Mật khẩu không được chỉ toàn khoảng trắng")
+    if len(v) < 4:
+        raise ValueError("Mật khẩu cần ít nhất 4 ký tự")
+    return v
+
+
+class NotebookCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(default="Notebook chưa đặt tên", max_length=200)
+    emoji: str | None = Field(default=None, max_length=16)
+    description: str | None = Field(default=None, max_length=2000)
+    # Không bắt buộc. Có mật khẩu: notebook khoá lại mỗi lần rời đi, mở phải nhập đúng mật khẩu.
+    password: str | None = Field(default=None, max_length=128)
+
+    _v_title = field_validator("title")(_clean_title)
+    _v_description = field_validator("description")(_clean_description)
+    _v_password = field_validator("password")(_check_password)
+
+
+class NotebookUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=200)
+    emoji: str | None = Field(default=None, max_length=16)
+    description: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("title")
+    @classmethod
+    def _v_title(cls, v: str | None) -> str | None:
+        return None if v is None else _clean_title(v)
+
+    _v_description = field_validator("description")(_clean_description)
+
+
+class Notebook(BaseModel):
+    id: str
+    title: str
+    emoji: str | None
+    description: str | None = None   # ẩn (None) khi notebook đang khoá
+    has_password: bool = False
+    locked: bool = False              # có mật khẩu và request chưa kèm vé mở khoá hợp lệ
+    source_count: int = 0             # 0 khi notebook đang khoá (không lộ nội dung)
+    created_at: str
+    updated_at: str
+
+
+class NotebookCreated(Notebook):
+    unlock_token: str | None = None  # có mật khẩu: vé mở khoá cho người vừa tạo
+
+
+class NotebookPasswordResult(BaseModel):
+    has_password: bool
+    unlock_token: str | None = None
+
+
+class NotebookUnlock(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(max_length=128)
+
+
+class NotebookUnlockResult(BaseModel):
+    token: str
+
+
+class NotebookPasswordUpdate(BaseModel):
+    """Đặt / đổi / gỡ mật khẩu. Đã có mật khẩu thì phải nhập đúng mật khẩu hiện tại.
+    new_password rỗng / null = gỡ mật khẩu (notebook không khoá nữa)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str | None = Field(default=None, max_length=128)
+    new_password: str | None = Field(default=None, max_length=128)
+
+    _v_new = field_validator("new_password")(_check_password)
+
+
+class Health(BaseModel):
+    status: str
+    version: str
+    schema_version: int
+    database: str
+    restart_needed: bool = False  # mã nguồn trên đĩa mới hơn bản đang chạy -> cần chạy lại start.bat
+
+
+class SystemStatus(BaseModel):
+    """Phiên bản + trạng thái cập nhật (góc dưới bên trái giao diện)."""
+
+    version: str
+    instance: str                   # đổi mỗi lần máy chủ khởi động (giao diện chờ bản mới chạy)
+    started_at: float
+    mode: str                       # start | dev | manual
+    managed: bool                   # chạy bằng start.bat / dev.bat (tắt hẳn / khởi động lại được)
+    can_restart: bool
+    busy: str | None = None         # đang tắt / khởi động lại
+    update_available: bool
+    reasons: list[str]
+
+
+class SystemAction(BaseModel):
+    action: str                     # shutdown | restart
+    message: str
+    instance: str
+
+
+# ------------------------------------------------------------------ nguồn
+
+
+class Source(BaseModel):
+    id: str
+    notebook_id: str
+    type: str
+    title: str
+    status: str             # pending | processing | ready | error
+    enabled: bool
+    error: str | None
+    original_name: str | None
+    url: str | None
+    size_bytes: int | None
+    page_count: int | None
+    char_count: int | None
+    token_estimate: int | None
+    ocr_model: str | None = None   # model AI đã đọc chữ (PDF scan / ảnh)
+    chunk_count: int = 0
+    created_at: str
+    updated_at: str
+
+
+class UploadResult(BaseModel):
+    """Kết quả tải nhiều file: file hợp lệ được tạo nguồn, file lỗi báo riêng."""
+
+    created: list[Source]
+    rejected: list[dict]    # [{filename, error}]
+
+
+class TextSourceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=200)
+    text: str
+
+    @field_validator("text")
+    @classmethod
+    def _v_text(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Nội dung văn bản không được để trống")
+        return v
+
+    @field_validator("title")
+    @classmethod
+    def _v_title(cls, v: str | None) -> str | None:
+        v = " ".join(v.split()) if v else None
+        return v or None
+
+
+class UrlSourceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(max_length=2048)
+
+
+class SourceUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=200)
+    enabled: bool | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _v_title(cls, v: str | None) -> str | None:
+        return None if v is None else _clean_title(v)
+
+
+class SourcesEnabledUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+    source_ids: list[str] | None = None   # None = tất cả nguồn trong notebook
+
+
+class ChunkOut(BaseModel):
+    id: int
+    position: int
+    char_start: int
+    char_end: int
+    page: int | None
+    page_end: int | None
+    heading: str | None
+    token_estimate: int | None
+    page_label: str | None = None   # số trang gốc, vd. "iv" hoặc "12–13"
+
+
+class PageStart(BaseModel):
+    offset: int          # vị trí ký tự bắt đầu trang trong text
+    page: int            # số thứ tự trang (1, 2, 3...)
+    label: str           # số trang gốc in trên tài liệu (vd. "iv", "12")
+
+
+class SourceContent(BaseModel):
+    source: Source
+    text: str
+    chunks: list[ChunkOut]
+    pages: list[PageStart] = []
+
+
+class ChunkDetail(ChunkOut):
+    source_id: str
+    notebook_id: str
+    content: str
+
+
+# ------------------------------------------------------------------ truy xuất
+
+
+class RetrieveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(max_length=4000)
+    mode: str = Field(default="auto", pattern="^(auto|full|search)$")
+    top_k: int | None = Field(default=None, ge=1, le=50)
+    context_window: int | None = Field(default=None, ge=1000)
+    source_ids: list[str] | None = None
+
+
+class RetrievedChunkOut(BaseModel):
+    chunk_id: int
+    source_id: str
+    source_title: str
+    source_type: str
+    position: int
+    content: str
+    char_start: int
+    char_end: int
+    page: int | None
+    page_end: int | None
+    heading: str | None
+    token_estimate: int
+    score: float
+    scores: dict[str, float]
+
+
+class RetrieveResponse(BaseModel):
+    mode: str
+    reason: str
+    query: str
+    source_count: int
+    total_source_tokens: int
+    used_tokens: int
+    full_budget_tokens: int
+    retrievers: list[str]
+    chunks: list[RetrievedChunkOut]
+
+
+# ------------------------------------------------------------------ chat / model
+
+
+LEVEL_PATTERN = "^(off|low|medium|high)$"
+
+
+class ChatRequestBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(max_length=8000)
+    # id trong models.json; None = mặc định của notebook (hoặc của models.json)
+    model: str | None = Field(default=None, max_length=200)
+    reasoning_level: str | None = Field(default=None, pattern=LEVEL_PATTERN)
+    retrieval_mode: str = Field(default="auto", pattern="^(auto|full|search)$")
+    # Gửi lại câu hỏi đã có (nút "Thử lại bằng model khác") thay vì tạo câu hỏi mới.
+    retry_of: str | None = Field(default=None, max_length=64)
+
+    @field_validator("question")
+    @classmethod
+    def _v_question(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Câu hỏi không được để trống")
+        return v
+
+
+class MessageOut(BaseModel):
+    id: str
+    notebook_id: str
+    role: str
+    content: str
+    citations: list[dict] | None
+    model_id: str | None
+    model_label: str | None = None
+    reasoning_level: str | None
+    thinking: str | None = None          # tóm tắt suy luận (chỉ để xem lại)
+    suggestions: list[str] | None = None  # 3 câu hỏi gợi ý
+    note_id: str | None = None           # ghi chú đã lưu từ câu trả lời này (nếu có)
+    reply_to: str | None = None
+    status: str
+    usage: dict | None
+    created_at: str
+
+
+class ModelOut(BaseModel):
+    id: str
+    provider: str
+    provider_label: str
+    model: str
+    label: str
+    context_window: int | None
+    max_output_tokens: int | None
+    supports_reasoning: bool
+    reasoning_levels: list[str]
+    default_reasoning: str | None
+    streaming: bool
+    price_note: str | None
+    price: dict | None = None   # {"input", "output", "cached_input"?, ...} USD / 1 triệu token
+    cheap: bool
+    vision: bool = False        # đọc được ảnh/PDF scan (OCR)
+    exact_count: bool = False   # hãng có API đếm token chính xác
+    custom: bool = False        # model tuỳ chỉnh (thêm trong trang Cài đặt)
+    unchecked: bool = False     # thêm khi chưa có key: chưa kiểm tra tên với hãng
+    provider_kind: str | None = None  # nhà cung cấp tuỳ chỉnh: "anthropic" | "openai" (để hiện logo)
+
+
+class ProviderOut(BaseModel):
+    id: str
+    label: str
+    available: bool
+    key_env: str
+
+
+class ModelsResponse(BaseModel):
+    default_model: str | None
+    studio_default_model: str | None
+    models: list[ModelOut]
+    providers: list[ProviderOut]
+    errors: list[str]
+
+
+class RemoteModel(BaseModel):
+    model: str
+    label: str
+    context_window: int | None = None
+    max_output_tokens: int | None = None
+    supports_reasoning: bool | None = None
+    in_registry: bool = False
+
+
+class RemoteModelsResponse(BaseModel):
+    provider: str
+    ok: bool
+    error: str | None = None
+    models: list[RemoteModel]
+
+
+class IndexStatus(BaseModel):
+    """Tiến độ mã hoá (nhúng vector) các đoạn của notebook để tìm theo ý nghĩa."""
+
+    enabled: bool
+    provider: str | None = None      # local | gemini | openai
+    label: str | None = None
+    total: int = 0                   # số đoạn của các nguồn đã xử lý xong
+    embedded: int = 0
+    phase: str = "off"               # off | downloading | indexing | ready | error
+    downloaded: int = 0              # byte đã tải (model chạy trên máy)
+    download_total: int = 0
+    message: str | None = None
+
+
+class AISettings(BaseModel):
+    """Lựa chọn model/mức suy luận đã lưu của notebook (None = dùng mặc định)."""
+
+    chat_model: str | None = None
+    chat_reasoning: str | None = None
+    studio_model: str | None = None
+    studio_reasoning: str | None = None
+
+
+class AISettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chat_model: str | None = Field(default=None, max_length=200)
+    chat_reasoning: str | None = Field(default=None, pattern=LEVEL_PATTERN)
+    studio_model: str | None = Field(default=None, max_length=200)
+    studio_reasoning: str | None = Field(default=None, pattern=LEVEL_PATTERN)
+
+
+class ChatConfig(BaseModel):
+    """Cấu hình cuộc trò chuyện của notebook: phong cách, độ dài câu trả lời, chỉ dẫn riêng."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    style: str = Field(default="default", pattern="^(default|learning|custom)$")
+    length: str = Field(default="default", pattern="^(short|default|long)$")
+    # Tối đa 10.000 từ (kiểm tra ở validator); max_length chỉ chặn dữ liệu bất thường.
+    custom_prompt: str = Field(default="", max_length=120_000)
+
+    @field_validator("custom_prompt")
+    @classmethod
+    def _max_words(cls, v: str) -> str:
+        from .chat.styles import MAX_CUSTOM_WORDS, count_words
+
+        n = count_words(v)
+        if n > MAX_CUSTOM_WORDS:
+            raise ValueError(f"Chỉ dẫn tuỳ chỉnh tối đa {MAX_CUSTOM_WORDS:,} từ (đang có {n:,} từ).".replace(",", "."))
+        return v
+
+
+class BudgetUpdate(BaseModel):
+    """Hạn mức chi tiêu đặt trên web. null / 0 = không giới hạn (tắt)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    daily_limit: float | None = Field(default=None, ge=0, le=100_000)
+    monthly_limit: float | None = Field(default=None, ge=0, le=100_000)
+    action: str = Field(default="block", pattern="^(block|warn)$")
+    # Custom Provider (không có giá): hạn mức theo token vào + ra. null / 0 = không giới hạn.
+    token_daily_limit: int | None = Field(default=None, ge=0, le=1_000_000_000_000)
+    token_monthly_limit: int | None = Field(default=None, ge=0, le=1_000_000_000_000)
+
+
+# ------------------------------------------------------------------ trang Cài đặt: AI & API key
+
+
+class ProviderSettingsOut(BaseModel):
+    id: str
+    label: str
+    key_env: str
+    custom_kind: str | None = None   # "anthropic" | "openai" với nhà cung cấp tuỳ chỉnh
+    base_url: str | None = None      # chỉ với nhà cung cấp tuỳ chỉnh
+    hidden_models: int = 0           # số model có sẵn đã xoá (để "Khôi phục")
+    has_key: bool
+    key_hint: str | None          # 4 ký tự cuối, KHÔNG BAO GIỜ trả cả key
+    from_system: bool             # key đặt bằng biến môi trường của Windows (không sửa ở đây được)
+    available: bool               # có key và (Copilot) đã cài SDK
+    enabled: bool = True          # False = người dùng gạt TẮT TẠM (vẫn giữ key)
+    note: str | None = None       # vd. Copilot chưa cài SDK
+    key_url: str | None = None    # trang lấy key
+    selected_model: str | None    # id model đại diện đang dùng
+    models: list[ModelOut]        # models.json (tối đa 20) + model tuỳ chỉnh
+
+
+class AIConfigResponse(BaseModel):
+    providers: list[ProviderSettingsOut]
+    errors: list[str]
+    env_file: str
+    max_custom: int
+
+
+class KeyUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(default="", max_length=600)
+    verify: bool = True           # kiểm tra key với nhà cung cấp trước khi lưu (không tốn token)
+
+
+class KeyResult(BaseModel):
+    ok: bool
+    verified: bool                # đã kiểm tra được với nhà cung cấp
+    message: str
+    provider: ProviderSettingsOut | None = None
+
+
+class SelectedModelUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model_id: str | None = Field(default=None, max_length=300)
+
+
+class ProviderEnabledUpdate(BaseModel):
+    """Bật / tắt tạm một nhà cung cấp (giữ nguyên key)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+
+
+class CustomModelCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model: str = Field(min_length=1, max_length=200)
+    label: str | None = Field(default=None, max_length=120)
+    reasoning_levels: list[str] | None = None   # None = suy ra từ thông tin của hãng
+    context_window: int | None = Field(default=None, gt=0, le=20_000_000)
+    select: bool = True                          # đặt làm model đại diện luôn
+
+
+class CustomProviderIn(BaseModel):
+    """Thêm / sửa nhà cung cấp tuỳ chỉnh (cổng API bên thứ 3)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str = Field(pattern="^(anthropic|openai)$")
+    label: str = Field(min_length=1, max_length=60)
+    base_url: str = Field(min_length=8, max_length=400)
+    api_key: str = Field(default="", max_length=600)   # trống khi sửa = giữ key cũ
+    test_model: str | None = Field(default=None, max_length=200)
+
+
+class CustomProviderTest(BaseModel):
+    """Kiểm tra kết nối trước khi lưu (không lưu gì)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str = Field(pattern="^(anthropic|openai)$")
+    base_url: str = Field(min_length=8, max_length=400)
+    api_key: str = Field(default="", max_length=600)
+    provider_id: str | None = Field(default=None, max_length=60)  # sửa: dùng key đã lưu nếu bỏ trống
+    test_model: str | None = Field(default=None, max_length=200)
+
+
+class CustomProviderTestResult(BaseModel):
+    ok: bool
+    message: str
+    models: list[str] = []          # danh sách model cổng trả về (nếu có)
+    tested_model: str | None = None
+
+
+class ImportModelsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    models: list[str] = Field(default_factory=list, max_length=10)  # trống = tự chọn tối đa 10
+
+
+class ImportModelsResult(BaseModel):
+    added: list[str]
+    skipped: list[str]
+    provider: "ProviderSettingsOut"
+
+
+class ModelTestResult(BaseModel):
+    ok: bool
+    message: str
+    reply: str | None = None
+    elapsed_ms: int
+    usage: dict | None = None
+
+
+class ContextEstimateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model: str | None = Field(default=None, max_length=200)
+    question: str = Field(default="", max_length=8000)
+    retrieval_mode: str = Field(default="auto", pattern="^(auto|full|search)$")
+    exact: bool = False   # đếm chính xác bằng API của hãng (miễn phí) thay vì ước lượng
+
+
+class ContextEstimate(BaseModel):
+    model_id: str
+    context_window: int | None
+    source_tokens: int            # tổng token các nguồn đang bật
+    estimated_input_tokens: int   # ước lượng token gửi đi với chế độ đã chọn
+    reserved_output_tokens: int
+    mode: str                     # chế độ truy xuất sẽ dùng: full | search | none
+    estimated_cost: float | None = None   # USD ước tính (vào + tối đa ra), None nếu chưa có giá
+    estimated_cost_min: float | None = None  # USD nếu câu trả lời ngắn (~1.000 token)
+    status: str                   # ok | warn | over
+    message: str | None
+    suggestions: list[dict]       # [{action: "search" | "model", label, model_id?}]
+    exact: bool = False           # estimated_input_tokens là số đếm chính xác của hãng
+    cache_hint: str | None = None # giải thích về prompt cache (nếu có)
+    budget: dict | None = None    # trạng thái ngân sách (services/budget.py)
+
+
+# ------------------------------------------------------------------ ghi chú
+
+NOTE_KINDS = "^(manual|chat|summary|faq|outline|timeline|briefing|study_guide)$"
+
+
+class Note(BaseModel):
+    id: str
+    notebook_id: str
+    kind: str
+    title: str
+    content: str
+    citations: list[dict] | None
+    message_id: str | None
+    meta: dict | None = None     # Studio: model, mức suy luận, token, cách tạo
+    created_at: str
+    updated_at: str
+
+
+class NoteCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=200)
+    content: str = Field(default="", max_length=200_000)
+    kind: str = Field(default="manual", pattern=NOTE_KINDS)
+
+
+class NoteUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=200)
+    content: str | None = Field(default=None, max_length=200_000)
+
+    @field_validator("title")
+    @classmethod
+    def _v_title(cls, v: str | None) -> str | None:
+        return None if v is None else _clean_title(v)

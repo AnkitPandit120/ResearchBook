@@ -1,0 +1,540 @@
+@import "tailwindcss";
+
+/* Chế độ tối bật bằng class .dark trên <html> (xem src/lib/theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Hệ chữ & bảng màu phong cách Anthropic / Claude (Warm Archival Paper & Ink),
+ * tinh chỉnh riêng cho tiếng Việt trên cả màn hình chuẩn 1080p lẫn màn hình độ phân giải cao:
+ * - Serif ("Literata Variable" có opsz): câu trả lời AI, ghi chú, trình đọc nguồn, tiêu đề trang.
+ * - Sans ("Inter Variable" có opsz + cv02/cv03/cv04/cv11): điều khiển giao diện gọn gàng, sắc nét.
+ * - Mono ("JetBrains Mono Variable"): khối mã và dữ liệu kỹ thuật.
+ */
+@theme {
+  --font-sans: var(--rb-font-ui);
+  --font-serif: var(--rb-font-read);
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --color-canvas: var(--rb-canvas);
+  --color-surface: var(--rb-surface);
+  --color-raised: var(--rb-raised);
+  --color-subtle: var(--rb-subtle);
+  --color-muted: var(--rb-muted);
+  --color-line: var(--rb-line);
+  --color-line-strong: var(--rb-line-strong);
+  --color-fg: var(--rb-fg);
+  --color-fg-2: var(--rb-fg-2);
+  --color-fg-3: var(--rb-fg-3);
+  --color-accent: var(--rb-accent);
+  --color-accent-hover: var(--rb-accent-hover);
+  --color-accent-fg: var(--rb-accent-fg);
+  --color-accent-soft: var(--rb-accent-soft);
+  --color-accent-text: var(--rb-accent-text);
+  --color-think: var(--rb-think);
+  --color-think-soft: var(--rb-think-soft);
+  --color-think-line: var(--rb-think-line);
+  --color-ok: var(--rb-ok);
+  --color-ok-soft: var(--rb-ok-soft);
+  --color-warn: var(--rb-warn);
+  --color-warn-soft: var(--rb-warn-soft);
+  --color-warn-line: var(--rb-warn-line);
+  --color-danger: var(--rb-danger);
+  --color-danger-soft: var(--rb-danger-soft);
+  --color-danger-line: var(--rb-danger-line);
+  --color-effort-off: var(--rb-effort-off);
+  --color-effort-low: var(--rb-effort-low);
+  --color-effort-medium: var(--rb-effort-medium);
+  --color-effort-high: var(--rb-effort-high);
+}
+
+:root {
+  color-scheme: light;
+  --rb-canvas: #f5f2ea;
+  --rb-surface: #fcfbf7;
+  --rb-raised: #fffefa;
+  --rb-subtle: #eeeae0;
+  --rb-muted: #e3ddd0;
+  --rb-line: #e2ddd1;
+  --rb-line-strong: #cbc3b2;
+  --rb-fg: #191815;
+  --rb-fg-2: #534f46;
+  --rb-fg-3: #847e72;
+  --rb-accent: #c6613f;
+  --rb-accent-hover: #b05131;
+  --rb-accent-fg: #faf8f4;
+  --rb-accent-soft: #f6e8e1;
+  --rb-accent-text: #a64828;
+  --rb-think: #6d5378;
+  --rb-think-soft: #f3eef6;
+  --rb-think-line: #dfd4e5;
+  --rb-ok: #2d6a4f;
+  --rb-ok-soft: #e8f3ed;
+  --rb-warn: #8f5314;
+  --rb-warn-soft: #fbf1e2;
+  --rb-warn-line: #edd2a4;
+  --rb-danger: #ad342b;
+  --rb-danger-soft: #fbeceb;
+  --rb-danger-line: #ebc3bf;
+
+  /* Thanh mức suy luận: Tức thì (xám) -> Thấp (lục) -> Vừa (hổ phách) -> Cao (cam đất) */
+  --rb-effort-off: #a39d90;
+  --rb-effort-low: #3e9a6c;
+  --rb-effort-medium: #d39424;
+  --rb-effort-high: #c95a36;
+
+  --rb-prose-weight: 410;
+  --rb-prose-bold: 590;
+
+  --rb-shadow-card: 0 1px 2px rgba(25, 24, 21, 0.04), 0 4px 12px rgba(25, 24, 21, 0.02);
+  --rb-shadow-card-hover: 0 8px 22px -4px rgba(25, 24, 21, 0.08), 0 2px 6px rgba(25, 24, 21, 0.04);
+  --rb-shadow-float: 0 14px 34px -8px rgba(25, 24, 21, 0.14), 0 3px 10px -2px rgba(25, 24, 21, 0.06);
+  --rb-shadow-composer: 0 2px 12px rgba(25, 24, 21, 0.045), 0 1px 2px rgba(25, 24, 21, 0.03);
+}
+
+.dark {
+  color-scheme: dark;
+  --rb-canvas: #171614;
+  --rb-surface: #201f1c;
+  --rb-raised: #282622;
+  --rb-subtle: #2c2a25;
+  --rb-muted: #37342e;
+  --rb-line: #312f2a;
+  --rb-line-strong: #46423b;
+  --rb-fg: #ebe6dc;
+  --rb-fg-2: #b2aca0;
+  --rb-fg-3: #807a6e;
+  --rb-accent: #c96442;
+  --rb-accent-hover: #d87452;
+  --rb-accent-fg: #faf8f4;
+  --rb-accent-soft: #35231d;
+  --rb-accent-text: #e68e6f;
+  --rb-think: #c6accf;
+  --rb-think-soft: #262129;
+  --rb-think-line: #3e3443;
+  --rb-ok: #78c69e;
+  --rb-ok-soft: #182921;
+  --rb-warn: #e6b566;
+  --rb-warn-soft: #2b2316;
+  --rb-warn-line: #4f3e20;
+  --rb-danger: #ee8a80;
+  --rb-danger-soft: #2d1b1a;
+  --rb-danger-line: #542c29;
+
+  --rb-effort-off: #7d776b;
+  --rb-effort-low: #5cbf8c;
+  --rb-effort-medium: #e2ad4f;
+  --rb-effort-high: #e57452;
+
+  /* Bù độ nở nét chữ sáng trên nền tối (anti-halation) để dấu tiếng Việt thanh thoát trên màn 1080p */
+  --rb-prose-weight: 385;
+  --rb-prose-bold: 555;
+
+  --rb-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 248, 235, 0.025);
+  --rb-shadow-card-hover: 0 10px 26px -4px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 248, 235, 0.045);
+  --rb-shadow-float: 0 18px 42px -8px rgba(0, 0, 0, 0.58), 0 4px 12px -2px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 248, 235, 0.04);
+  --rb-shadow-composer: 0 4px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 248, 235, 0.03);
+}
+
+html,
+body,
+/*
+ * Font chữ (Tuỳ chỉnh → Font chữ, xem src/lib/font.ts). --rb-font-ui: giao diện; --rb-font-read: chữ đọc
+ * (câu trả lời AI, nguồn, ghi chú, tiêu đề). Cả 4 bộ đều hiển thị đủ dấu tiếng Việt.
+ */
+:root {
+  --rb-font-system: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --rb-font-inter: "Inter Variable", ui-sans-serif, var(--rb-font-system);
+  --rb-font-literata: "Literata Variable", Georgia, Cambria, "Times New Roman", serif;
+  --rb-font-bevietnam: "Be Vietnam Pro", var(--rb-font-system);
+  --rb-font-lora: "Lora Variable", Georgia, Cambria, "Times New Roman", serif;
+  --rb-font-ui: var(--rb-font-inter);
+  --rb-font-read: var(--rb-font-literata);
+}
+:root[data-font="vietnam"] {
+  --rb-font-ui: var(--rb-font-bevietnam);
+  --rb-font-read: var(--rb-font-bevietnam);
+}
+:root[data-font="lora"] {
+  --rb-font-ui: var(--rb-font-bevietnam);
+  --rb-font-read: var(--rb-font-lora);
+}
+:root[data-font="system"] {
+  --rb-font-ui: var(--rb-font-system);
+  --rb-font-read: var(--rb-font-system);
+}
+/* Các ký tự thay thế cv02/cv03... chỉ có ở Inter: font khác thì tắt để không lệch dáng chữ. */
+:root[data-font] body {
+  font-feature-settings: normal;
+}
+
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-canvas font-sans text-fg antialiased;
+  font-optical-sizing: auto;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
+}
+
+.font-serif {
+  font-optical-sizing: auto;
+  letter-spacing: -0.008em;
+}
+
+.rb-reader {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-weight: var(--rb-prose-weight);
+  letter-spacing: 0.003em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--rb-accent) 24%, transparent);
+}
+
+/* Thanh cuộn mảnh, hoà quyện vào nền giấy / than */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rb-line-strong) transparent;
+}
+
+/* Bề mặt vật lý có chiều sâu nhẹ */
+.rb-card {
+  box-shadow: var(--rb-shadow-card);
+}
+.rb-card-interactive {
+  box-shadow: var(--rb-shadow-card);
+  transition:
+    transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+.rb-card-interactive:hover {
+  box-shadow: var(--rb-shadow-card-hover);
+}
+.rb-float {
+  box-shadow: var(--rb-shadow-float);
+}
+.rb-composer {
+  box-shadow: var(--rb-shadow-composer);
+}
+
+/* Ô kiểm (checkbox) dịu mắt, không chiếm thị giác khi bật nhiều nguồn */
+.rb-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 0.28rem;
+  border: 1.5px solid var(--rb-line-strong);
+  background-color: transparent;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.rb-checkbox:hover:not(:disabled) {
+  border-color: var(--rb-accent-text);
+}
+.rb-checkbox:focus-visible {
+  outline: 2px solid var(--rb-accent);
+  outline-offset: 2px;
+}
+.rb-checkbox:checked,
+.rb-checkbox:indeterminate {
+  background-color: color-mix(in srgb, var(--rb-accent) 20%, var(--rb-raised));
+  border-color: color-mix(in srgb, var(--rb-accent) 65%, transparent);
+}
+.rb-checkbox:checked::before {
+  content: "";
+  width: 0.28rem;
+  height: 0.5rem;
+  border-right: 1.75px solid var(--rb-accent-text);
+  border-bottom: 1.75px solid var(--rb-accent-text);
+  transform: translateY(-0.04rem) rotate(42deg);
+}
+.rb-checkbox:indeterminate::before {
+  content: "";
+  width: 0.48rem;
+  height: 1.75px;
+  background-color: var(--rb-accent-text);
+  border-radius: 1px;
+}
+.rb-checkbox:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* Hiệu ứng xuất hiện nhẹ nhàng cho hộp thoại / menu */
+@keyframes rb-pop {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.rb-pop {
+  animation: rb-pop 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Tô sáng đoạn nguồn khi bấm trích dẫn */
+@keyframes rb-flash {
+  from {
+    background: color-mix(in srgb, var(--rb-accent) 36%, transparent);
+  }
+  to {
+    background: var(--rb-accent-soft);
+  }
+}
+.rb-highlight {
+  background: var(--rb-accent-soft);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--rb-accent) 45%, transparent);
+  border-radius: 3px;
+  padding-inline: 1px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  animation: rb-flash 1.2s ease-out;
+}
+
+/* Markdown trong câu trả lời chat / ghi chú: Literata biên tập như Claude */
+.prose-chat {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-weight: var(--rb-prose-weight);
+  letter-spacing: 0.003em;
+  text-wrap: pretty;
+}
+.prose-chat > * + * {
+  margin-top: 0.78em;
+}
+.prose-chat ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.prose-chat ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.prose-chat li + li {
+  margin-top: 0.32em;
+}
+.prose-chat li::marker {
+  color: var(--rb-fg-3);
+}
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3,
+.prose-chat h4 {
+  font-family: var(--font-serif);
+  font-weight: var(--rb-prose-bold);
+  letter-spacing: -0.01em;
+  line-height: 1.38;
+  color: var(--rb-fg);
+  margin-top: 1.2em;
+  text-wrap: balance;
+}
+.prose-chat > :first-child {
+  margin-top: 0;
+}
+.prose-chat h1 {
+  font-size: 1.22em;
+}
+.prose-chat h2 {
+  font-size: 1.11em;
+}
+.prose-chat h3 {
+  font-size: 1.03em;
+}
+.prose-chat strong {
+  font-weight: var(--rb-prose-bold);
+  color: var(--rb-fg);
+}
+.prose-chat a {
+  color: var(--rb-accent-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--rb-accent-text) 45%, transparent);
+  text-underline-offset: 3px;
+}
+.prose-chat a:hover {
+  text-decoration-color: var(--rb-accent-text);
+}
+.prose-chat code {
+  font-family: var(--font-mono);
+  @apply rounded-md border border-line/80 bg-subtle/85 px-1.5 py-0.5 text-[0.83em] font-normal;
+}
+.prose-chat pre {
+  font-family: var(--font-mono);
+  @apply overflow-x-auto rounded-xl border border-line bg-subtle/80 p-3.5 text-[0.84em] leading-relaxed;
+}
+.prose-chat pre code {
+  @apply border-0 bg-transparent p-0 text-[1em];
+}
+.prose-chat table {
+  font-family: var(--font-sans);
+  @apply w-full border-collapse overflow-hidden rounded-lg text-[13px] font-normal;
+}
+.prose-chat th {
+  @apply border border-line bg-subtle/75 px-3 py-1.5 text-left font-medium text-fg;
+}
+.prose-chat td {
+  @apply border border-line px-3 py-1.5 text-left text-fg-2;
+}
+.prose-chat blockquote {
+  @apply border-l-2 border-accent/45 pl-3.5 italic text-fg-2;
+}
+.prose-chat hr {
+  @apply my-4 border-line;
+}
+
+/* Định dạng chữ trong câu trả lời: nghiêng / gạch chân / gạch ngang rõ ràng, dịu mắt */
+.prose-chat em {
+  font-style: italic;
+}
+.prose-chat u,
+.prose-chat ins {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--rb-fg) 45%, transparent);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.prose-chat del,
+.prose-chat s {
+  text-decoration-color: color-mix(in srgb, var(--rb-fg-3) 80%, transparent);
+  color: var(--rb-fg-2);
+}
+
+/* Phần suy luận của model: Markdown gọn, nhỏ, trầm hơn câu trả lời chính */
+.prose-thinking > * + * {
+  margin-top: 0.6em;
+}
+.prose-thinking p {
+  text-wrap: pretty;
+}
+.prose-thinking strong {
+  font-weight: 600;
+  color: var(--rb-fg);
+}
+.prose-thinking em {
+  font-style: italic;
+  color: var(--rb-fg);
+}
+.prose-thinking u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in srgb, var(--rb-fg-2) 50%, transparent);
+}
+.prose-thinking del {
+  color: var(--rb-fg-3);
+}
+/* Model hay mở mỗi bước suy nghĩ bằng một dòng in đậm: tách thành "tiêu đề bước" nhỏ */
+.prose-thinking > p:has(> strong:only-child) {
+  margin-top: 1em;
+  color: var(--rb-fg);
+}
+.prose-thinking > p:first-child:has(> strong:only-child) {
+  margin-top: 0;
+}
+.prose-thinking h1,
+.prose-thinking h2,
+.prose-thinking h3,
+.prose-thinking h4 {
+  margin-top: 1em;
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--rb-fg);
+}
+.prose-thinking ul {
+  list-style: disc;
+  padding-left: 1.25em;
+}
+.prose-thinking ol {
+  list-style: decimal;
+  padding-left: 1.25em;
+}
+.prose-thinking li + li {
+  margin-top: 0.2em;
+}
+.prose-thinking li::marker {
+  color: var(--rb-fg-3);
+}
+.prose-thinking code {
+  font-family: var(--font-mono);
+  @apply rounded border border-line/80 bg-subtle/85 px-1 py-px text-[0.9em];
+}
+.prose-thinking pre {
+  font-family: var(--font-mono);
+  @apply overflow-x-auto rounded-lg border border-line bg-subtle/80 p-2.5 text-[0.9em];
+}
+.prose-thinking pre code {
+  @apply border-0 bg-transparent p-0;
+}
+.prose-thinking blockquote {
+  @apply border-l-2 border-line-strong pl-3 italic;
+}
+
+/* Nút "Cập nhật bản mới" (góc dưới trái) khi có bản cập nhật: phát sáng nhẹ để dễ thấy. */
+@keyframes rb-update-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--rb-accent) 45%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--rb-accent) 0%, transparent); }
+}
+.rb-update-glow {
+  animation: rb-update-glow 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-update-glow {
+    animation: none;
+  }
+}
+
+/* Ô mật khẩu đã có nút hiện/ẩn riêng: tắt nút "con mắt" tự thêm của Edge (tránh 2 biểu tượng). */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
+/* Thanh tiến trình chưa biết bao lâu (Studio đang viết kết quả): một vạch chạy qua lại. */
+@keyframes rb-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.rb-indeterminate {
+  animation: rb-indeterminate 1.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-indeterminate {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+
+/* Sơ đồ tư duy (markmap): theo màu giao diện sáng / tối và font đã chọn (Tuỳ chỉnh → Font chữ). */
+.rb-mindmap .markmap {
+  --markmap-text-color: var(--rb-fg);
+  --markmap-circle-open-bg: var(--rb-surface);
+  --markmap-highlight-bg: var(--rb-accent-soft);
+  --markmap-font: 400 14px/19px var(--rb-font-ui);
+  --markmap-max-width: 9999px;
+}
+.rb-mindmap .markmap-foreign b {
+  font-weight: 650;
+}
+.rb-mindmap .rb-mm-cite {
+  margin-left: 1px;
+  font-size: 0.68em;
+  font-weight: 600;
+  color: var(--rb-accent-text);
+}
+
+/* Emoji vẽ bằng font emoji của hệ điều hành (Segoe UI Emoji trên Windows, Apple Color Emoji trên macOS). */
+.font-emoji {
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif;
+  font-variant-emoji: emoji;
+}

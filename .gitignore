@@ -1,0 +1,43 @@
+# Bí mật
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Dữ liệu người dùng
+data/
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.bak
+.github/modernize/
+
+# Python
+.venv/
+venv/
+backend/.models/
+__pycache__/
+*.py[cod]
+*.whl
+*.egg-info/
+*.exe
+*.msi
+.ruff_cache/
+.mypy_cache/
+.coverage
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Hệ điều hành / editor
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/

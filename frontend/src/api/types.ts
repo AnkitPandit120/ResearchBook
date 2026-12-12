@@ -1,0 +1,552 @@
+// Kiểu dữ liệu khớp với backend/app/schemas.py
+
+export interface Notebook {
+  id: string;
+  title: string;
+  emoji: string | null;
+  /** Mô tả (hiện ở khung trò chuyện khi chưa hỏi gì). Ẩn (null) khi notebook đang khoá. */
+  description: string | null;
+  /** Notebook có đặt mật khẩu. */
+  has_password: boolean;
+  /** Có mật khẩu và tab này chưa mở khoá. */
+  locked: boolean;
+  source_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotebookCreated extends Notebook {
+  /** Có mật khẩu: vé mở khoá cho người vừa tạo (vào thẳng notebook). */
+  unlock_token: string | null;
+}
+
+export interface NotebookCreate {
+  title?: string;
+  emoji?: string | null;
+  description?: string | null;
+  password?: string | null;
+}
+
+export interface NotebookUpdate {
+  title?: string;
+  emoji?: string | null;
+  description?: string | null;
+}
+
+export interface NotebookPasswordResult {
+  has_password: boolean;
+  unlock_token: string | null;
+}
+
+export interface Health {
+  status: string;
+  version: string;
+  schema_version: number;
+  database: string;
+  /** Mã nguồn đã được cập nhật nhưng máy chủ chưa khởi động lại. */
+  restart_needed?: boolean;
+}
+
+/** Phiên bản + trạng thái cập nhật (góc dưới bên trái). */
+export interface SystemStatus {
+  version: string;
+  /** Đổi mỗi lần máy chủ khởi động: sau "Cập nhật", giao diện chờ giá trị này đổi rồi tải lại trang. */
+  instance: string;
+  started_at: number;
+  mode: "start" | "dev" | "manual";
+  /** Chạy bằng start.bat / dev.bat: tắt hẳn và khởi động lại được. */
+  managed: boolean;
+  can_restart: boolean;
+  busy: "shutdown" | "restart" | null;
+  update_available: boolean;
+  reasons: string[];
+}
+
+export interface SystemAction {
+  action: "shutdown" | "restart";
+  message: string;
+  instance: string;
+}
+
+export type SourceType = "pdf" | "docx" | "txt" | "md" | "text" | "url" | "pptx" | "xlsx" | "image";
+export type SourceStatus = "pending" | "processing" | "ready" | "error";
+
+export interface Source {
+  id: string;
+  notebook_id: string;
+  type: SourceType;
+  title: string;
+  status: SourceStatus;
+  enabled: boolean;
+  error: string | null;
+  original_name: string | null;
+  url: string | null;
+  size_bytes: number | null;
+  page_count: number | null;
+  char_count: number | null;
+  token_estimate: number | null;
+  ocr_model: string | null;
+  chunk_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Tiến độ "mã hoá" (nhúng vector) để tìm theo ý nghĩa - bước chuẩn bị của RAG. */
+export interface IndexStatus {
+  enabled: boolean;
+  provider: "local" | "gemini" | "openai" | null;
+  label: string | null;
+  total: number;
+  embedded: number;
+  phase: "off" | "downloading" | "indexing" | "ready" | "error";
+  downloaded: number;
+  download_total: number;
+  message: string | null;
+}
+
+export interface UploadResult {
+  created: Source[];
+  rejected: { filename: string; error: string }[];
+}
+
+export interface ChunkInfo {
+  id: number;
+  position: number;
+  char_start: number;
+  char_end: number;
+  page: number | null;
+  page_end: number | null;
+  heading: string | null;
+  token_estimate: number | null;
+  page_label: string | null;
+}
+
+export interface PageStart {
+  offset: number;
+  page: number;
+  label: string;
+}
+
+export interface SourceContent {
+  source: Source;
+  text: string;
+  chunks: ChunkInfo[];
+  pages: PageStart[];
+}
+
+// ------------------------------------------------------------------ model & suy luận
+
+export type ReasoningLevel = "off" | "low" | "medium" | "high";
+export type ProviderId = "gemini" | "openai" | "anthropic" | string;
+
+export interface ModelOption {
+  id: string;
+  provider: ProviderId;
+  provider_label: string;
+  model: string;
+  label: string;
+  context_window: number | null;
+  max_output_tokens: number | null;
+  supports_reasoning: boolean;
+  reasoning_levels: ReasoningLevel[];
+  default_reasoning: ReasoningLevel | null;
+  streaming: boolean;
+  price_note: string | null;
+  price: { input: number; output: number; cached_input?: number; cache_write?: number } | null;
+  cheap: boolean;
+  vision: boolean;
+  exact_count: boolean;
+  custom?: boolean;
+  /** Model tuỳ chỉnh thêm khi chưa có key: chưa kiểm tra tên với hãng. */
+  unchecked?: boolean;
+  /** Nhà cung cấp tuỳ chỉnh: loại API (để hiện logo Anthropic / OpenAI). */
+  provider_kind?: CustomKind | null;
+}
+
+// ------------------------------------------------------------------ cấu hình cuộc trò chuyện
+
+export type ChatStyle = "default" | "learning" | "custom";
+export type ChatLength = "short" | "default" | "long";
+
+export interface ChatConfig {
+  style: ChatStyle;
+  length: ChatLength;
+  custom_prompt: string;
+}
+
+// ------------------------------------------------------------------ trang Cài đặt: AI & API key
+
+export type CustomKind = "anthropic" | "openai";
+
+export interface ProviderSettings {
+  id: ProviderId;
+  label: string;
+  key_env: string;
+  /** Nhà cung cấp tuỳ chỉnh (cổng API bên thứ 3): loại API và Base URL. */
+  custom_kind?: CustomKind | null;
+  base_url?: string | null;
+  /** Số model có sẵn đã bị xoá (khôi phục được). */
+  hidden_models?: number;
+  has_key: boolean;
+  key_hint: string | null;
+  from_system: boolean;
+  available: boolean;
+  /** false = đang tắt tạm (key vẫn giữ; model không hiện trong notebook và không được gọi). */
+  enabled?: boolean;
+  note: string | null;
+  key_url: string | null;
+  selected_model: string | null;
+  models: ModelOption[];
+}
+
+export interface AIConfig {
+  providers: ProviderSettings[];
+  errors: string[];
+  env_file: string;
+  max_custom: number;
+}
+
+export interface KeyResult {
+  ok: boolean;
+  verified: boolean;
+  message: string;
+  provider: ProviderSettings | null;
+}
+
+export interface ModelTestResult {
+  ok: boolean;
+  message: string;
+  reply: string | null;
+  elapsed_ms: number;
+  usage: Record<string, number> | null;
+}
+
+export interface CustomProviderInput {
+  kind: CustomKind;
+  label: string;
+  base_url: string;
+  api_key: string;
+  test_model?: string | null;
+}
+
+export interface CustomProviderTestResult {
+  ok: boolean;
+  message: string;
+  models: string[];
+  tested_model: string | null;
+}
+
+export interface ImportModelsResult {
+  added: string[];
+  skipped: string[];
+  provider: ProviderSettings;
+}
+
+export interface CustomModelCreate {
+  model: string;
+  label?: string | null;
+  reasoning_levels?: ReasoningLevel[] | null;
+  context_window?: number | null;
+  select?: boolean;
+}
+
+export interface ProviderInfo {
+  id: ProviderId;
+  label: string;
+  available: boolean;
+  key_env: string;
+}
+
+export interface ModelsResponse {
+  default_model: string | null;
+  studio_default_model: string | null;
+  models: ModelOption[];
+  providers: ProviderInfo[];
+  errors: string[];
+}
+
+export interface RemoteModel {
+  model: string;
+  label: string;
+  context_window: number | null;
+  max_output_tokens: number | null;
+  supports_reasoning: boolean | null;
+  in_registry: boolean;
+}
+
+export interface RemoteModelsResponse {
+  provider: string;
+  ok: boolean;
+  error: string | null;
+  models: RemoteModel[];
+}
+
+export interface AISettings {
+  chat_model: string | null;
+  chat_reasoning: ReasoningLevel | null;
+  studio_model: string | null;
+  studio_reasoning: ReasoningLevel | null;
+}
+
+export type RetrievalMode = "auto" | "full" | "search";
+
+export interface ContextSuggestion {
+  action: "search" | "model";
+  label: string;
+  model_id?: string;
+}
+
+export interface ContextEstimate {
+  model_id: string;
+  context_window: number | null;
+  source_tokens: number;
+  estimated_input_tokens: number;
+  reserved_output_tokens: number;
+  mode: "full" | "search" | "none";
+  estimated_cost: number | null;
+  estimated_cost_min: number | null;
+  status: "ok" | "warn" | "over";
+  message: string | null;
+  suggestions: ContextSuggestion[];
+  exact: boolean;
+  cache_hint: string | null;
+  budget: BudgetStatus | null;
+}
+
+export interface BudgetStatus {
+  today_usd: number;
+  month_usd: number;
+  daily_limit: number;
+  monthly_limit: number;
+  action: "block" | "warn";
+  /** "web" = đặt trong trang Cài đặt; "env" = chưa đặt trên web (dùng backend/.env hoặc không giới hạn). */
+  source?: "web" | "env";
+  /** Phạm vi của over / blocked / ratio / message: "usd" (hãng chính chủ) hoặc "tokens" (Custom Provider). */
+  scope?: "usd" | "tokens";
+  over: boolean;
+  blocked: boolean;
+  ratio: number;
+  message: string | null;
+  /** Custom Provider (không có giá): token vào + ra hôm nay / tháng này và hạn mức token (0 = tắt). */
+  today_tokens?: number;
+  month_tokens?: number;
+  token_daily_limit?: number;
+  token_monthly_limit?: number;
+  tokens_over?: boolean;
+  tokens_blocked?: boolean;
+  tokens_ratio?: number;
+  tokens_message?: string | null;
+  /** Hạn mức ngày đặt lại 0:00 (GMT+7); tháng luôn tính từ ngày 1. ISO có múi giờ. */
+  timezone?: string;
+  day_resets_at?: string;
+  month_resets_at?: string;
+}
+
+export interface BudgetUpdate {
+  daily_limit: number | null;
+  monthly_limit: number | null;
+  action: "block" | "warn";
+  token_daily_limit: number | null;
+  token_monthly_limit: number | null;
+}
+
+/** Khoảng thống kê chi phí: 24 giờ gần nhất (theo giờ) hoặc N ngày. */
+export type UsageRange = "24h" | 7 | 30 | 90;
+
+export interface UsageRow {
+  calls: number;
+  input_tokens?: number;
+  output_tokens?: number;
+  cached_tokens?: number;
+  cost_usd: number | null;
+  credits?: number | null;
+}
+
+export interface UsageSummary {
+  budget: BudgetStatus;
+  days: number;
+  /** 24 khi xem theo giờ; khi đó by_day có "hour" = "YYYY-MM-DD HH" và since là giờ đầu tiên. */
+  hours: number | null;
+  since: string;
+  by_day: (UsageRow & { day?: string; hour?: string })[];
+  by_model: (UsageRow & {
+    model_id: string | null;
+    provider: string | null;
+    unpriced_calls: number;
+    /** Tên dễ đọc của model và nhà cung cấp (để hiện cùng logo). */
+    label: string;
+    provider_label: string;
+    provider_kind?: CustomKind | null;
+  })[];
+  by_kind: (UsageRow & { kind: string })[];
+  /** Notebook còn tồn tại, cuối cùng là MỘT dòng deleted = true: notebook đã xoá / không rõ. */
+  by_notebook: (UsageRow & { notebook_id: string | null; title: string | null; deleted: boolean })[];
+}
+
+export interface BackupInfo {
+  name: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+// ------------------------------------------------------------------ chat
+
+export interface Citation {
+  n: number;
+  chunk_id: number;
+  source_id: string;
+  source_title: string;
+  source_type: string;
+  page: number | null;
+  page_end: number | null;
+  page_label: string | null;
+  heading: string | null;
+  char_start: number;
+  char_end: number;
+  quote: string;
+}
+
+export interface Usage {
+  input_tokens?: number;
+  output_tokens?: number;
+  thinking_tokens?: number;
+  cached_input_tokens?: number;
+  cache_write_tokens?: number;
+  cost_usd?: number;
+  credits?: number;
+  [key: string]: unknown;
+}
+
+export type MessageStatus = "streaming" | "done" | "error" | "stopped";
+
+export interface ChatMessage {
+  id: string;
+  notebook_id: string;
+  role: "user" | "assistant";
+  content: string;
+  citations: Citation[] | null;
+  model_id: string | null;
+  model_label: string | null;
+  reasoning_level: ReasoningLevel | null;
+  thinking: string | null;
+  suggestions: string[] | null;
+  note_id: string | null;
+  reply_to: string | null;
+  status: MessageStatus;
+  usage: Usage | null;
+  created_at: string;
+}
+
+export interface ChatRequestBody {
+  question: string;
+  model?: string | null;
+  reasoning_level?: ReasoningLevel | null;
+  retrieval_mode?: RetrievalMode;
+  retry_of?: string | null;
+}
+
+export interface Alternative {
+  id: string;
+  label: string;
+  provider: string;
+}
+
+// Các event SSE của POST /notebooks/{id}/chat
+export type ChatEvent =
+  | {
+      type: "start";
+      message_id: string;
+      user_message_id: string;
+      model_id: string;
+      model_label: string;
+      provider: string;
+      reasoning_level: ReasoningLevel | null;
+      supports_reasoning: boolean;
+      retry_of: string | null;
+      retrieval: { mode: string; reason: string; source_count: number; chunk_count: number };
+      context: ContextEstimate | null;
+    }
+  | { type: "thinking"; text: string }
+  | { type: "token"; text: string }
+  | { type: "citations"; citations: Citation[]; invalid: number[] }
+  | { type: "suggestions"; questions: string[] }
+  | ({ type: "usage" } & Usage)
+  | { type: "done"; message_id: string; status: string; finish_reason: string }
+  | {
+      type: "error";
+      code: string;
+      message: string;
+      message_id: string | null;
+      user_message_id?: string;
+      retry_with_other_model: boolean;
+      alternatives: Alternative[];
+    };
+
+// ------------------------------------------------------------------ ghi chú
+
+export type NoteKind =
+  | "manual"
+  | "chat"
+  | "summary"
+  | "faq"
+  | "outline"
+  | "timeline"
+  | "briefing"
+  | "study_guide"
+  | "quiz"
+  | "mindmap";
+export type StudioTaskKey = "summary" | "faq" | "outline" | "timeline" | "study_guide" | "quiz" | "mindmap";
+
+/** Tuỳ chọn thêm khi chạy tác vụ Studio: chủ đề / định hướng, số câu (bài kiểm tra). */
+export interface StudioOptions {
+  topic?: string | null;
+  count?: number | null;
+}
+
+export interface Note {
+  id: string;
+  notebook_id: string;
+  kind: NoteKind;
+  title: string;
+  content: string;
+  citations: Citation[] | null;
+  message_id: string | null;
+  meta: {
+    model_id?: string;
+    reasoning?: ReasoningLevel | null;
+    strategy?: "single" | "map_reduce";
+    parts?: number;
+    calls?: number;
+    usage?: Usage;
+    source_count?: number;
+    topic?: string;
+    count?: number;
+  } | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type StudioEvent =
+  | {
+      type: "start";
+      task: StudioTaskKey;
+      title: string;
+      model_id: string;
+      model_label: string;
+      reasoning_level: ReasoningLevel | null;
+      strategy: "single" | "map_reduce";
+      parts: number;
+      source_count: number;
+    }
+  | { type: "progress"; stage: "map" | "reduce" | "write"; done: number; total: number; message: string }
+  | { type: "token"; text: string }
+  | { type: "citations"; citations: Citation[]; invalid: number[] }
+  | ({ type: "usage"; calls?: number } & Usage)
+  | { type: "done"; note_id: string; note: { id: string; title: string; kind: NoteKind } }
+  | { type: "error"; code: string; message: string; retry_with_other_model: boolean; alternatives: Alternative[] };
+
+export interface ChunkDetail extends ChunkInfo {
+  source_id: string;
+  notebook_id: string;
+  content: string;
+}

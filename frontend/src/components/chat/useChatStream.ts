@@ -1,0 +1,151 @@
+import { useCallback, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiError, api } from "../../api/client";
+import { keys } from "../../api/hooks";
+import { addSessionCost } from "../../lib/cost";
+import { postSSE } from "../../api/sse";
+import type { Alternative, ChatRequestBody, Citation, ContextEstimate, ReasoningLevel, Usage } from "../../api/types";
+
+/** Câu trả lời đang stream (hiển thị trước khi lưu xong vào lịch sử). */
+export interface LiveAnswer {
+  question: string;
+  userMessageId: string | null;
+  retryOf: string | null;
+  messageId: string | null;
+  modelId: string | null;
+  modelLabel: string | null;
+  reasoningLevel: ReasoningLevel | null;
+  supportsReasoning: boolean;
+  thinking: string;
+  content: string;
+  citations: Citation[] | null;
+  suggestions: string[];
+  usage: Usage | null;
+  context: ContextEstimate | null;
+  retrieval: {
+    mode: string;
+    reason: string;
+    chunk_count: number;
+    source_count?: number;
+    sources_used?: number;
+    retrievers?: string[];
+  } | null;
+  status: "connecting" | "streaming" | "done" | "error" | "stopped";
+  error: { code: string; message: string; retry: boolean; alternatives: Alternative[] } | null;
+}
+
+export function useChatStream(notebookId: string) {
+  const qc = useQueryClient();
+  const [live, setLive] = useState<LiveAnswer | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const refresh = useCallback(async () => {
+    await qc.invalidateQueries({ queryKey: keys.messages(notebookId) });
+  }, [qc, notebookId]);
+
+  const send = useCallback(
+    async (body: ChatRequestBody & { question: string }) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const patch = (p: Partial<LiveAnswer>) => setLive((cur) => (cur ? { ...cur, ...p } : cur));
+
+      setLive({
+        question: body.question,
+        userMessageId: body.retry_of ?? null,
+        retryOf: body.retry_of ?? null,
+        messageId: null,
+        modelId: body.model ?? null,
+        modelLabel: null,
+        reasoningLevel: body.reasoning_level ?? null,
+        supportsReasoning: false,
+        thinking: "",
+        content: "",
+        citations: null,
+        suggestions: [],
+        usage: null,
+        context: null,
+        retrieval: null,
+        status: "connecting",
+        error: null,
+      });
+
+      let thinking = "";
+      let content = "";
+      try {
+        for await (const ev of postSSE(api.chatUrl(notebookId), body, controller.signal)) {
+          switch (ev.type) {
+            case "start":
+              patch({
+                status: "streaming",
+                messageId: ev.message_id,
+                userMessageId: ev.user_message_id,
+                modelId: ev.model_id,
+                modelLabel: ev.model_label,
+                reasoningLevel: ev.reasoning_level,
+                supportsReasoning: ev.supports_reasoning,
+                context: ev.context,
+                retrieval: ev.retrieval,
+              });
+              break;
+            case "thinking":
+              thinking += ev.text;
+              patch({ thinking });
+              break;
+            case "token":
+              content += ev.text;
+              patch({ content });
+              break;
+            case "citations":
+              patch({ citations: ev.citations });
+              break;
+            case "suggestions":
+              patch({ suggestions: ev.questions });
+              break;
+            case "usage": {
+              const { type: _t, ...usage } = ev;
+              addSessionCost(usage.cost_usd);
+              patch({ usage });
+              break;
+            }
+            case "done":
+              patch({ status: "done" });
+              // Số đã dùng thay đổi: thanh "Hạn mức sử dụng" và trang Chi phí cập nhật.
+              void qc.invalidateQueries({ queryKey: keys.budget });
+              void qc.invalidateQueries({ queryKey: ["usage"] });
+              break;
+            case "error":
+              patch({
+                status: "error",
+                userMessageId: ev.user_message_id ?? null,
+                error: {
+                  code: ev.code,
+                  message: ev.message,
+                  retry: ev.retry_with_other_model,
+                  alternatives: ev.alternatives ?? [],
+                },
+              });
+              break;
+          }
+        }
+        if (controller.signal.aborted) patch({ status: "stopped" });
+      } catch (e) {
+        const message = e instanceof ApiError ? e.message : "Đã xảy ra lỗi.";
+        patch({ status: "error", error: { code: "request", message, retry: false, alternatives: [] } });
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null;
+        await refresh();
+        // Giữ khối lỗi (có nút thử lại) cho đến lượt gửi tiếp theo; còn lại thì bỏ bản tạm,
+        // vì lịch sử từ server đã có tin nhắn đầy đủ.
+        setLive((cur) => (cur && cur.status === "error" && !cur.messageId ? cur : null));
+      }
+    },
+    [notebookId, refresh],
+  );
+
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
+  return { live, send, stop, busy: live?.status === "connecting" || live?.status === "streaming" };
+}
