@@ -141,6 +141,8 @@ class AddonStatus(BaseModel):
     step: str | None = None
     progress: float | None = None   # 0..1 khi biết
     error: str | None = None
+    switch_from: str | None = None  # đang cài bộ thay thế này (cài bộ này = chuyển sang, bộ kia được gỡ)
+    hint: str | None = None         # gợi ý theo tài liệu của người dùng (vd. có tài liệu tiếng Nhật)
 
 
 class AddonAction(BaseModel):
@@ -426,6 +428,7 @@ class EmbeddingOption(BaseModel):
     available: bool
     reason: str | None = None        # vì sao chưa dùng được (thiếu key, hãng đang tắt...)
     needs_key: bool = False          # chưa có API key của hãng (gợi ý thêm key trong Cài đặt)
+    hint: str | None = None          # gợi ý theo tài liệu (vd. có tài liệu tiếng Nhật: nên dùng bộ đa ngôn ngữ)
     selected: bool = False
     is_default: bool = False
     searching: bool = False          # đang được TẠM dùng để tìm (bộ đang chọn chưa đọc xong)

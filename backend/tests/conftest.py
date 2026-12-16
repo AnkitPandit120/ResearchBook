@@ -18,7 +18,10 @@ for _k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_AP
            "VOYAGE_API_KEY", "COHERE_API_KEY", "JINA_API_KEY"):
     os.environ[_k] = ""
 os.environ["EMBEDDING_PROVIDER"] = "off"
-os.environ["RESEARCHBOOK_NO_CLEANUP"] = "1"  # không dọn rác "sau cập nhật" trên môi trường thật khi chạy test
+os.environ["RESEARCHBOOK_NO_CLEANUP"] = "1"
+# Thư mục mô hình đọc hiểu do test chỉ định: app không bao giờ xoá / ghi vào thư mục mô hình thật của máy.
+os.environ.setdefault("LOCAL_EMBED_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                                      ".models", "multilingual-e5-small"))  # không dọn rác "sau cập nhật" trên môi trường thật khi chạy test
 # Key lưu từ trang Cài đặt ghi vào file .env tạm (KHÔNG BAO GIỜ đụng backend/.env thật).
 os.environ["ENV_FILE"] = os.path.join(_TMP, "test.env")
 os.environ["OCR"] = "auto"

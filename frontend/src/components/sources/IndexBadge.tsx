@@ -174,6 +174,8 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
   // Hãng còn thiếu key: gom lại một dòng dẫn sang Cài đặt cho gọn.
   const needKey = [...new Set(list.filter((o) => !o.available && o.needs_key).map((o) => providerName(o.provider)))];
   const localMissing = list.find((o) => o.provider === "local" && !o.available);
+  // Bộ chạy trên máy: chưa cài, hoặc nên đổi sang bộ đa ngôn ngữ vì sổ tay có tài liệu chữ nước ngoài.
+  const localNote = list.find((o) => o.provider === "local" && o.hint)?.hint ?? localMissing?.reason;
 
   return (
     <div className="w-[20rem] max-w-[calc(100vw-2rem)]">
@@ -232,8 +234,15 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
       )}
 
       <div className="mt-1.5 space-y-0.5 border-t border-line pt-1.5">
-        {localMissing?.reason && (
-          <p className="px-2.5 py-1 text-[11px] leading-snug text-fg-3">{localMissing.reason}</p>
+        {localNote && (
+          <Link
+            to="/settings?tab=addons"
+            state={settingsFrom}
+            onClick={close}
+            className="block rounded-lg px-2.5 py-1 text-[11px] leading-snug text-accent-text transition hover:bg-subtle"
+          >
+            {localNote}
+          </Link>
         )}
         <Link
           to="/settings?tab=embedding"

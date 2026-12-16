@@ -839,7 +839,7 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     if local and not local_embed.model_ready():
         st = local_embed.state()
         out.update(phase="error" if st["phase"] == "error" else "downloading", downloaded=st["downloaded"],
-                   download_total=local_embed.DOWNLOAD_SIZE, message=st["message"] or out["message"])
+                   download_total=int(st.get("total") or 0) or local_embed.DOWNLOAD_SIZE, message=st["message"] or out["message"])
         return out
     out["embedded"] = nb.embedded(embedder)
     out["phase"] = "ready" if out["embedded"] >= total else "indexing"

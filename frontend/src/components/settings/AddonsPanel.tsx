@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BrainCircuit, CircleCheck, Clock, Download, Loader2, PackagePlus, Terminal, Trash2 } from "lucide-react";
+import { ArrowRightLeft, BrainCircuit, CircleCheck, Clock, Download, Languages, Lightbulb, Loader2, PackagePlus, Terminal, Trash2 } from "lucide-react";
 import { api } from "../../api/client";
 import type { AddonStatus } from "../../api/types";
 import { useSystemStatus } from "../common/SystemControls";
@@ -31,7 +31,7 @@ export function AddonsPanel() {
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
           ResearchBook chỉ cài sẵn phần cần thiết cho nhẹ. Các phần dưới đây là tuỳ chọn: cần thì tải về, không dùng nữa thì
-          gỡ để lấy lại chỗ trống.
+          gỡ để lấy lại chỗ trống. Bộ đọc hiểu chỉ cần một trong hai: Việt–Anh (nhẹ) hoặc Đa ngôn ngữ.
         </p>
       </section>
 
@@ -59,10 +59,11 @@ export function AddonsPanel() {
   );
 }
 
-function AddonIcon() {
+function AddonIcon({ id }: { id: string }) {
+  const Icon = id === "local-embed-multi" ? Languages : BrainCircuit;
   return (
     <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
-      <BrainCircuit className="size-[18px]" />
+      <Icon className="size-[18px]" />
     </span>
   );
 }
@@ -72,6 +73,14 @@ function AddonCard({ addon: a }: { addon: AddonStatus }) {
   const refresh = () => void qc.invalidateQueries({ queryKey: ADDONS_KEY });
 
   const install = async () => {
+    if (a.switch_from) {
+      const ok = await askConfirm({
+        title: `Chuyển sang ${a.title}?`,
+        message: `Tải bộ này về rồi gỡ ${a.switch_from} để lấy lại chỗ trống. Phần AI đã đọc được giữ nguyên; chỉ những đoạn cần đọc lại mới được đọc lại ở nền.`,
+        confirmLabel: "Chuyển",
+      });
+      if (!ok) return;
+    }
     try {
       await api.installAddon(a.id);
       refresh();
@@ -103,7 +112,7 @@ function AddonCard({ addon: a }: { addon: AddonStatus }) {
   return (
     <div className="rb-card rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <div className="flex items-start gap-3.5">
-        <AddonIcon />
+        <AddonIcon id={a.id} />
         <div className="min-w-0 flex-1">
           <h3 className="text-[14.5px] font-medium text-fg">{a.title}</h3>
           <p className="mt-0.5 text-[13px] leading-relaxed text-fg-2">{a.summary}</p>
@@ -138,8 +147,16 @@ function AddonCard({ addon: a }: { addon: AddonStatus }) {
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="primary" onClick={() => void install()}>
-              <Download className="size-3.5" aria-hidden /> Tải về
+            <Button size="sm" variant={a.switch_from ? "secondary" : "primary"} onClick={() => void install()}>
+              {a.switch_from ? (
+                <>
+                  <ArrowRightLeft className="size-3.5" aria-hidden /> Chuyển sang bộ này
+                </>
+              ) : (
+                <>
+                  <Download className="size-3.5" aria-hidden /> Tải về
+                </>
+              )}
             </Button>
           )}
         </div>
@@ -158,6 +175,13 @@ function AddonCard({ addon: a }: { addon: AddonStatus }) {
             />
           </div>
         </div>
+      )}
+
+      {!busy && a.hint && (
+        <p className="mt-3 flex items-start gap-2 rounded-lg bg-accent-soft/60 px-3 py-2 text-[12.5px] leading-relaxed text-fg-2">
+          <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
+          {a.hint}
+        </p>
       )}
 
       {!busy && a.error && (

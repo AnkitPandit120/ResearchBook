@@ -43,6 +43,8 @@ def parse(spec: str | None) -> tuple[str, str] | None:
 
 
 def label(spec: str) -> str:
+    if spec == LOCAL:
+        return local_embed.label()
     info = find(spec)
     if info is not None:
         return info.label
@@ -51,7 +53,7 @@ def label(spec: str) -> str:
 
 
 def embedder_label(emb: AnyEmbedder) -> str:
-    return local_embed.LABEL if isinstance(emb, LocalEmbedder) else label(f"{emb.provider}:{emb.model}")
+    return local_embed.label() if isinstance(emb, LocalEmbedder) else label(f"{emb.provider}:{emb.model}")
 
 
 def vector_key(spec: str) -> str | None:
@@ -263,6 +265,14 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
     src_totals, src_done = source_coverage(conn, notebook_id)
     search_key = nb.searcher.key if nb.searcher is not None else None
     default = default_spec(env, off)
+    local_hint = None
+    if local_embed.packages_available() and local_embed.active_variant() == "vien":
+        from ..services.doclang import foreign_sources
+
+        foreign = foreign_sources(conn, notebook_id)
+        if foreign:  # bộ Việt–Anh đọc loại tài liệu này kém hơn: gợi ý bộ đa ngôn ngữ
+            local_hint = (f"Sổ tay có tài liệu {foreign[0]['lang']}: cài bộ đọc hiểu Đa ngôn ngữ ở Cài đặt → Bộ cài "
+                          "để AI hiểu tốt hơn.")
     out = []
     for spec in option_specs(nb.chosen, default):
         provider, model = parse(spec)  # type: ignore[misc]
@@ -287,6 +297,7 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
             "reason": why,
             # Thiếu key (khác với hãng đang tắt tạm): giao diện gợi ý "thêm key" đúng hãng.
             "needs_key": spec != LOCAL and not (_env(env).get(KEY_ENV[provider]) or "").strip(),
+            "hint": local_hint if spec == LOCAL else None,
             "selected": spec == nb.spec,
             "is_default": spec == default,
             "searching": bool(search_key) and vkey == search_key and spec != nb.spec,

@@ -41,3 +41,8 @@ Thumbs.db
 .DS_Store
 .vscode/
 .idea/
+
+# Gói mô hình: tệp lớn được tạo bằng scripts/prune_vocab.py, không đưa vào git
+packages/researchbook-e5-vien/*.onnx
+packages/researchbook-e5-vien/tokenizer.json
+packages/researchbook-e5-vien/*.tgz

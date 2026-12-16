@@ -80,6 +80,10 @@ export interface AddonStatus {
   step: string | null;
   progress: number | null;
   error: string | null;
+  /** Đang cài bộ thay thế này: cài bộ này là chuyển sang (bộ kia được gỡ). */
+  switch_from?: string | null;
+  /** Gợi ý theo tài liệu của bạn (vd. có tài liệu tiếng Nhật thì nên dùng bộ đa ngôn ngữ). */
+  hint?: string | null;
 }
 
 export interface AddonAction {
@@ -155,6 +159,8 @@ export interface EmbeddingOption {
   sources_total: number;
   pending_tokens: number;
   estimated_cost: number | null;
+  /** Gợi ý theo tài liệu của sổ tay (vd. có tài liệu tiếng Nhật: nên dùng bộ đa ngôn ngữ). */
+  hint?: string | null;
 }
 
 export interface EmbeddingModelInfo {

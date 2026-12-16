@@ -16,6 +16,7 @@ import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
+from ..retrieval.vien import foreign_script
 from ..config import settings
 from ..db import connect, now_iso
 from ..ingest import ExtractedDoc, IngestError, extract_file
@@ -223,12 +224,13 @@ def _process(conn, source_id: str) -> None:
         )
         conn.execute(
             "UPDATE sources SET status = 'ready', error = NULL, char_count = ?, token_estimate = ?,"
-            " page_count = ?, ocr_model = ?,"
+            " page_count = ?, ocr_model = ?, lang_note = ?,"
             " title = CASE WHEN title = url THEN COALESCE(?, title) ELSE title END,"
             " url = COALESCE(?, url), updated_at = ?"
             " WHERE id = ?",
             (
                 len(doc.text), estimate_tokens(doc.text), doc.page_count, doc.meta.get("ocr_model"),
+                foreign_script(doc.text) or "",
                 title_update,
                 doc.meta.get("final_url") if row["type"] == "url" else None,
                 now_iso(), source_id,

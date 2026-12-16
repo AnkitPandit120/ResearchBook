@@ -1,0 +1,14 @@
+{
+ "kept": 109087,
+ "original": 250002,
+ "files": {
+  "model_quantized.onnx": {
+   "sha256": "06880d42881f51baedd9ab56d0ed2c8b93ac26df7ab72c7bf8e6d9c1f2275790",
+   "size": 64183385
+  },
+  "tokenizer.json": {
+   "sha256": "237eaf641e309d2ec32e4c30a775b96d46b45a70cc2a13e0bc12503104a8865c",
+   "size": 3830343
+  }
+ }
+}

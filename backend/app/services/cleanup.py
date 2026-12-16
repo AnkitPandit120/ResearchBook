@@ -105,8 +105,10 @@ def run_after_update() -> None:
                 freed += size
                 log.info("Đã gỡ %d thư viện không còn dùng: %s", len(names), ", ".join(names))
         if HOME_DIR is not None:  # thư mục mã nguồn: không sửa môi trường của người phát triển
+            done: set[str] = set()   # các bộ đọc hiểu dùng chung thư viện: mỗi bộ thư viện cắt một lần
             for a in addons.ADDONS:
-                if addons._packages_ready(a):
+                if a.requirements not in done and addons._packages_ready(a):
+                    done.add(a.requirements)
                     freed += addons._prune(a)
         for d in _stale_dirs():
             size = addons._dir_size(d) if d.is_dir() else 0
