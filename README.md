@@ -11,7 +11,7 @@
 
 Cần **Node.js 18 trở lên** (tải bản LTS tại https://nodejs.org). Không cần cài Python: ResearchBook tự tải bản Python riêng ở lần chạy đầu.
 
-Mở **PowerShell** hoặc **Terminal** rồi gõ:
+Mở **Command Prompt** (bấm phím Windows, gõ `cmd`, Enter) rồi gõ:
 
 ```powershell
 npm i -g researchbook
@@ -436,6 +436,8 @@ ResearchBook là ứng dụng **một người dùng, chạy trên máy cá nhâ
 | "Không tìm thấy Python" | Cài Python, tích "Add to PATH", mở cửa sổ cmd mới |
 | "Không tìm thấy npm" ở lần đầu | Cài Node.js LTS, mở cửa sổ mới rồi chạy lại `start.bat` |
 | `npm ci` / `pip install` lỗi mạng | Kiểm tra mạng/proxy rồi chạy lại; script tự làm tiếp |
+| PowerShell báo `running scripts is disabled on this system` khi gõ `npm` / `rsbook` | Dùng **Command Prompt** (`cmd`) thay cho PowerShell; hoặc chạy một lần trong PowerShell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| `'npm' is not recognized` / `'rsbook' is not recognized` | Đóng cửa sổ dòng lệnh rồi mở lại (sau khi cài Node.js hoặc cài ResearchBook, cửa sổ cũ chưa biết lệnh mới) |
 | "Cổng 8000 đang được dùng" | ResearchBook đang chạy ở cửa sổ khác (mở http://127.0.0.1:8000), hoặc đổi `PORT` trong `.env` |
 | Dưới ô chat báo chưa có model | Cài đặt (bánh răng) → AI & API key → dán key của một hãng |
 | "API key không hợp lệ" / "Hết hạn mức" | Nhập lại key ở Cài đặt → AI & API key, kiểm tra số dư và giới hạn chi tiêu trên trang của hãng; hoặc bấm "Thử lại bằng model khác" |

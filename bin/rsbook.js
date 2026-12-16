@@ -271,7 +271,9 @@ function ensurePython(uv) {
   let py = findPython(uv);
   if (py) return py;
   say(`Tải Python ${PY_VERSION} (~25 MB, chỉ lần đầu)...`);
-  const r = spawnSync(uv, ["python", "install", PY_VERSION], { env: uvEnv(), stdio: "inherit" });
+  // --no-bin / --no-registry: không đặt python.exe vào ~/.local/bin, không ghi registry của Windows - mọi thứ nằm
+  // gọn trong thư mục dữ liệu, gỡ là sạch.
+  const r = spawnSync(uv, ["python", "install", PY_VERSION, "--no-bin", "--no-registry"], { env: uvEnv(), stdio: "inherit" });
   if (r.status !== 0) fail("Chưa tải được Python. Kiểm tra kết nối mạng rồi chạy lại rsbook.");
   py = findPython(uv);
   if (!py) fail("Đã tải Python nhưng không tìm thấy. Hãy chạy lại rsbook.");
@@ -677,6 +679,7 @@ async function uninstall(opts) {
     requestStop(info);
     await waitStopped(info);
   }
+  cleanOutside();
   if (exists) {
     say("Đang xoá dữ liệu...");
     try {
@@ -690,6 +693,44 @@ async function uninstall(opts) {
   if (r.status !== 0) warn(`Chưa gỡ được chương trình. Gỡ tay: npm uninstall -g ${PKG.name}`);
   else say("Đã gỡ ResearchBook. Cảm ơn bạn đã dùng!");
   return 0;
+}
+
+/**
+ * Bản 1.8.0 cài Python bằng uv mà chưa tắt hai việc uv tự làm thêm: đặt python3.12.exe vào ~/.local/bin và ghi bản
+ * Python vào registry (HKCU\\Software\\Python\\Astral). Gỡ cài đặt thì dọn đúng những thứ TRỎ VÀO thư mục dữ liệu này.
+ */
+function cleanOutside() {
+  const home = HOME.toLowerCase();
+  const binDirs = [process.env.UV_PYTHON_BIN_DIR, process.env.XDG_BIN_HOME, path.join(os.homedir(), ".local", "bin")];
+  for (const dir of binDirs.filter(Boolean)) {
+    let names = [];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const n of names.filter((x) => /^python3?(\.\d+)?(\.exe)?$/i.test(x))) {
+      const p = path.join(dir, n);
+      try {
+        const target = fs.lstatSync(p).isSymbolicLink() ? fs.readlinkSync(p) : fs.readFileSync(p).toString("latin1");
+        if (target.toLowerCase().includes(home) || Buffer.from(target, "latin1").toString("utf8").toLowerCase().includes(home)) {
+          fs.rmSync(p, { force: true });
+        }
+      } catch {
+        /* không đọc được: để nguyên */
+      }
+    }
+  }
+  if (!IS_WIN) return;
+  const base = "HKCU\\Software\\Python\\Astral";
+  const list = spawnSync("reg", ["query", base], { encoding: "utf8" });
+  // reg trả về tên đầy đủ: HKEY_CURRENT_USER\Software\Python\Astral\CPython3.12.16
+  const keys = (list.stdout || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => /\\Software\\Python\\Astral\\./i.test(l));
+  for (const key of keys) {
+    const q = spawnSync("reg", ["query", `${key}\\InstallPath`, "/ve"], { encoding: "utf8" });
+    const m = (q.stdout || "").match(/REG_SZ\s+(.+)/);
+    if (m && m[1].trim().toLowerCase().startsWith(home)) spawnSync("reg", ["delete", key, "/f"], { stdio: "ignore" });
+  }
 }
 
 function help() {

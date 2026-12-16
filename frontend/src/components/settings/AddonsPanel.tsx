@@ -47,7 +47,7 @@ export function AddonsPanel() {
             <Terminal className="size-4 text-fg-3" aria-hidden /> Gỡ ResearchBook khỏi máy
           </h3>
           <p className="mt-1.5 text-[13px] leading-relaxed text-fg-2">
-            Tắt ResearchBook, rồi gõ lệnh dưới đây trong Terminal hoặc PowerShell. Lệnh xoá toàn bộ sổ tay, ghi chú, API key
+            Tắt ResearchBook, rồi gõ lệnh dưới đây trong Command Prompt (cmd). Lệnh xoá toàn bộ sổ tay, ghi chú, API key
             và bộ cài thêm, sau đó gỡ luôn chương trình. Muốn giữ sổ tay, hãy sao lưu trước ở tab Chi phí &amp; sao lưu.
           </p>
           <code className="mt-3 block w-fit rounded-lg border border-line bg-subtle px-3 py-1.5 font-mono text-[13px] text-fg">
