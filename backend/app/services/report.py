@@ -35,9 +35,23 @@ REDACTED = "[đã xoá]"
 # ------------------------------------------------------------------ nhật ký gần đây (trong bộ nhớ)
 
 
+def _keep(record: logging.LogRecord) -> bool:
+    """Bỏ dòng không giúp chẩn đoán: nhật ký truy cập thành công kiểu GET (giao diện hỏi đều đặn), và lỗi rác của
+    asyncio trên Windows khi trình duyệt / điện thoại tự đóng kết nối (ConnectionResetError 10054)."""
+    if record.name == "uvicorn.access":
+        args = record.args if isinstance(record.args, tuple) else ()
+        method = str(args[1]) if len(args) > 1 else ""
+        status = args[4] if len(args) > 4 else 0
+        return method not in ("GET", "HEAD") or (isinstance(status, int) and status >= 400)
+    if record.name == "asyncio" and record.exc_info and isinstance(record.exc_info[1], ConnectionResetError):
+        return False
+    return True
+
+
 class RecentLogs(logging.Handler):
     def __init__(self, capacity: int = MAX_LOG_LINES) -> None:
         super().__init__(level=logging.INFO)
+        self.addFilter(_keep)
         self.lines: collections.deque[str] = collections.deque(maxlen=capacity)
         self._guard = threading.Lock()
         self.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s", "%Y-%m-%d %H:%M:%S"))
@@ -63,7 +77,9 @@ def install_log_buffer() -> RecentLogs:
     global _buffer
     if _buffer is None:
         _buffer = RecentLogs()
-        for name in ("", "uvicorn", "uvicorn.error"):
+        # "uvicorn.error" chuyển tiếp lên "uvicorn" (gắn cả hai thì mỗi dòng bị chép đôi); "uvicorn.access" không
+        # chuyển tiếp nên gắn riêng (giữ các yêu cầu ghi dữ liệu và yêu cầu lỗi - xem _keep).
+        for name in ("", "uvicorn", "uvicorn.access"):
             logging.getLogger(name).addHandler(_buffer)
         if logging.getLogger().level > logging.INFO or logging.getLogger().level == logging.NOTSET:
             logging.getLogger("researchbook").setLevel(logging.INFO)

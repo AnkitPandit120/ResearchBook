@@ -7,10 +7,24 @@ import { Button } from "../common/ui";
 
 export const REMOTE_SESSION_KEY = ["remote-session"] as const;
 
+/**
+ * Trạng thái đăng nhập. Trên điện thoại hỏi lại máy chủ mỗi 30 giây và mỗi khi quay lại tab: bị đăng xuất từ máy tính
+ * (hoặc đổi mật khẩu) thì điện thoại về màn hình đăng nhập ngay, không đợi tới lần bấm tiếp theo.
+ */
+function useRemoteSession() {
+  return useQuery({
+    queryKey: REMOTE_SESSION_KEY,
+    queryFn: api.remoteSession,
+    retry: false,
+    staleTime: 20_000,
+    refetchOnWindowFocus: (q) => !!q.state.data?.remote,
+    refetchInterval: (q) => (q.state.data?.remote && q.state.data.authenticated ? 30_000 : false),
+  });
+}
+
 /** Đang mở từ điện thoại (cổng HTTPS cho điện thoại) hay trên chính máy tính chạy ResearchBook. */
 export function useRemoteView(): boolean {
-  const q = useQuery({ queryKey: REMOTE_SESSION_KEY, queryFn: api.remoteSession, staleTime: Infinity, retry: false });
-  return !!q.data?.remote;
+  return !!useRemoteSession().data?.remote;
 }
 
 /**
@@ -19,7 +33,7 @@ export function useRemoteView(): boolean {
  */
 export function RemoteLoginGate({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: REMOTE_SESSION_KEY, queryFn: api.remoteSession, staleTime: Infinity, retry: false });
+  const q = useRemoteSession();
 
   useEffect(() => {
     const onLogin = () => qc.setQueryData<RemoteSession>(REMOTE_SESSION_KEY, { remote: true, authenticated: false });

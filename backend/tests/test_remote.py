@@ -264,3 +264,28 @@ def test_local_session_endpoint(client):
     assert client.get("/api/remote/session").json() == {"remote": False, "authenticated": True}
     assert client.post("/api/remote/login", json={"password": "x"}).status_code == 400
 
+
+
+def test_logout_on_phone_ends_session_immediately(phone_setup, client):
+    async def s(c):
+        await login(c)
+        listed = len(client.get("/api/remote").json()["sessions"])
+        out = await c.post("/api/remote/logout", headers=ORIGIN)
+        after = await c.get("/api/notebooks")
+        state = (await c.get("/api/remote/session")).json()
+        return listed, out, after.status_code, state
+    listed, out, after, state = run(s)
+    assert listed == 1 and out.status_code == 200
+    assert "max-age=0" in out.headers["set-cookie"].lower() or "expires=" in out.headers["set-cookie"].lower()
+    assert after == 401 and state == {"remote": True, "authenticated": False}
+    assert client.get("/api/remote").json()["sessions"] == []          # máy tính thấy ngay: không còn thiết bị
+
+
+def test_foreign_cookies_on_same_host_do_not_break_login(phone_setup):
+    """Web khác chạy cùng máy (mọi cổng cùng IP dùng chung cookie) có thể đặt cookie sai chuẩn."""
+    async def s(c):
+        token = (await login(c)).cookies[remote.COOKIE]
+        c.cookies.clear()
+        weird = f'other={{"a": "b c"}}; x:y=1; {remote.COOKIE}={token}; theme=dark'
+        return (await c.get("/api/notebooks", headers={"Cookie": weird})).status_code
+    assert run(s) == 200

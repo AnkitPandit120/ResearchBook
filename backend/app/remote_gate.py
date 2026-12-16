@@ -14,8 +14,6 @@ Qua hết thì đánh dấu scope["researchbook.remote"] để LocalOnlyMiddlewa
 from __future__ import annotations
 
 import json
-from http.cookies import SimpleCookie
-
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .db import connect
@@ -37,6 +35,17 @@ def host_only(path: str, method: str) -> bool:
     if path.startswith(HOST_ONLY_ALL) or path == "/api/remote":
         return True
     return method not in SAFE_METHODS and path.startswith(HOST_ONLY_WRITE)
+
+
+def read_cookie(header: str, name: str) -> str | None:
+    """Đọc một cookie theo kiểu dễ dãi như trình duyệt (cookie lạ / sai chuẩn của web khác chạy cùng máy - mọi cổng
+    cùng IP dùng chung cookie - không làm mất cookie của ResearchBook như http.cookies.SimpleCookie)."""
+    for part in header.split(";"):
+        key, sep, value = part.strip().partition("=")
+        if sep and key.strip() == name:
+            value = value.strip()
+            return value[1:-1] if len(value) >= 2 and value[0] == value[-1] == '"' else value
+    return None
 
 
 def _split_host(value: str) -> str:
@@ -78,12 +87,7 @@ class RemoteGate:
                 await _reject(send, 403, "Yêu cầu từ trang web khác bị chặn.")
                 return
         session_id = None
-        cookie = SimpleCookie()
-        try:
-            cookie.load(headers.get("cookie", ""))
-        except Exception:  # noqa: BLE001 - cookie hỏng = chưa đăng nhập
-            cookie = SimpleCookie()
-        token = cookie[remote.COOKIE].value if remote.COOKIE in cookie else None
+        token = read_cookie(headers.get("cookie", ""), remote.COOKIE)
         if token:
             conn = connect()
             try:

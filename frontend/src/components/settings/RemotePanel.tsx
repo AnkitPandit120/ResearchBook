@@ -22,9 +22,24 @@ export function RemotePanel() {
 
 function OnPhone() {
   const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
   const logout = async () => {
-    await api.remoteLogout().catch(() => undefined);
-    qc.setQueryData(REMOTE_SESSION_KEY, { remote: true, authenticated: false });
+    setBusy(true);
+    try {
+      await api.remoteLogout();
+    } catch (e) {
+      toast(`Chưa đăng xuất được: ${(e as Error).message}`, "error");
+    }
+    // Hỏi lại máy chủ: chỉ về màn hình đăng nhập khi phiên thật sự đã hết (không "giả vờ" đăng xuất).
+    try {
+      const s = await api.remoteSession();
+      qc.setQueryData(REMOTE_SESSION_KEY, s);
+      if (s.authenticated) toast("Chưa đăng xuất được. Hãy thử lại, hoặc đăng xuất thiết bị này trên máy tính.", "error");
+    } catch {
+      toast("Không kết nối được tới máy tính chạy ResearchBook.", "error");
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
@@ -34,8 +49,8 @@ function OnPhone() {
       <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
         Cài đặt này chỉ đổi được trên máy tính đang chạy ResearchBook. Dùng xong trên máy lạ thì nên đăng xuất.
       </p>
-      <Button className="mt-4" onClick={() => void logout()}>
-        <LogOut className="size-4" /> Đăng xuất trên thiết bị này
+      <Button className="mt-4" onClick={() => void logout()} disabled={busy}>
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />} Đăng xuất trên thiết bị này
       </Button>
     </section>
   );
@@ -43,7 +58,14 @@ function OnPhone() {
 
 function OnHost() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: REMOTE_KEY, queryFn: api.remoteStatus, refetchInterval: 15_000 });
+  // Danh sách thiết bị cập nhật nhanh (điện thoại vừa đăng xuất / đăng nhập là thấy ngay), cả khi quay lại tab.
+  const q = useQuery({
+    queryKey: REMOTE_KEY,
+    queryFn: api.remoteStatus,
+    refetchInterval: 4_000,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
+  });
   const [busy, setBusy] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
 

@@ -57,7 +57,11 @@ def login(body: RemoteLogin, request: Request, response: Response, conn: sqlite3
 
 @router.post("/logout")
 def logout(request: Request, response: Response, conn: sqlite3.Connection = Depends(get_db)):
+    # Xoá theo cả vé trong cookie lẫn phiên RemoteGate đã nhận ra (chắc chắn hết phiên dù cookie đọc lệch).
     remote.end_session(conn, request.cookies.get(remote.COOKIE))
+    session_id = request.scope.get("researchbook.session")
+    if session_id:
+        remote.revoke(conn, session_id)
     response.delete_cookie(remote.COOKIE, path="/", secure=True, httponly=True, samesite="strict")
     return {"remote": _is_remote(request), "authenticated": False}
 
