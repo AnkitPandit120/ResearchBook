@@ -15,3 +15,4 @@ lxml>=5.0,<7.0                # PPTX / XLSX text (already a python-docx dependen
 trafilatura>=2.0,<3.0         # main content of web pages (drops menus/ads/footers)
 httpx>=0.27,<1.0              # download web pages, call AI APIs
 charset-normalizer>=3.3,<4.0  # detect TXT encoding (UTF-8, UTF-16, Windows-1258...)
+lameenc>=1.7,<2.0            # MP3 encoding for Studio audio summaries (~120 KB)

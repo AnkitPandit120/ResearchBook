@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
+import { EV_FOCUS_CHAT } from "../../lib/shortcuts";
 import { keys, useMessages, useSourceGate, useUpdateNotebook } from "../../api/hooks";
 import type { ChatMessage, Citation, ContextEstimate, ModelsResponse, Notebook, RetrievalMode } from "../../api/types";
 import { vi } from "../../i18n/vi";
@@ -56,6 +57,13 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
   /** Không gửi được khi đang trả lời hoặc chưa có nguồn đang bật nào dùng được. */
   const blocked = busy || !gate.ready;
   const [input, setInput] = useState("");
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Phím C / Alt+C (components/common/Shortcuts.tsx): tới ô đặt câu hỏi (đợi một nhịp nếu vừa đổi tab trên điện thoại).
+  useEffect(() => {
+    const focus = () => window.setTimeout(() => inputRef.current?.focus(), 80);
+    window.addEventListener(EV_FOCUS_CHAT, focus);
+    return () => window.removeEventListener(EV_FOCUS_CHAT, focus);
+  }, []);
   const [mode, setMode] = useState<RetrievalMode>("auto");
   const [estimate, setEstimate] = useState<ContextEstimate | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -246,6 +254,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
           )}
           <div className="rb-composer rounded-2xl border border-line-strong/80 bg-raised transition focus-within:border-accent/75 focus-within:ring-3 focus-within:ring-accent-soft">
             <textarea
+              ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {

@@ -146,6 +146,20 @@ TASKS: dict[str, Task] = {
         reasoning="high",  # sắp xếp ý thành cây nhánh cần suy nghĩ kỹ nhất
         topic_required=True,
     ),
+    "flashcards": Task(
+        key="flashcards",
+        title="Thẻ ghi nhớ",
+        instructions="",  # tạo theo số thẻ: xem flashcard_instructions()
+        map_focus="các khái niệm, thuật ngữ, định nghĩa, sự kiện, số liệu, tên riêng và mối liên hệ cần ghi nhớ",
+        reasoning="medium",
+    ),
+    "audio": Task(
+        key="audio",
+        title="Tóm tắt âm thanh",
+        instructions="",  # kịch bản nói theo số phút và kiểu: xem audio_instructions()
+        map_focus="các ý chính, chi tiết đáng chú ý, ví dụ, số liệu và kết luận để kể lại cho người nghe",
+        reasoning="medium",
+    ),
 }
 
 # Ôn tập & Câu hỏi (gộp "Câu hỏi thường gặp" và "Hướng dẫn ôn tập") + Bài kiểm tra: tối đa / tối thiểu số câu.
@@ -153,6 +167,55 @@ QUIZ_MIN = 5
 QUIZ_MAX = 50
 QUIZ_DEFAULT = 10
 TOPIC_MAX_CHARS = 1000
+FLASH_MIN = 5
+FLASH_MAX = 50
+FLASH_DEFAULT = 20
+AUDIO_WORDS_PER_MINUTE = 150
+
+
+def flashcard_instructions(count: int) -> str:
+    return (
+        f"Soạn ĐÚNG {count} THẺ GHI NHỚ (flashcard) giúp người học nhớ nội dung nguồn.\n"
+        "Yêu cầu:\n"
+        "- Mỗi thẻ một ý: mặt trước là câu hỏi ngắn, thuật ngữ hoặc gợi nhớ; mặt sau là câu trả lời NGẮN GỌN "
+        "(1-3 câu) có trích dẫn [số].\n"
+        "- Trải đều các phần của nguồn, từ cơ bản tới nâng cao; không lặp ý; chỉ dùng điều nguồn nói tới.\n"
+        "Định dạng BẮT BUỘC cho từng thẻ (giao diện đọc định dạng này để lật thẻ):\n"
+        "### Thẻ 1\n"
+        "**Hỏi:** <mặt trước>\n"
+        "**Đáp:** <mặt sau, có trích dẫn [số]>\n\n"
+        f"Viết lần lượt từ Thẻ 1 tới Thẻ {count}. Không viết lời mở đầu hay tổng kết."
+    )
+
+
+def audio_instructions(minutes: int, style: str) -> str:
+    words = minutes * AUDIO_WORDS_PER_MINUTE
+    common = (
+        "- Văn NÓI tự nhiên để đọc thành tiếng: câu ngắn vừa phải, không danh sách, bảng, tiêu đề, ký hiệu hay "
+        "Markdown; viết số, đơn vị, từ viết tắt theo cách đọc khi cần cho dễ nghe.\n"
+        "- Chỉ dùng thông tin trong nguồn; gắn trích dẫn [số] ở cuối câu có căn cứ (trích dẫn không bị đọc thành "
+        "tiếng).\n"
+        "- Mở đầu giới thiệu chủ đề trong 1-2 câu; kết thúc bằng 2-3 câu tóm lại điều đáng nhớ nhất.\n"
+    )
+    if style == "dialogue":
+        return (
+            f"Viết KỊCH BẢN một tập podcast tiếng Việt dài khoảng {minutes} phút (khoảng {words} từ) về nội dung "
+            "các nguồn, dạng trò chuyện giữa hai người dẫn:\n"
+            "- Minh (nam): dẫn dắt, đặt câu hỏi gợi tò mò, tóm ý cho người nghe.\n"
+            "- Lan (nữ): giải thích, đưa ví dụ và chi tiết từ nguồn.\n"
+            + common +
+            "- Hỏi đáp qua lại tự nhiên, có cảm thán ngắn; mỗi lượt lời 1-4 câu.\n"
+            "Định dạng BẮT BUỘC: mỗi lượt lời một dòng, bắt đầu bằng tên người nói và dấu hai chấm, ví dụ:\n"
+            "Minh: <lời của Minh>\n"
+            "Lan: <lời của Lan>\n"
+            "Không viết gì khác ngoài các dòng lời thoại."
+        )
+    return (
+        f"Viết BÀI ĐỌC tiếng Việt dài khoảng {minutes} phút (khoảng {words} từ), như một người kể lại, tóm tắt nội "
+        "dung các nguồn cho người nghe, đi qua các ý chính theo trình tự hợp lý.\n"
+        + common +
+        "Mỗi đoạn văn 2-5 câu, các đoạn cách nhau một dòng trống. Không viết gì khác ngoài bài đọc."
+    )
 
 
 def quiz_instructions(count: int) -> str:
@@ -183,7 +246,7 @@ AUTO_LEVELS = ("low", "medium", "high")
 
 def auto_reasoning(task: Task, count: int | None = None) -> str:
     """Mức suy luận AI tự chọn cho bước viết kết quả của tác vụ (Thấp / Vừa / Cao, không có Tức thì)."""
-    if task.key == "quiz" and (count or QUIZ_DEFAULT) >= QUIZ_HIGH_FROM:
+    if task.key in ("quiz", "flashcards") and (count or QUIZ_DEFAULT) >= QUIZ_HIGH_FROM:
         return "high"
     return task.reasoning if task.reasoning in AUTO_LEVELS else "low"
 
@@ -203,8 +266,16 @@ def topic_block(topic: str | None) -> str:
     )
 
 
-def task_instructions(task: Task, topic: str | None = None, count: int | None = None) -> str:
-    base = quiz_instructions(count or QUIZ_DEFAULT) if task.key == "quiz" else task.instructions
+def task_instructions(task: Task, topic: str | None = None, count: int | None = None,
+                      minutes: int | None = None, style: str | None = None) -> str:
+    if task.key == "quiz":
+        base = quiz_instructions(count or QUIZ_DEFAULT)
+    elif task.key == "flashcards":
+        base = flashcard_instructions(count or FLASH_DEFAULT)
+    elif task.key == "audio":
+        base = audio_instructions(minutes or 5, style or "dialogue")
+    else:
+        base = task.instructions
     return topic_block(topic) + base
 
 
@@ -222,11 +293,12 @@ def map_prompt(task: Task, part: int, total: int, topic: str | None = None) -> s
     )
 
 
-def reduce_prompt(task: Task, topic: str | None = None, count: int | None = None) -> str:
+def reduce_prompt(task: Task, topic: str | None = None, count: int | None = None,
+                  minutes: int | None = None, style: str | None = None) -> str:
     return (
         "Dưới đây là ghi chú đã trích từ TỪNG PHẦN của tài liệu (trong thẻ <notes>), "
         "mỗi ý giữ trích dẫn [số] trỏ về đoạn nguồn gốc. Hãy dựa CHỈ vào các ghi chú này để "
         "làm yêu cầu sau. Gộp ý trùng nhau, giữ nguyên các số trích dẫn [số] (không đổi số, "
         "không bịa số mới).\n\n"
-        f"Yêu cầu:\n{task_instructions(task, topic, count)}"
+        f"Yêu cầu:\n{task_instructions(task, topic, count, minutes, style)}"
     )

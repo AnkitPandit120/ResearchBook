@@ -18,6 +18,8 @@ import type {
   SourceContent,
   UploadResult,
   BackupInfo,
+  AudioOptions,
+  SourceFolder,
   Onboarding,
   RemoteSession,
   RemoteStatus,
@@ -150,6 +152,8 @@ export const api = {
   getNotebook: (id: string) => request<Notebook>(`/notebooks/${encodeURIComponent(id)}`),
   createNotebook: (body: NotebookCreate) =>
     request<NotebookCreated>("/notebooks", { method: "POST", body: JSON.stringify(body) }),
+  pinNotebook: (id: string, pinned: boolean) =>
+    request<Notebook>(`/notebooks/${encodeURIComponent(id)}/pin`, { method: "PUT", body: JSON.stringify({ pinned }) }),
   updateNotebook: (id: string, body: NotebookUpdate) =>
     request<Notebook>(`/notebooks/${encodeURIComponent(id)}`, {
       method: "PATCH",
@@ -291,6 +295,26 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ enabled, source_ids: sourceIds ?? null }),
     }),
+  listFolders: (notebookId: string) => request<SourceFolder[]>(`/notebooks/${encodeURIComponent(notebookId)}/folders`),
+  createFolder: (notebookId: string, name: string) =>
+    request<SourceFolder>(`/notebooks/${encodeURIComponent(notebookId)}/folders`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  updateFolder: (notebookId: string, folderId: string, body: { name?: string; position?: number }) =>
+    request<SourceFolder[]>(`/notebooks/${encodeURIComponent(notebookId)}/folders/${encodeURIComponent(folderId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteFolder: (notebookId: string, folderId: string) =>
+    request<void>(`/notebooks/${encodeURIComponent(notebookId)}/folders/${encodeURIComponent(folderId)}`, {
+      method: "DELETE",
+    }),
+  setSourceFolders: (notebookId: string, sourceId: string, folderIds: string[]) =>
+    request<SourceFolder[]>(
+      `/notebooks/${encodeURIComponent(notebookId)}/sources/${encodeURIComponent(sourceId)}/folders`,
+      { method: "PUT", body: JSON.stringify({ folder_ids: folderIds }) },
+    ),
   updateSource: (id: string, body: { title?: string; enabled?: boolean }) =>
     request<Source>(`/sources/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteSource: (id: string) => request<void>(`/sources/${encodeURIComponent(id)}`, { method: "DELETE" }),
@@ -338,6 +362,12 @@ export const api = {
   updateNote: (id: string, body: { title?: string; content?: string }) =>
     request<Note>(`/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteNote: (id: string) => request<void>(`/notes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  audioOptions: () => request<AudioOptions>("/studio/audio"),
+  // <audio> / tải về không gửi được header: vé mở khoá notebook (nếu có) đi theo tham số ?unlock=.
+  noteAudioUrl: (id: string, download = false) =>
+    withUnlock(`/api/notes/${encodeURIComponent(id)}/audio${download ? "?download=true" : ""}`),
+  redoNoteAudio: (id: string, body: { tts_model?: string; voices?: Record<string, string> } = {}) =>
+    request<Note>(`/notes/${encodeURIComponent(id)}/audio`, { method: "POST", body: JSON.stringify(body) }),
   studioUrl: (notebookId: string, task: string) =>
     `/api/notebooks/${encodeURIComponent(notebookId)}/studio/${encodeURIComponent(task)}`,
   noteExportUrl: (id: string) => withUnlock(`/api/notes/${encodeURIComponent(id)}/export.md`),

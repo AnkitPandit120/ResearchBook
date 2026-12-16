@@ -9,6 +9,11 @@ import sqlite3
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..providers.registry import ModelRegistry, get_registry
+from ..studio import audio as audio_mod
 
 from ..chat.citation_check import refresh_citations
 from ..db import get_db, new_id, now_iso
@@ -160,7 +165,66 @@ def export_note_markdown(note_id: str, db: sqlite3.Connection = Depends(get_db))
 
 @router.delete("/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_note(note_id: str, db: sqlite3.Connection = Depends(get_db)):
-    _get(db, note_id)
+    note = _get(db, note_id)
     with db:
         db.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+    audio_mod.audio_path(note.notebook_id, note.id).unlink(missing_ok=True)   # Tóm tắt âm thanh: xoá luôn tệp MP3
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ------------------------------------------------------------------ Tóm tắt âm thanh
+
+
+@router.get("/notes/{note_id}/audio")
+def note_audio(note_id: str, download: bool = False, db: sqlite3.Connection = Depends(get_db)):
+    """Tệp MP3 của ghi chú Tóm tắt âm thanh (hỗ trợ tua - Range). download=true: tải về với tên dễ đọc."""
+    note = _get(db, note_id)
+    path = audio_mod.audio_path(note.notebook_id, note.id)
+    if note.kind != "audio" or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ghi chú này chưa có âm thanh")
+    name = safe_filename(note.title, ".mp3")
+    headers = {"Content-Disposition": f"attachment; filename=\"{ascii_filename(note.title, '.mp3')}\"; "
+                                      f"filename*=UTF-8''{quote(name)}"} if download else {}
+    return FileResponse(path, media_type="audio/mpeg", headers={**headers, "Cache-Control": "no-cache"})
+
+
+class AudioRedo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tts_model: str | None = Field(default=None, max_length=80)
+    voices: dict[str, str] | None = None
+
+
+@router.post("/notes/{note_id}/audio", response_model=Note)
+async def redo_note_audio(note_id: str, body: AudioRedo, db: sqlite3.Connection = Depends(get_db),
+                          registry: ModelRegistry = Depends(get_registry)):
+    """Đọc lại kịch bản đã lưu thành giọng nói (lần trước lỗi, hoặc muốn đổi giọng / model đọc)."""
+    from ..services import budget
+    from ..studio.service import StudioError, synthesize_audio
+    from .studio import _clean_voices, gemini_tts
+
+    note = _get(db, note_id)
+    if note.kind != "audio":
+        raise HTTPException(400, "Chỉ ghi chú Tóm tắt âm thanh mới đọc thành giọng nói được.")
+    provider, reason = gemini_tts(registry)
+    if provider is None:
+        raise HTTPException(409, reason)
+    st = budget.status(db)
+    if st.blocked_for("gemini"):
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, st.message_for("gemini"))
+    meta = dict(note.meta or {})
+    old = meta.get("audio") or {}
+    model = body.tts_model if body.tts_model in audio_mod.TTS_MODELS else old.get("tts_model") or audio_mod.DEFAULT_MODEL
+    voices = _clean_voices(body.voices) or _clean_voices(old.get("voices"))
+    style = meta.get("style") or old.get("style") or "dialogue"
+    try:
+        _, audio_meta, _ = await synthesize_audio(
+            note.notebook_id, note.id, note.content, style, model, voices, provider.api_key,
+            getattr(provider, "base_url", None) or "https://generativelanguage.googleapis.com")
+    except StudioError as exc:
+        raise HTTPException(502 if exc.code not in ("auth", "rate_limit") else 409, exc.message) from exc
+    meta["audio"] = audio_meta
+    meta.pop("audio_error", None)
+    with db:
+        db.execute("UPDATE notes SET meta = ?, updated_at = ? WHERE id = ?",
+                   (json.dumps(meta, ensure_ascii=False), now_iso(), note.id))
+    return _get(db, note.id)

@@ -189,6 +189,11 @@ Chỉ cần bấm đúp `start.bat`. Script chỉ cài lại thư viện hoặc 
 - Ô tích cạnh mỗi nguồn quyết định nguồn đó có được dùng cho chat và Studio hay không.
 - Bấm vào nguồn để xem toàn văn.
 
+- **Ghim notebook**: bấm biểu tượng ghim trên thẻ / dòng (hoặc menu ⋮ → **Ghim lên đầu**). Notebook đã ghim đứng đầu thành nhóm **Đã ghim**; ghim được cả notebook đang khoá.
+- **Thư mục nguồn** (notebook nhiều tài liệu): nút thư mục phía trên danh sách nguồn → **Thêm thư mục mới**, chuyển giữa **Xem theo thư mục** và **Xem dạng danh sách**. Thư mục gập / mở được, có số nguồn và ô tick **bật / tắt cả thư mục**; menu ⋮ của thư mục: đổi tên, chuyển lên / xuống, xoá (nguồn không bị xoá). **Kéo thả** nguồn sang thư mục khác (giữ Ctrl để chép, không bỏ khỏi thư mục cũ) hoặc dùng ⋮ của nguồn → **Thư mục** để tick: **một nguồn có thể ở nhiều thư mục**. Nguồn chưa xếp nằm ở **Chưa xếp thư mục**. Có ô **Tìm nguồn** (không cần gõ dấu) và **sắp xếp** (thứ tự thêm, mới nhất, tên, loại). Thư mục đi kèm khi xuất / nhập notebook.
+- **Kéo thả tệp** từ máy vào bất kỳ đâu trong notebook để thêm nguồn (không cần mở hộp thoại).
+- **Phím tắt** (bấm `?` để xem): `N` / `Alt+N` tạo notebook; `/` tìm notebook / tìm nguồn; `A` / `Alt+A` thêm nguồn; `C` / `Alt+C` tới ô hỏi; `[` `]` ẩn / hiện cột Nguồn / Studio; `Alt+H` về danh sách; `Ctrl+,` mở Cài đặt. Phím một chữ chỉ chạy khi không gõ trong ô nhập. `Ctrl+N` thường bị trình duyệt giữ để mở cửa sổ mới, nên dùng `N` hoặc `Alt+N`.
+
 ### Trí thông minh khi hỏi đáp (RAG)
 
 ResearchBook hoạt động theo kiến trúc **RAG** (tạo sinh tăng cường truy xuất), giống NotebookLM:
@@ -265,9 +270,11 @@ Bấm vào emoji của notebook (trên thẻ ở trang danh sách, hoặc ở đ
 
 ### Studio và ghi chú
 
-- 6 ô (2 ô mỗi hàng): **Tóm tắt nguồn, Ôn tập & Câu hỏi, Mục lục chủ đề, Dòng thời gian, Bài kiểm tra, Sơ đồ tư duy**. Kết quả có trích dẫn và tự lưu thành ghi chú.
+- 8 ô (2 ô mỗi hàng): **Tóm tắt nguồn, Ôn tập & Câu hỏi, Mục lục chủ đề, Dòng thời gian, Bài kiểm tra, Sơ đồ tư duy, Thẻ ghi nhớ, Tóm tắt âm thanh**. Kết quả có trích dẫn và tự lưu thành ghi chú.
   - **Ôn tập & Câu hỏi**: mở hộp thoại, chọn **Câu hỏi thường gặp** hoặc **Hướng dẫn ôn tập**, và (tuỳ chọn) **mô tả chủ đề**. AI bám sát chủ đề đó và đưa ra định hướng phù hợp. Bấm **Tạo** hoặc **Huỷ**.
   - **Bài kiểm tra**: trắc nghiệm A, B, C, D, từ **5 đến 50 câu** (giới hạn để tiết kiệm hạn mức; gõ số ngoài khoảng sẽ tự đưa về 5 hoặc 50), có thể kèm chủ đề. Mở ghi chú là **làm bài ngay**: chọn đáp án, bấm **Nộp bài** để chấm điểm, xem đáp án đúng và giải thích có trích dẫn, bấm **Làm lại** để làm lại.
+  - **Thẻ ghi nhớ**: **5 đến 50 thẻ** (mặc định 20) theo yêu cầu (tuỳ chọn). Mỗi thẻ: mặt trước là câu hỏi / thuật ngữ, mặt sau là câu trả lời ngắn có trích dẫn. Mở ghi chú để học: bấm thẻ hoặc phím cách để lật, phím ← → để chuyển thẻ, **Trộn** để đổi thứ tự, **Xem tất cả** để ôn nhanh dạng danh sách.
+  - **Tóm tắt âm thanh** (kiểu podcast): hộp thoại hỏi trước **bạn muốn nghe gì**, **độ dài 2 / 5 / 10 phút**, **kiểu** (2 người trò chuyện: Minh dẫn dắt, Lan giải thích; hoặc 1 người đọc), **giọng** và **model đọc** (Gemini 3.8 Flash TTS / Flash-Lite TTS), kèm ước tính tiền đọc giọng. AI viết kịch bản nói từ nguồn (~150 từ / phút), Google Gemini đọc thành giọng nói, app nén thành **MP3 64 kbps** (10 phút ≈ 4,8 MB). Ghi chú có trình phát (tua được), **Tải MP3**, **Đọc lại** và kịch bản có trích dẫn. **Cần API key Google Gemini** (Cài đặt → AI & API key). Giá đọc giọng của Google tới 31/12/2026: Flash $9 / 1 triệu token âm thanh (~$0,135 cho 10 phút), Flash-Lite $6; từ 1/1/2027 gấp đôi; gói miễn phí của Gemini không mất tiền. Bước đọc lỗi (vd. hết lượt gọi) thì kịch bản vẫn được lưu, bấm **Đọc lại** sau. Tệp MP3 đi kèm khi xuất / nhập notebook.
   - **Sơ đồ tư duy**: **bắt buộc mô tả chủ đề**. AI viết dàn ý, giao diện **vẽ thành sơ đồ nhánh** (giống Obsidian / Markmap) ngay trên máy, không tạo ảnh. Bấm nút tròn để thu hoặc mở nhánh, kéo để di chuyển, cuộn hoặc dùng nút −/+ để phóng to thu nhỏ. File `.md` tải về là dàn ý Markdown, mở được bằng Obsidian (plugin Markmap) hoặc markmap.js.org.
   - **Mức suy luận tự động**: Studio chỉ cho chọn model, còn mức suy luận do Studio tự chọn theo tác vụ (không dùng Tức thì):
 
@@ -554,7 +561,7 @@ backend/
     main.py             FastAPI, xử lý lỗi tiếng Việt, phục vụ frontend/dist
     security.py         Host allowlist, chống CSRF, giới hạn body, header bảo mật
     config.py, db.py    cấu hình, SQLite + migration (migrations/001..008)
-    routers/            notebooks, sources, retrieval, chat, notes, studio, backup
+    routers/            notebooks, sources, folders (thư mục nguồn), retrieval, chat, notes, studio, backup
     ingest/             pdf, word, office (pptx/xlsx), text, url (chặn SSRF), ocr (AI đọc chữ)
     services/           chunker, ingestion (xử lý nền), vi_text, budget (nhật ký chi phí, ngân sách),
                         backup (sao lưu, tự sao lưu trước khi cập nhật, xuất/nhập notebook), whatsnew (Có gì mới,
@@ -567,7 +574,8 @@ backend/
     providers/          gemini, openai, anthropic, openai_compat (deepseek, groq),
                         registry (models.json), reasoning, pricing
     chat/               prompts, citations, citation_check, followups, context (ước lượng), service (SSE)
-    studio/             prompts (5 tác vụ), service (chia phần rồi gộp), export (Markdown)
+    studio/             prompts (các tác vụ), service (chia phần rồi gộp), export (Markdown), audio (đọc giọng
+                        Gemini TTS + nén MP3 cho Tóm tắt âm thanh)
   tests/                pytest + file mẫu trong fixtures/
 frontend/src/
   api/                  client fetch, hooks React Query, SSE

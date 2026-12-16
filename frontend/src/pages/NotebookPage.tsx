@@ -9,7 +9,7 @@ import {
 } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FileText, LockKeyhole, MessageSquare, NotebookPen, Sparkles } from "lucide-react";
+import { ArrowLeft, FileText, LockKeyhole, MessageSquare, NotebookPen, Sparkles, Upload } from "lucide-react";
 import { ApiError, api } from "../api/client";
 import { keys, useNotebook, useSources, useUpdateNotebook } from "../api/hooks";
 import type { Citation } from "../api/types";
@@ -21,6 +21,8 @@ import { SettingsLink } from "../components/common/SettingsLink";
 import { TitleEditor } from "../components/common/TitleEditor";
 import { UnlockScreen } from "../components/notebook/UnlockScreen";
 import { LOCKED_EVENT } from "../lib/unlock";
+import { EV_ADD_SOURCE, EV_FOCUS_CHAT, EV_FOCUS_SOURCE_SEARCH, EV_TOGGLE_PANEL } from "../lib/shortcuts";
+import { uploadSourceFiles } from "../components/sources/AddSourceDialog";
 import SourcesPanel from "../components/sources/SourcesPanel";
 import type { Highlight } from "../components/sources/SourceViewer";
 import StudioPanel from "../components/studio/StudioPanel";
@@ -243,6 +245,58 @@ export default function NotebookPage() {
     writeBoolPref(SOURCES_PREF_KEY, next);
   }, []);
 
+  // Phím tắt (components/common/Shortcuts.tsx): mở cột cần dùng trước khi nhảy vào đó; [ / ] ẩn / hiện cột.
+  useEffect(() => {
+    const showSources = () => {
+      setTab("sources");
+      if (sourcesCollapsed) toggleSources(false);
+    };
+    const showChat = () => setTab("chat");
+    const togglePanel = (e: Event) => {
+      const which = (e as CustomEvent<string>).detail;
+      if (which === "sources") toggleSources(!sourcesCollapsed);
+      else if (which === "studio") toggleStudio(!studioCollapsed);
+    };
+    window.addEventListener(EV_ADD_SOURCE, showSources);
+    window.addEventListener(EV_FOCUS_SOURCE_SEARCH, showSources);
+    window.addEventListener(EV_FOCUS_CHAT, showChat);
+    window.addEventListener(EV_TOGGLE_PANEL, togglePanel);
+    return () => {
+      window.removeEventListener(EV_ADD_SOURCE, showSources);
+      window.removeEventListener(EV_FOCUS_SOURCE_SEARCH, showSources);
+      window.removeEventListener(EV_FOCUS_CHAT, showChat);
+      window.removeEventListener(EV_TOGGLE_PANEL, togglePanel);
+    };
+  }, [sourcesCollapsed, studioCollapsed, toggleSources, toggleStudio]);
+
+  // Kéo tệp từ máy thả vào bất kỳ đâu trong notebook: tải lên làm nguồn (không cần mở hộp thoại Thêm nguồn).
+  const [fileDrag, setFileDrag] = useState(false);
+  const dropProps = {
+    onDragEnter: (e: React.DragEvent) => {
+      if (e.dataTransfer.types.includes("Files")) setFileDrag(true);
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!e.relatedTarget || !(e.currentTarget as Node).contains(e.relatedTarget as Node)) setFileDrag(false);
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      setFileDrag(false);
+      const files = Array.from(e.dataTransfer.files);
+      if (!files.length || !id) return;
+      toast(files.length === 1 ? `Đang tải lên "${files[0].name}"…` : `Đang tải lên ${files.length} tệp…`);
+      uploadSourceFiles(qc, id, files).then(
+        (msg) => toast(msg),
+        (err) => toast((err as Error).message, "error"),
+      );
+    },
+  };
+
   // Máy chủ báo notebook đang khoá (vé hết hạn, máy chủ vừa khởi động lại): hỏi lại -> hiện màn hình khoá.
   useEffect(() => {
     if (!id) return;
@@ -388,7 +442,16 @@ export default function NotebookPage() {
   const sourceCount = sources.data?.length ?? nb.source_count;
 
   return (
-    <div className="flex h-dvh flex-col bg-canvas">
+    <div className="flex h-dvh flex-col bg-canvas" {...dropProps}>
+      {fileDrag && (
+        <div className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-canvas/70 p-6 backdrop-blur-[1px]">
+          <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-accent bg-surface px-10 py-8 text-center shadow-lg">
+            <Upload className="size-7 text-accent-text" />
+            <p className="text-[15px] font-medium text-fg">Thả tệp để thêm vào nguồn</p>
+            <p className="text-xs text-fg-3">PDF, Word, PowerPoint, Excel, TXT, MD, ảnh</p>
+          </div>
+        </div>
+      )}
       <header className="flex items-center gap-2 border-b border-line/85 bg-canvas px-3 py-2 sm:px-4">
         <Link
           to="/"

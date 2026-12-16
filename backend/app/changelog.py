@@ -8,6 +8,20 @@ from __future__ import annotations
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.2",
+        "title": "Ghim notebook, thư mục nguồn, thẻ ghi nhớ, tóm tắt âm thanh",
+        "items": [
+            "Ghim notebook hay dùng lên đầu danh sách (biểu tượng ghim trên thẻ hoặc menu ⋮).",
+            "Thư mục cho nguồn: tạo thư mục, kéo thả nguồn vào, tick một thư mục để bật / tắt cả thư mục; một nguồn "
+            "có thể nằm ở nhiều thư mục. Chuyển qua lại giữa xem theo thư mục và xem danh sách; có ô tìm và sắp xếp.",
+            "Studio → Thẻ ghi nhớ: 5-50 thẻ hỏi - đáp theo yêu cầu, lật thẻ để học.",
+            "Studio → Tóm tắt âm thanh: nghe nội dung nguồn như podcast (2 người trò chuyện hoặc 1 người đọc), dài "
+            "2, 5 hoặc 10 phút, tệp MP3 tải về được. Cần API key Google Gemini.",
+            "Phím tắt: N tạo notebook, A thêm nguồn, C tới ô hỏi, / tìm, [ ] ẩn / hiện cột, ? xem tất cả.",
+            "Kéo tệp thả vào bất kỳ đâu trong notebook để thêm nguồn.",
+        ],
+    },
+    {
         "version": "1.9.1",
         "title": "Mở từ điện thoại, tệp báo lỗi, chạy trên Mac và Linux",
         "items": [

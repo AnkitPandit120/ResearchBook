@@ -13,6 +13,7 @@ from ..schemas import (
     NotebookCreated,
     NotebookPasswordResult,
     NotebookPasswordUpdate,
+    NotebookPin,
     NotebookUnlock,
     NotebookUnlockResult,
     NotebookUpdate,
@@ -25,7 +26,7 @@ router = APIRouter(prefix="/notebooks", tags=["notebooks"])
 
 _SELECT = """
 SELECT n.id, n.title, n.emoji, n.description, n.password_hash IS NOT NULL AS has_password,
-       n.created_at, n.updated_at,
+       n.pinned_at IS NOT NULL AS pinned, n.created_at, n.updated_at,
        (SELECT COUNT(*) FROM sources s WHERE s.notebook_id = n.id) AS source_count
 FROM notebooks n
 """
@@ -36,6 +37,7 @@ def _tokens(request: Request) -> str | None:
 def _out(row: sqlite3.Row, tokens: str | None) -> Notebook:
     data = dict(row)
     data["has_password"] = bool(data["has_password"])
+    data["pinned"] = bool(data["pinned"])
     data["locked"] = data["has_password"] and not lock.check(data["id"], tokens)
     if data["locked"]:
         # Đang khoá: chỉ lộ tên + biểu tượng (để nhận ra notebook), giấu mô tả và số nguồn.
@@ -54,7 +56,8 @@ def _get_or_404(db: sqlite3.Connection, notebook_id: str, tokens: str | None = N
 
 @router.get("", response_model=list[Notebook])
 def list_notebooks(request: Request, db: sqlite3.Connection = Depends(get_db)):
-    rows = db.execute(_SELECT + " ORDER BY n.updated_at DESC").fetchall()
+    # Notebook đã ghim đứng đầu (mới dùng trước), rồi tới các notebook khác.
+    rows = db.execute(_SELECT + " ORDER BY n.pinned_at IS NULL, n.updated_at DESC").fetchall()
     tokens = _tokens(request)
     return [_out(r, tokens) for r in rows]
 
@@ -101,6 +104,14 @@ def update_notebook(
                 f"UPDATE notebooks SET {cols}, updated_at = ? WHERE id = ?",
                 (*changes.values(), now_iso(), notebook_id),
             )
+    return _get_or_404(db, notebook_id, _tokens(request))
+
+@router.put("/{notebook_id}/pin", response_model=Notebook)
+def pin_notebook(notebook_id: str, body: NotebookPin, request: Request, db: sqlite3.Connection = Depends(get_db)):
+    """Ghim / bỏ ghim (chỉ đổi thứ tự trong danh sách: không đổi "cập nhật lúc", làm được cả khi notebook đang khoá)."""
+    _row_or_404(db, notebook_id)
+    with db:
+        db.execute("UPDATE notebooks SET pinned_at = ? WHERE id = ?", (now_iso() if body.pinned else None, notebook_id))
     return _get_or_404(db, notebook_id, _tokens(request))
 
 @router.delete("/{notebook_id}", status_code=status.HTTP_204_NO_CONTENT)

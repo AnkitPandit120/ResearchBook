@@ -7,7 +7,9 @@ import {
   ClipboardCheck,
   Download,
   FileText,
+  Headphones,
   HelpCircle,
+  Layers,
   ListTree,
   Loader2,
   Maximize2,
@@ -35,6 +37,9 @@ import { Button, IconButton, PanelToggleButton, askConfirm, toast } from "../com
 import { SourceGateNotice } from "../sources/SourceGateNotice";
 import { MindMap } from "./MindMap";
 import { QuizView } from "./Quiz";
+import { AudioDialog } from "./AudioDialog";
+import { AudioNoteView } from "./AudioNote";
+import { FlashcardsView } from "./Flashcards";
 import { StudioTaskDialog, type StudioDialogKind } from "./StudioTaskDialog";
 import { useStudioRun, type StudioRun } from "./useStudioRun";
 
@@ -48,7 +53,7 @@ const ACTIONS: {
   hint: string;
   icon: typeof FileText;
   task?: StudioTaskKey;
-  dialog?: StudioDialogKind;
+  dialog?: StudioDialogKind | "audio";
 }[] = [
   { key: "summary", task: "summary", label: "Tóm tắt nguồn", hint: "Ý chính của các nguồn", icon: FileText },
   { key: "review", dialog: "review", label: "Ôn tập & Câu hỏi", hint: "FAQ / hướng dẫn ôn theo chủ đề", icon: BookOpenCheck },
@@ -56,6 +61,8 @@ const ACTIONS: {
   { key: "timeline", task: "timeline", label: "Dòng thời gian", hint: "Sự kiện theo trình tự", icon: CalendarClock },
   { key: "quiz", dialog: "quiz", label: "Bài kiểm tra", hint: "Trắc nghiệm A-B-C-D, 5-50 câu", icon: ClipboardCheck },
   { key: "mindmap", dialog: "mindmap", label: "Sơ đồ tư duy", hint: "Vẽ nhánh ý theo chủ đề", icon: Network },
+  { key: "flashcards", dialog: "flashcards", label: "Thẻ ghi nhớ", hint: "Hỏi - đáp lật thẻ, 5-50 thẻ", icon: Layers },
+  { key: "audio", dialog: "audio", label: "Tóm tắt âm thanh", hint: "Nghe như podcast, 2-10 phút", icon: Headphones },
 ];
 
 const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
@@ -67,6 +74,8 @@ const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   study_guide: BookOpenCheck,
   quiz: ClipboardCheck,
   mindmap: Network,
+  flashcards: Layers,
+  audio: Headphones,
 };
 
 const dateFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
@@ -109,7 +118,7 @@ export default function StudioPanel({
   const notes = useNotes(notebookId);
   const studio = useStudioRun(notebookId);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<StudioDialogKind | null>(null);
+  const [dialog, setDialog] = useState<StudioDialogKind | "audio" | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: keys.notes(notebookId) });
   const opened = notes.data?.find((n) => n.id === openId);
@@ -200,7 +209,13 @@ export default function StudioPanel({
             ))}
           </div>
 
-          {dialog && (
+          {dialog === "audio" && (
+            <AudioDialog
+              onClose={() => setDialog(null)}
+              onRun={(task, label, options) => runTask(task, label, undefined, options)}
+            />
+          )}
+          {dialog && dialog !== "audio" && (
             <StudioTaskDialog
               kind={dialog}
               onClose={() => setDialog(null)}
@@ -406,6 +421,10 @@ function NoteEditor({
               <MindMap content={content} title={note.title} height={expanded ? "calc(100dvh - 15rem)" : 440} />
             ) : note.kind === "quiz" ? (
               <QuizView content={content} citations={note.citations} onCite={onCite} />
+            ) : note.kind === "flashcards" ? (
+              <FlashcardsView content={content} citations={note.citations} onCite={onCite} />
+            ) : note.kind === "audio" ? (
+              <AudioNoteView note={note} onCite={onCite} onChanged={onSaved} />
             ) : (
               <AnswerMarkdown content={content} citations={note.citations} onCite={onCite} />
             )}
@@ -468,13 +487,20 @@ function runProgress(run: StudioRun): { pct: number | null; message: string } {
     return { pct: Math.round((p.done / Math.max(1, p.total)) * readShare), message: p.message };
   }
   if (run.stage === "reduce") return { pct: readShare + 5, message: p.message };
-  // Bước viết: bài kiểm tra đếm được số câu đã soạn (chỉ đếm, không hiện nội dung câu).
-  if (run.task === "quiz" && run.options.count) {
+  // Tóm tắt âm thanh: viết kịch bản (tới 40%), đọc thành giọng (40-95%), nén MP3.
+  if (run.task === "audio") {
+    if (run.stage === "audio") return { pct: 40 + Math.round((p.done / Math.max(1, p.total)) * 55), message: p.message };
+    if (run.stage === "encode") return { pct: 97, message: p.message };
+    return { pct: null, message: "Đang viết kịch bản…" };
+  }
+  // Bước viết: bài kiểm tra / thẻ ghi nhớ đếm được số câu / thẻ đã soạn (chỉ đếm, không hiện nội dung).
+  if ((run.task === "quiz" || run.task === "flashcards") && run.options.count) {
     const done = Math.min(run.options.count, run.quizDone);
     const share = 100 - readShare;
+    const unit = run.task === "quiz" ? "câu" : "thẻ";
     return {
       pct: readShare + Math.round((done / run.options.count) * share),
-      message: done ? `Đang soạn câu ${done}/${run.options.count}…` : "Đang soạn câu hỏi…",
+      message: done ? `Đang soạn ${unit} ${done}/${run.options.count}…` : `Đang soạn ${unit === "câu" ? "câu hỏi" : "thẻ"}…`,
     };
   }
   return { pct: null, message: run.task === "mindmap" ? "Đang vẽ sơ đồ…" : "Đang viết kết quả…" };

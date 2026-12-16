@@ -16,7 +16,7 @@ export interface StudioRun {
   reasoning: ReasoningLevel | null;
   strategy: "single" | "map_reduce" | null;
   parts: number;
-  stage: "connecting" | "map" | "reduce" | "write";
+  stage: "connecting" | "map" | "reduce" | "write" | "audio" | "encode";
   progress: { done: number; total: number; message: string } | null;
   /** Bài kiểm tra: số câu AI đã soạn xong (chỉ đếm để hiện tiến trình, KHÔNG giữ nội dung - không spoil). */
   quizDone: number;
@@ -53,7 +53,20 @@ export function useStudioRun(notebookId: string) {
       let tail = "";
       let quizDone = 0;
       try {
-        const body = { model, reasoning_level: reasoning, topic: options.topic || null, count: options.count ?? null };
+        const body = {
+          model,
+          reasoning_level: reasoning,
+          topic: options.topic || null,
+          count: options.count ?? null,
+          ...(task === "audio"
+            ? {
+                minutes: options.minutes ?? 5,
+                audio_style: options.audio_style ?? "dialogue",
+                voices: options.voices ?? null,
+                tts_model: options.tts_model ?? null,
+              }
+            : {}),
+        };
         for await (const ev of postSSE<StudioEvent>(api.studioUrl(notebookId, task), body, controller.signal)) {
           switch (ev.type) {
             case "start":
@@ -63,9 +76,10 @@ export function useStudioRun(notebookId: string) {
               patch({ stage: ev.stage, progress: { done: ev.done, total: ev.total, message: ev.message } });
               break;
             case "token":
-              if (task === "quiz") {
+              if (task === "quiz" || task === "flashcards") {
                 tail = (tail + ev.text).slice(-4000);
-                const nums = [...tail.matchAll(/#{2,4}\s*Câu\s*(\d+)/gi)].map((m) => Number(m[1]));
+                const label = task === "quiz" ? "Câu" : "Thẻ";
+                const nums = [...tail.matchAll(new RegExp(`#{2,4}\\s*${label}\\s*(\\d+)`, "gi"))].map((m) => Number(m[1]));
                 // Đang viết câu N -> đã xong N-1 câu.
                 const done = nums.length ? Math.max(...nums) - 1 : 0;
                 if (done > quizDone) {

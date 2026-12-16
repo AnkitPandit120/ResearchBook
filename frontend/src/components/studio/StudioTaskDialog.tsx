@@ -12,11 +12,15 @@ import { Field, INPUT_CLASS } from "../notebook/PasswordInput";
  * Mức suy luận do Studio tự chọn theo tác vụ nên hộp thoại không hỏi; thay vào đó là hướng dẫn ngắn.
  */
 
-export type StudioDialogKind = "review" | "quiz" | "mindmap";
+export type StudioDialogKind = "review" | "quiz" | "mindmap" | "flashcards";
 
 export const QUIZ_MIN = 5;
 export const QUIZ_MAX = 50;
-const QUIZ_DEFAULT = 10;
+/** Ô số lượng: Bài kiểm tra (câu) và Thẻ ghi nhớ (thẻ), cùng khoảng 5-50. */
+const COUNTS: Partial<Record<StudioDialogKind, { label: string; unit: string; def: number }>> = {
+  quiz: { label: "Số câu hỏi", unit: "câu", def: 10 },
+  flashcards: { label: "Số thẻ", unit: "thẻ", def: 20 },
+};
 const TOPIC_MAX = 1000;
 
 const REVIEW_CHOICES: { key: StudioTaskKey; label: string; hint: string; icon: typeof HelpCircle }[] = [
@@ -28,12 +32,14 @@ const TITLES: Record<StudioDialogKind, string> = {
   review: "Ôn tập & Câu hỏi",
   quiz: "Bài kiểm tra trắc nghiệm",
   mindmap: "Sơ đồ tư duy",
+  flashcards: "Thẻ ghi nhớ",
 };
 
 const PLACEHOLDERS: Record<StudioDialogKind, string> = {
   review: "Ví dụ: Chương 3 - Lạm phát. Tập trung khái niệm và công thức, mức độ ôn thi cuối kỳ.",
   quiz: "Ví dụ: Nhân vật và các sự kiện chính ở phần 2, độ khó trung bình - khó.",
   mindmap: "Ví dụ: Mối quan hệ giữa các nhân vật chính và vai trò của họ trong cốt truyện.",
+  flashcards: "Ví dụ: Các thuật ngữ và định nghĩa ở chương 1-2, câu hỏi ngắn kiểu ôn thi.",
 };
 
 /** Hướng dẫn ngắn cách dùng từng chức năng (thay cho thông báo về mức suy luận). */
@@ -47,6 +53,11 @@ const GUIDES: Record<StudioDialogKind, string[]> = {
     "Mỗi câu 4 đáp án A, B, C, D, chỉ một đáp án đúng.",
     "Mở ghi chú để làm bài: chọn đáp án, bấm Nộp bài để chấm điểm và xem giải thích.",
     "Bấm Làm lại để làm lần nữa. Càng nhiều câu càng tốn hạn mức.",
+  ],
+  flashcards: [
+    "Mỗi thẻ một ý: mặt trước là câu hỏi / thuật ngữ, mặt sau là câu trả lời ngắn có trích dẫn.",
+    "Mở ghi chú để học: bấm thẻ hoặc phím cách để lật, phím ← → để chuyển thẻ, Trộn để đổi thứ tự.",
+    "Càng nhiều thẻ càng tốn hạn mức.",
   ],
   mindmap: [
     "AI vẽ sơ đồ nhánh từ nguồn, xoay quanh chủ đề bạn mô tả.",
@@ -69,13 +80,15 @@ export function StudioTaskDialog({
   const [choice, setChoice] = useState<StudioTaskKey>("faq");
   const [topic, setTopic] = useState("");
   // Ô số câu: cho gõ tự do (kể cả xoá trống), rời ô / bấm Tạo thì tự đưa về 5-50.
-  const [countText, setCountText] = useState(String(QUIZ_DEFAULT));
+  const countCfg = COUNTS[kind];
+  const countDefault = countCfg?.def ?? 10;
+  const [countText, setCountText] = useState(String(countDefault));
   const [tried, setTried] = useState(false);
 
   const needTopic = kind === "mindmap";
   const topicError = needTopic && !topic.trim() ? "Hãy mô tả chủ đề để AI biết cần vẽ sơ đồ về điều gì." : null;
   const typed = Number(countText);
-  const count = Number.isFinite(typed) && countText.trim() !== "" ? clampCount(typed) : QUIZ_DEFAULT;
+  const count = Number.isFinite(typed) && countText.trim() !== "" ? clampCount(typed) : countDefault;
   const outOfRange = countText.trim() !== "" && Number.isFinite(typed) && clampCount(typed) !== typed;
 
   const setCount = (n: number) => setCountText(String(clampCount(n)));
@@ -87,6 +100,9 @@ export function StudioTaskDialog({
     if (kind === "quiz") {
       setCountText(String(count));
       onRun("quiz", `Bài kiểm tra ${count} câu`, { ...options, count });
+    } else if (kind === "flashcards") {
+      setCountText(String(count));
+      onRun("flashcards", `Thẻ ghi nhớ ${count} thẻ`, { ...options, count });
     } else if (kind === "mindmap") {
       onRun("mindmap", "Sơ đồ tư duy", options);
     } else {
@@ -146,14 +162,14 @@ export function StudioTaskDialog({
           </div>
         )}
 
-        {kind === "quiz" && (
+        {countCfg && (
           <Field
-            label="Số câu hỏi"
+            label={countCfg.label}
             htmlFor="quiz-count"
             hint={
               outOfRange
-                ? `Chỉ từ ${QUIZ_MIN} đến ${QUIZ_MAX} câu - sẽ dùng ${count} câu.`
-                : `Từ ${QUIZ_MIN} đến ${QUIZ_MAX} câu.`
+                ? `Chỉ từ ${QUIZ_MIN} đến ${QUIZ_MAX} ${countCfg.unit} - sẽ dùng ${count} ${countCfg.unit}.`
+                : `Từ ${QUIZ_MIN} đến ${QUIZ_MAX} ${countCfg.unit}.`
             }
           >
             <div className="inline-flex items-stretch overflow-hidden rounded-xl border border-line-strong/75 bg-surface focus-within:border-accent focus-within:ring-3 focus-within:ring-accent-soft">
@@ -161,7 +177,7 @@ export function StudioTaskDialog({
                 type="button"
                 onClick={() => setCount(count - 1)}
                 disabled={count <= QUIZ_MIN}
-                aria-label="Bớt 1 câu"
+                aria-label={`Bớt 1 ${countCfg.unit}`}
                 className="inline-flex w-10 cursor-pointer items-center justify-center text-fg-2 transition hover:bg-subtle hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Minus className="size-4" />
@@ -198,7 +214,7 @@ export function StudioTaskDialog({
                 type="button"
                 onClick={() => setCount(count + 1)}
                 disabled={count >= QUIZ_MAX}
-                aria-label="Thêm 1 câu"
+                aria-label={`Thêm 1 ${countCfg.unit}`}
                 className="inline-flex w-10 cursor-pointer items-center justify-center text-fg-2 transition hover:bg-subtle hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus className="size-4" />
@@ -208,7 +224,7 @@ export function StudioTaskDialog({
         )}
 
         <Field
-          label="Mô tả chủ đề"
+          label={kind === "flashcards" ? "Yêu cầu" : "Mô tả chủ đề"}
           htmlFor="studio-topic"
           optional={!needTopic}
           error={tried ? topicError : null}

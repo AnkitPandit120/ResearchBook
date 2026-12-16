@@ -8,6 +8,7 @@ import { ConfirmHost, Toaster } from "./components/common/ui";
 import { SystemOverlay } from "./components/common/SystemControls";
 import { NotebookLockGuard } from "./components/notebook/NotebookLockGuard";
 import { RemoteLoginGate } from "./components/remote/RemoteLoginGate";
+import { GlobalShortcuts } from "./components/common/Shortcuts";
 import { initFont } from "./lib/font";
 import { initTheme } from "./lib/theme";
 import "@fontsource-variable/literata/opsz.css";
@@ -55,6 +56,7 @@ createRoot(document.getElementById("root")!).render(
         <Toaster />
         <SystemOverlay />
         <NotebookLockGuard />
+        <GlobalShortcuts />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

@@ -10,6 +10,8 @@ import {
   LockKeyhole,
   MoreVertical,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
   Quote,
   Search,
@@ -20,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../api/client";
-import { useDeleteNotebook, useNotebooks, useUpdateNotebook } from "../api/hooks";
+import { useDeleteNotebook, useNotebooks, usePinNotebook, useUpdateNotebook } from "../api/hooks";
 import type { Notebook } from "../api/types";
 import { Popover } from "../components/common/Popover";
 import { SettingsLink } from "../components/common/SettingsLink";
@@ -31,6 +33,7 @@ import { EmojiPicker } from "../components/common/EmojiPicker";
 import { ShutdownButton, VersionBadge } from "../components/common/SystemControls";
 import { TitleEditor } from "../components/common/TitleEditor";
 import { WhatsNewButton } from "../components/common/WhatsNew";
+import { EV_NEW_NOTEBOOK } from "../lib/shortcuts";
 import { Button, askConfirm, toast } from "../components/common/ui";
 import { CreateNotebookDialog } from "../components/notebook/CreateNotebookDialog";
 import { PasswordDialog } from "../components/notebook/NotebookSettingsDialogs";
@@ -82,6 +85,13 @@ export default function NotebookListPage() {
 
   useEffect(() => {
     document.title = "ResearchBook";
+  }, []);
+
+  // Phím N / Alt+N (components/common/Shortcuts.tsx): mở hộp thoại tạo notebook.
+  useEffect(() => {
+    const open = () => setCreating(true);
+    window.addEventListener(EV_NEW_NOTEBOOK, open);
+    return () => window.removeEventListener(EV_NEW_NOTEBOOK, open);
   }, []);
 
   // Bấm "Tạo notebook" ở bất kỳ đâu: mở hộp thoại Tên / Biểu tượng / Mô tả / Mật khẩu (đều không bắt buộc).
@@ -160,15 +170,25 @@ export default function NotebookListPage() {
                 Tìm thấy {shown.length} notebook khớp “{query.trim()}”
               </p>
             )}
-            {view === "grid" ? (
-              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {shown.map((nb) => (
-                  <NotebookCard key={nb.id} nb={nb} />
-                ))}
-              </ul>
-            ) : (
-              <NotebookTable notebooks={shown} />
-            )}
+            {/* Notebook đã ghim đứng đầu thành một nhóm riêng (chỉ ghi tiêu đề nhóm khi có cả hai nhóm). */}
+            {groupByPin(shown).map((g) => (
+              <section key={g.key} className="mb-7 last:mb-0" aria-label={g.label ?? undefined}>
+                {g.label && (
+                  <h2 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-3">
+                    {g.key === "pinned" && <Pin className="size-3" aria-hidden />} {g.label}
+                  </h2>
+                )}
+                {view === "grid" ? (
+                  <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {g.items.map((nb) => (
+                      <NotebookCard key={nb.id} nb={nb} />
+                    ))}
+                  </ul>
+                ) : (
+                  <NotebookTable notebooks={g.items} />
+                )}
+              </section>
+            ))}
           </>
         )}
       </main>
@@ -317,6 +337,41 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
   );
 }
 
+function groupByPin(list: Notebook[]): { key: string; label: string | null; items: Notebook[] }[] {
+  const pinned = list.filter((n) => n.pinned);
+  const rest = list.filter((n) => !n.pinned);
+  if (!pinned.length || !rest.length) return [{ key: "all", label: null, items: list }];
+  return [
+    { key: "pinned", label: "Đã ghim", items: pinned },
+    { key: "rest", label: "Notebook khác", items: rest },
+  ];
+}
+
+/** Nút ghim ở góc thẻ / dòng: đã ghim thì luôn hiện, chưa ghim thì hiện khi rê chuột. Dùng được cả khi đang khoá. */
+function PinButton({ nb }: { nb: Notebook }) {
+  const pin = usePinNotebook();
+  const label = nb.pinned ? `Bỏ ghim ${nb.title}` : `Ghim ${nb.title} lên đầu`;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        pin.mutate({ id: nb.id, pinned: !nb.pinned });
+      }}
+      aria-label={label}
+      aria-pressed={!!nb.pinned}
+      title={nb.pinned ? "Bỏ ghim" : "Ghim lên đầu"}
+      className={`cursor-pointer rounded-lg p-1.5 transition hover:bg-subtle ${
+        nb.pinned
+          ? "text-accent-text"
+          : "text-fg-3 hover:text-fg sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+      }`}
+    >
+      <Pin className={`size-4 ${nb.pinned ? "fill-current" : ""}`} />
+    </button>
+  );
+}
+
 // ------------------------------------------------------------------ thao tác trên một notebook
 
 function useNotebookActions(nb: Notebook) {
@@ -344,6 +399,7 @@ function useNotebookActions(nb: Notebook) {
  */
 function NotebookMenu({ nb, onRename }: { nb: Notebook; onRename: () => void }) {
   const actions = useNotebookActions(nb);
+  const pin = usePinNotebook();
   const [view, setView] = useState<"menu" | "emoji">("menu");
   const [settingPassword, setSettingPassword] = useState(false);
   const item =
@@ -391,6 +447,22 @@ function NotebookMenu({ nb, onRename }: { nb: Notebook; onRename: () => void }) 
             </div>
           ) : (
             <div className="w-48">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close();
+                  pin.mutate({ id: nb.id, pinned: !nb.pinned });
+                }}
+                className={item}
+              >
+                {nb.pinned ? (
+                  <PinOff className="size-4 text-fg-3" aria-hidden />
+                ) : (
+                  <Pin className="size-4 text-fg-3" aria-hidden />
+                )}
+                {nb.pinned ? "Bỏ ghim" : "Ghim lên đầu"}
+              </button>
               <button
                 type="button"
                 role="menuitem"
@@ -479,7 +551,8 @@ function NotebookCard({ nb }: { nb: Notebook }) {
             className="flex size-10 items-center justify-center rounded-xl border border-line/80 bg-subtle/70 text-xl leading-none"
           />
         )}
-        <div onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
+          <PinButton nb={nb} />
           {!nb.locked && <NotebookMenu nb={nb} onRename={() => setEditing(true)} />}
         </div>
       </div>
@@ -544,7 +617,7 @@ function LockBadge() {
 
 // ------------------------------------------------------------------ dạng danh sách (hàng ngang)
 
-const ROW_COLS = "grid-cols-[minmax(0,1fr)_2.25rem] sm:grid-cols-[minmax(0,1fr)_6.5rem_8.5rem_2.25rem]";
+const ROW_COLS = "grid-cols-[minmax(0,1fr)_4.5rem] sm:grid-cols-[minmax(0,1fr)_6.5rem_8.5rem_4.5rem]";
 
 function NotebookTable({ notebooks }: { notebooks: Notebook[] }) {
   return (
@@ -617,6 +690,7 @@ function NotebookRow({ nb }: { nb: Notebook }) {
       </span>
       <span className="hidden text-xs tabular-nums text-fg-3 sm:block">{date}</span>
       <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+        <PinButton nb={nb} />
         {!nb.locked && <NotebookMenu nb={nb} onRename={() => setEditing(true)} />}
       </div>
     </li>

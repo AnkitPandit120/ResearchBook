@@ -12,7 +12,9 @@ from ..db import get_db
 from ..providers.registry import ModelError, ModelRegistry, get_registry
 from ..services import budget
 from ..providers.model_info import LEVELS, ModelInfo
-from ..studio.prompts import QUIZ_DEFAULT, QUIZ_MAX, QUIZ_MIN, TASKS, TOPIC_MAX_CHARS, auto_reasoning
+from ..studio import audio as audio_mod
+from ..studio.prompts import (FLASH_DEFAULT, FLASH_MAX, FLASH_MIN, QUIZ_DEFAULT, QUIZ_MAX, QUIZ_MIN, TASKS,
+                              TOPIC_MAX_CHARS, auto_reasoning)
 from ..studio.service import StudioRequest, run_studio
 
 router = APIRouter(tags=["studio"])
@@ -35,8 +37,51 @@ class StudioRunBody(BaseModel):
     reasoning_level: str | None = Field(default=None, pattern="^(off|low|medium|high)$")
     # Chủ đề / định hướng (Ôn tập & Câu hỏi, Bài kiểm tra, Sơ đồ tư duy). Không bắt buộc, trừ Sơ đồ tư duy.
     topic: str | None = Field(default=None, max_length=TOPIC_MAX_CHARS)
-    # Số câu của Bài kiểm tra (5-50).
-    count: int | None = Field(default=None, ge=QUIZ_MIN, le=QUIZ_MAX)
+    # Số câu của Bài kiểm tra / số thẻ của Thẻ ghi nhớ (5-50).
+    count: int | None = Field(default=None, ge=min(QUIZ_MIN, FLASH_MIN), le=max(QUIZ_MAX, FLASH_MAX))
+    # Tóm tắt âm thanh: 2 / 5 / 10 phút, "dialogue" (2 người) | "narration" (1 người đọc), giọng, model đọc.
+    minutes: int | None = Field(default=None, ge=1, le=10)
+    audio_style: str | None = Field(default=None, pattern="^(dialogue|narration)$")
+    voices: dict[str, str] | None = None
+    tts_model: str | None = Field(default=None, max_length=80)
+
+
+def gemini_tts(registry: ModelRegistry):
+    """Provider Gemini nếu đọc giọng được (có key, đang bật); None + lý do nếu không."""
+    provider = registry.providers.get("gemini")
+    if provider is None or not provider.available:
+        return None, "Cần API key Google Gemini để đọc thành giọng nói. Thêm key ở Cài đặt → AI & API key."
+    if not registry.is_enabled("gemini"):
+        return None, "Google Gemini đang tắt tạm. Bật lại ở Cài đặt → AI & API key để đọc thành giọng nói."
+    return provider, None
+
+
+def _clean_voices(raw: dict[str, str] | None) -> dict[str, str]:
+    out = {}
+    for role in ("Minh", "Lan", "narrator"):
+        v = (raw or {}).get(role)
+        if v in audio_mod.VOICES:
+            out[role] = v
+    return out
+
+
+@router.get("/studio/audio")
+def audio_options(registry: ModelRegistry = Depends(get_registry)):
+    """Tuỳ chọn cho hộp thoại Tóm tắt âm thanh: có đọc được không, model đọc, giọng, ước tính tiền đọc giọng."""
+    provider, reason = gemini_tts(registry)
+    return {
+        "available": provider is not None,
+        "reason": reason,
+        "lengths": list(audio_mod.LENGTHS),
+        "models": [{"id": m.id, "label": m.label, "hint": m.hint,
+                    "estimates": {str(n): audio_mod.estimate(m.id, n) for n in audio_mod.LENGTHS}}
+                   for m in audio_mod.TTS_MODELS.values()],
+        "default_model": audio_mod.DEFAULT_MODEL,
+        "voices": [{"id": k, "label": v} for k, v in audio_mod.VOICES.items()],
+        "default_voices": audio_mod.DEFAULT_VOICES,
+        "price_note": "Giá đọc giọng của Google tới hết 31/12/2026; từ 1/1/2027 gấp đôi. Gói miễn phí của Gemini: "
+                      "không mất tiền.",
+    }
 
 
 @router.get("/studio/tasks", response_model=list[StudioTaskOut])
@@ -108,7 +153,24 @@ def run_task(
     if st.blocked_for(info.provider):
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, st.message_for(info.provider))
 
-    count = (body.count or QUIZ_DEFAULT) if task.key == "quiz" else None
+    tts = {}
+    if task.key == "audio":
+        tts_provider, reason = gemini_tts(registry)
+        if tts_provider is None:
+            raise HTTPException(409, reason)
+        if st.blocked_for("gemini"):
+            raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, st.message_for("gemini"))
+        tts_model = body.tts_model if body.tts_model in audio_mod.TTS_MODELS else audio_mod.DEFAULT_MODEL
+        tts = {"minutes": body.minutes if body.minutes in audio_mod.LENGTHS else 5,
+               "audio_style": body.audio_style or "dialogue", "voices": _clean_voices(body.voices),
+               "tts_model": tts_model, "tts_key": tts_provider.api_key,
+               "tts_base_url": getattr(tts_provider, "base_url", None) or "https://generativelanguage.googleapis.com"}
+    if task.key == "quiz":
+        count = body.count or QUIZ_DEFAULT
+    elif task.key == "flashcards":
+        count = body.count or FLASH_DEFAULT
+    else:
+        count = None
     req = StudioRequest(
         notebook_id=notebook_id,
         task=task,
@@ -119,5 +181,6 @@ def run_task(
         alternatives=registry.picker_models(),
         topic=topic,
         count=count,
+        **tts,
     )
     return StreamingResponse(run_studio(req), media_type="text/event-stream", headers=SSE_HEADERS)

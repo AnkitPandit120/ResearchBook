@@ -197,6 +197,12 @@ def export_notebook(conn: sqlite3.Connection, notebook_id: str, dest: Path) -> P
         "messages": _rows(conn, "SELECT * FROM messages WHERE notebook_id = ? ORDER BY created_at, rowid",
                           (notebook_id,)),
         "notes": _rows(conn, "SELECT * FROM notes WHERE notebook_id = ? ORDER BY created_at", (notebook_id,)),
+        # Thư mục nguồn (1.9.2): tên, thứ tự và id các nguồn bên trong (id cũ, ánh xạ lại khi nhập).
+        "folders": [{"name": f["name"], "position": f["position"],
+                     "source_ids": [r[0] for r in conn.execute(
+                         "SELECT source_id FROM source_folder_items WHERE folder_id = ?", (f["id"],))]}
+                    for f in _rows(conn, "SELECT id, name, position FROM source_folders WHERE notebook_id = ?"
+                                         " ORDER BY position, created_at", (notebook_id,))],
     }
     with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as z:
         z.writestr("notebook.json", json.dumps(data, ensure_ascii=False))
@@ -205,6 +211,14 @@ def export_notebook(conn: sqlite3.Connection, notebook_id: str, dest: Path) -> P
                 f = settings.uploads_dir / s["file_path"]
                 if f.is_file():
                     z.write(f, f"files/{s['id']}{f.suffix}")
+        # Tóm tắt âm thanh: tệp MP3 đã nén sẵn - lưu nguyên (không nén thêm).
+        from ..studio.audio import audio_path
+
+        for n in data["notes"]:
+            if n.get("kind") == "audio":
+                f = audio_path(notebook_id, n["id"])
+                if f.is_file():
+                    z.write(f, f"audio/{n['id']}.mp3", compress_type=zipfile.ZIP_STORED)
     return dest
 
 
@@ -327,14 +341,35 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
             for n in data.get("notes") or []:
                 kind = n.get("kind") if n.get("kind") in (
                     "manual", "chat", "summary", "faq", "outline", "timeline", "briefing", "study_guide",
-                    "quiz", "mindmap") else "manual"
+                    "quiz", "mindmap", "flashcards", "audio") else "manual"
+                note_id = new_id()
+                member = f"audio/{n.get('id')}.mp3"
+                if kind == "audio" and member in names:
+                    from ..studio.audio import audio_path
+
+                    dest = audio_path(new_nb, note_id)
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(_read_member(z, member, MAX_IMPORT_FILE))
+                    written.append(dest)
                 conn.execute(
                     "INSERT INTO notes (id, notebook_id, kind, title, content, citations, message_id, meta,"
                     " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (new_id(), new_nb, kind, str(n.get("title") or "Ghi chú")[:200], str(n.get("content") or ""),
+                    (note_id, new_nb, kind, str(n.get("title") or "Ghi chú")[:200], str(n.get("content") or ""),
                      _remap_citations(n.get("citations"), src_map, chunk_ids), msg_map.get(str(n.get("message_id"))),
                      n.get("meta"), n.get("created_at") or ts, ts),
                 )
+            seen_names: set[str] = set()
+            for pos, f in enumerate(data.get("folders") or []):
+                name = " ".join(str((f or {}).get("name") or "").split())[:80]
+                if not name or name.casefold() in seen_names:
+                    continue
+                seen_names.add(name.casefold())
+                fid = new_id()
+                conn.execute("INSERT INTO source_folders (id, notebook_id, name, position, created_at)"
+                             " VALUES (?, ?, ?, ?, ?)", (fid, new_nb, name, pos, ts))
+                members = {src_map[str(x)] for x in (f.get("source_ids") or []) if str(x) in src_map}
+                conn.executemany("INSERT INTO source_folder_items (folder_id, source_id) VALUES (?, ?)",
+                                 [(fid, sid) for sid in members])
     except Exception:
         for f in written:
             f.unlink(missing_ok=True)

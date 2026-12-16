@@ -65,10 +65,17 @@ class Notebook(BaseModel):
     emoji: str | None
     description: str | None = None   # ẩn (None) khi notebook đang khoá
     has_password: bool = False
+    pinned: bool = False              # đã ghim: đứng đầu danh sách
     locked: bool = False              # có mật khẩu và request chưa kèm vé mở khoá hợp lệ
     source_count: int = 0             # 0 khi notebook đang khoá (không lộ nội dung)
     created_at: str
     updated_at: str
+
+
+class NotebookPin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pinned: bool
 
 
 class NotebookCreated(Notebook):
@@ -246,6 +253,34 @@ class SourceUpdate(BaseModel):
     @classmethod
     def _v_title(cls, v: str | None) -> str | None:
         return None if v is None else _clean_title(v)
+
+
+class SourceFolder(BaseModel):
+    id: str
+    name: str
+    position: int
+    source_ids: list[str]
+
+
+class FolderCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=80)
+
+
+class FolderUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    position: int | None = Field(default=None, ge=0, le=10_000)
+
+
+class SourceFoldersUpdate(BaseModel):
+    """Đặt lại toàn bộ thư mục của MỘT nguồn (menu "Chuyển đến" có tick, hoặc kéo thả)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    folder_ids: list[str] = Field(max_length=200)
 
 
 class SourcesEnabledUpdate(BaseModel):

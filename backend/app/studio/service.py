@@ -31,6 +31,7 @@ import sqlite3
 import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import anyio
 
@@ -47,7 +48,8 @@ from ..retrieval import RetrievedChunk, resolve_scope
 from ..retrieval.service import _full
 from ..services import budget
 from ..services.chunker import estimate_tokens
-from .prompts import SYSTEM_PROMPT, TASKS, Task, map_prompt, reduce_prompt, task_instructions
+from . import audio as audio_mod
+from .prompts import FLASH_DEFAULT, SYSTEM_PROMPT, TASKS, Task, map_prompt, reduce_prompt, task_instructions
 
 log = logging.getLogger("researchbook.studio")
 
@@ -60,6 +62,7 @@ MAX_PARTS = 40                      # quá nhiều phần: báo lỗi thay vì �
 MAP_OUTPUT_TOKENS = 4_000
 FINAL_OUTPUT_TOKENS = 16_000
 QUIZ_TOKENS_PER_QUESTION = 260      # bài kiểm tra 50 câu cần nhiều chữ hơn mặc định
+FLASH_TOKENS_PER_CARD = 160
 REDUCE_BUDGET_SHARE = 0.8           # ghi chú gộp vượt mức này của ngân sách -> gộp thêm tầng
 
 
@@ -84,15 +87,25 @@ class StudioRequest:
     count: int | None = None                # số câu (bài kiểm tra)
     # Mức cho bước đọc từng phần / gộp ghi chú của nguồn dài (rẻ hơn bước viết kết quả). None = như trên.
     map_reasoning_level: str | None = None
+    # Tóm tắt âm thanh: số phút, kiểu ("dialogue" | "narration"), giọng, model đọc + key Gemini.
+    minutes: int | None = None
+    audio_style: str | None = None
+    voices: dict[str, str] = field(default_factory=dict)
+    tts_model: str | None = None
+    tts_key: str | None = None
+    tts_base_url: str = "https://generativelanguage.googleapis.com"
+    tts_transport: object = None            # để test
 
     @property
     def instructions(self) -> str:
-        return task_instructions(self.task, self.topic, self.count)
+        return task_instructions(self.task, self.topic, self.count, self.minutes, self.audio_style)
 
     @property
     def final_tokens(self) -> int:
         if self.task.key == "quiz":
             return max(FINAL_OUTPUT_TOKENS, (self.count or 10) * QUIZ_TOKENS_PER_QUESTION + 2_000)
+        if self.task.key == "flashcards":
+            return max(FINAL_OUTPUT_TOKENS, (self.count or FLASH_DEFAULT) * FLASH_TOKENS_PER_CARD + 2_000)
         return FINAL_OUTPUT_TOKENS
 
 
@@ -185,12 +198,16 @@ def _load(notebook_id: str) -> tuple[list[RetrievedChunk], int, dict[str, list[s
 
 
 def _save_note(conn: sqlite3.Connection, req: StudioRequest, content: str, citations: list[dict],
-               meta: dict) -> dict:
-    nid, ts = new_id(), now_iso()
+               meta: dict, nid: str | None = None) -> dict:
+    nid, ts = nid or new_id(), now_iso()
     # Ngày giờ dạng "17-11 18h51": đọc được và hợp lệ làm tên file khi xuất (.md).
     label = req.task.title
     if req.task.key == "quiz" and req.count:
         label = f"{label} {req.count} câu"
+    elif req.task.key == "flashcards" and req.count:
+        label = f"{label} {req.count} thẻ"
+    elif req.task.key == "audio" and req.minutes:
+        label = f"{label} {req.minutes} phút"
     title = f"{label} · {time.strftime('%d-%m %Hh%M')}"
     with conn:
         conn.execute(
@@ -246,6 +263,7 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
             meta = {
                 "model_id": req.model.id, "reasoning": req.reasoning_level, "strategy": strategy,
                 **({"topic": req.topic} if req.topic else {}), **({"count": req.count} if req.count else {}),
+                **({"minutes": req.minutes, "style": req.audio_style} if req.task.key == "audio" else {}),
                 "parts": len(parts), "calls": usage.calls, "usage": usage.data,
                 "source_count": source_count, "elapsed_ms": int((time.monotonic() - started) * 1000),
             }
@@ -256,10 +274,25 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
             if cost is not None:
                 usage.data["cost_usd"] = cost
             _record_cost(req, usage)
+            note_id = new_id()
+            mp3_path = None
+            if req.task.key == "audio":
+                try:
+                    mp3_path, audio_meta, tts_cost = await _make_audio(req, content, note_id, emit)
+                    meta["audio"] = audio_meta
+                    if "cost_usd" in usage.data:
+                        usage.data["cost_usd"] = round(usage.data["cost_usd"] + tts_cost, 6)
+                except StudioError as exc:
+                    # Kịch bản đã viết (đã tốn tiền) vẫn được lưu; ghi chú có nút "Đọc lại" (POST /notes/{id}/audio).
+                    meta["audio_error"] = exc.message
             await emit("usage", {**usage.data, "calls": usage.calls})
             conn = connect()
             try:
-                note = await asyncio.to_thread(_save_note, conn, req, content, citations, meta)
+                note = await asyncio.to_thread(_save_note, conn, req, content, citations, meta, note_id)
+            except BaseException:
+                if mp3_path is not None:
+                    mp3_path.unlink(missing_ok=True)
+                raise
             finally:
                 conn.close()
             await emit("done", {"note_id": note["id"], "note": note})
@@ -300,6 +333,48 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
                 except BaseException:  # noqa: BLE001
                     pass
             log.info("Studio %s bị huỷ sau %.1fs", req.task.key, time.monotonic() - started)
+
+
+async def synthesize_audio(notebook_id: str, note_id: str, script: str, style: str, model: str,
+                           voices: dict[str, str], key: str, base_url: str, progress=None,
+                           transport=None) -> tuple[Path, dict, float]:
+    """Đọc kịch bản thành giọng nói (Gemini TTS) rồi nén MP3 vào uploads/<notebook>/audio/<note>.mp3.
+    Trả về (đường dẫn, meta âm thanh, tiền đọc giọng). Chi phí đọc giọng ghi riêng vào nhật ký chi phí."""
+    groups = audio_mod.batches(audio_mod.parse_turns(script, style))
+    if not groups:
+        raise StudioError("empty_script", "Kịch bản trống, chưa có gì để đọc.")
+    if progress:
+        await progress(0, len(groups))
+    try:
+        pcm, t_in, t_out = await audio_mod.synthesize(key, base_url, model, groups, style, voices, progress,
+                                                      transport=transport)
+    except audio_mod.AudioError as exc:
+        raise StudioError(exc.code, exc.message) from exc
+    tts_cost = audio_mod.cost(model, t_in, t_out)
+    try:
+        budget.record("studio", notebook_id=notebook_id, model_id=f"gemini:{model}", provider="gemini",
+                      usage={"input_tokens": t_in, "output_tokens": t_out, "cost_usd": tts_cost})
+    except Exception:  # noqa: BLE001
+        log.exception("Không ghi được chi phí đọc giọng")
+    mp3 = await asyncio.to_thread(audio_mod.encode_mp3, pcm)
+    path = audio_mod.audio_path(notebook_id, note_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(path.write_bytes, mp3)
+    meta = {"file": path.name, "seconds": round(audio_mod.seconds(pcm), 1), "bytes": len(mp3),
+            "bitrate_kbps": audio_mod.BITRATE_KBPS, "tts_model": model, "style": style,
+            "voices": {k: v for k, v in voices.items() if v} or None, "tts_cost_usd": tts_cost,
+            "tts_tokens": {"input": t_in, "output": t_out}}
+    return path, meta, tts_cost
+
+
+async def _make_audio(req: StudioRequest, script: str, note_id: str, emit):
+    async def progress(done: int, total: int) -> None:
+        msg = "Đang đọc thành giọng nói…" if done == 0 else f"Đang đọc thành giọng nói ({done}/{total})…"
+        await emit("progress", {"stage": "audio", "done": done, "total": total, "message": msg})
+
+    return await synthesize_audio(req.notebook_id, note_id, script, req.audio_style or "dialogue",
+                                  req.tts_model or audio_mod.DEFAULT_MODEL, req.voices, req.tts_key or "",
+                                  req.tts_base_url, progress, transport=req.tts_transport)
 
 
 def _record_cost(req: StudioRequest, usage: _Usage) -> None:
@@ -375,8 +450,8 @@ async def _reduce(req: StudioRequest, notes: list[str], usage: _Usage, emit, bud
         notes = merged
         level += 1
     await emit("progress", {"stage": "write", "done": 0, "total": 1, "message": "Đang viết kết quả…"})
-    return await _call(req, [ChatMessage("user", _notes_turn(notes, reduce_prompt(req.task, req.topic, req.count)))],
-                       usage, req.final_tokens, on_token)
+    prompt = reduce_prompt(req.task, req.topic, req.count, req.minutes, req.audio_style)
+    return await _call(req, [ChatMessage("user", _notes_turn(notes, prompt))], usage, req.final_tokens, on_token)
 
 
 __all__ = ["TASKS", "StudioError", "StudioRequest", "part_budget_for", "run_studio", "split_parts"]

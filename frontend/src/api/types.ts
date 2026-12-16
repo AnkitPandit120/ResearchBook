@@ -10,6 +10,8 @@ export interface Notebook {
   has_password: boolean;
   /** Có mật khẩu và tab này chưa mở khoá. */
   locked: boolean;
+  /** Đã ghim: đứng đầu danh sách. */
+  pinned?: boolean;
   source_count: number;
   created_at: string;
   updated_at: string;
@@ -151,6 +153,14 @@ export interface SystemAction {
 
 export type SourceType = "pdf" | "docx" | "txt" | "md" | "text" | "url" | "pptx" | "xlsx" | "image";
 export type SourceStatus = "pending" | "processing" | "ready" | "error";
+
+/** Thư mục nguồn trong notebook; một nguồn có thể nằm trong nhiều thư mục. */
+export interface SourceFolder {
+  id: string;
+  name: string;
+  position: number;
+  source_ids: string[];
+}
 
 export interface Source {
   id: string;
@@ -681,13 +691,40 @@ export type NoteKind =
   | "briefing"
   | "study_guide"
   | "quiz"
-  | "mindmap";
-export type StudioTaskKey = "summary" | "faq" | "outline" | "timeline" | "study_guide" | "quiz" | "mindmap";
+  | "mindmap"
+  | "flashcards"
+  | "audio";
+export type StudioTaskKey =
+  | "summary"
+  | "faq"
+  | "outline"
+  | "timeline"
+  | "study_guide"
+  | "quiz"
+  | "mindmap"
+  | "flashcards"
+  | "audio";
 
-/** Tuỳ chọn thêm khi chạy tác vụ Studio: chủ đề / định hướng, số câu (bài kiểm tra). */
+/** Tuỳ chọn thêm khi chạy tác vụ Studio: chủ đề / định hướng, số câu / số thẻ, thông số tóm tắt âm thanh. */
 export interface StudioOptions {
   topic?: string | null;
   count?: number | null;
+  minutes?: number | null;
+  audio_style?: "dialogue" | "narration" | null;
+  voices?: Record<string, string> | null;
+  tts_model?: string | null;
+}
+
+/** GET /studio/audio: tuỳ chọn cho hộp thoại Tóm tắt âm thanh. */
+export interface AudioOptions {
+  available: boolean;
+  reason: string | null;
+  lengths: number[];
+  models: { id: string; label: string; hint: string; estimates: Record<string, number> }[];
+  default_model: string;
+  voices: { id: string; label: string }[];
+  default_voices: Record<string, string>;
+  price_note: string;
 }
 
 export interface Note {
@@ -708,6 +745,18 @@ export interface Note {
     source_count?: number;
     topic?: string;
     count?: number;
+    minutes?: number;
+    style?: "dialogue" | "narration";
+    /** Tóm tắt âm thanh: tệp MP3 đã đọc xong. */
+    audio?: {
+      seconds: number;
+      bytes: number;
+      tts_model: string;
+      voices?: Record<string, string> | null;
+      tts_cost_usd?: number;
+    };
+    /** Tóm tắt âm thanh: đọc giọng lỗi (kịch bản vẫn lưu; bấm Đọc lại). */
+    audio_error?: string;
   } | null;
   created_at: string;
   updated_at: string;
@@ -725,7 +774,7 @@ export type StudioEvent =
       parts: number;
       source_count: number;
     }
-  | { type: "progress"; stage: "map" | "reduce" | "write"; done: number; total: number; message: string }
+  | { type: "progress"; stage: "map" | "reduce" | "write" | "audio" | "encode"; done: number; total: number; message: string }
   | { type: "token"; text: string }
   | { type: "citations"; citations: Citation[]; invalid: number[] }
   | ({ type: "usage"; calls?: number } & Usage)

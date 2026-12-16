@@ -198,8 +198,8 @@ _ENTITY_PATHS = (
     (re.compile(r"^/api/messages/([^/]+)"), "SELECT notebook_id FROM messages WHERE id = ?"),
     (re.compile(r"^/api/chunks/([^/]+)"), "SELECT notebook_id FROM chunks WHERE id = ?"),
 )
-# Không cần vé: mở khoá / khoá lại / đổi mật khẩu (tự kiểm tra mật khẩu hiện tại).
-_OPEN_SUBPATHS = {"/unlock", "/lock", "/password"}
+# Không cần vé: mở khoá / khoá lại / đổi mật khẩu (tự kiểm tra mật khẩu hiện tại), ghim (chỉ đổi thứ tự danh sách).
+_OPEN_SUBPATHS = {"/unlock", "/lock", "/password", "/pin"}
 
 
 def _may_guard(path: str) -> bool:

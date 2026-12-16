@@ -6,6 +6,19 @@ import { keys } from "../../api/hooks";
 import { Button, Dialog, toast } from "../common/ui";
 
 type Tab = "file" | "text" | "url";
+
+/** Tải tệp lên làm nguồn (dùng chung cho hộp thoại và kéo thả vào trang notebook). Trả về thông báo; lỗi thì ném. */
+export async function uploadSourceFiles(
+  qc: ReturnType<typeof useQueryClient>,
+  notebookId: string,
+  files: File[],
+): Promise<string> {
+  const r = await api.uploadSources(notebookId, files);
+  await qc.invalidateQueries({ queryKey: keys.sources(notebookId) });
+  await qc.invalidateQueries({ queryKey: keys.notebook(notebookId) });
+  if (r.rejected.length) throw new Error(r.rejected.map((x) => `${x.filename}: ${x.error}`).join("\n"));
+  return r.created.length === 1 ? `Đã thêm "${r.created[0].title}"` : `Đã thêm ${r.created.length} nguồn`;
+}
 const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp";
 
 export default function AddSourceDialog({
@@ -52,14 +65,7 @@ export default function AddSourceDialog({
 
   const upload = (files: File[]) => {
     if (!files.length) return;
-    void run(async () => {
-      const r = await api.uploadSources(notebookId, files);
-      if (r.rejected.length) {
-        await qc.invalidateQueries({ queryKey: keys.sources(notebookId) });
-        throw new Error(r.rejected.map((x) => `${x.filename}: ${x.error}`).join("\n"));
-      }
-      return r.created.length === 1 ? `Đã thêm "${r.created[0].title}"` : `Đã thêm ${r.created.length} nguồn`;
-    });
+    void run(() => uploadSourceFiles(qc, notebookId, files));
   };
 
   const tabs: { key: Tab; label: string; icon: typeof FileUp }[] = [

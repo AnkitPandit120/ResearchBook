@@ -6,6 +6,7 @@ Chạy: (trong thư mục backend)  py -m uvicorn app.main:app --port 8000
 from __future__ import annotations
 
 import logging
+import mimetypes
 
 from contextlib import asynccontextmanager
 
@@ -25,6 +26,7 @@ from .routers import addons as addons_router
 from .routers import system as system_router
 from .routers import whatsnew as whatsnew_router
 from .routers import remote as remote_router
+from .routers import folders as folders_router
 from .schemas import Health
 from .security import LocalOnlyMiddleware
 from .services import ingestion, report, system
@@ -154,9 +156,15 @@ app.include_router(system_router.router, prefix="/api")
 app.include_router(addons_router.router, prefix="/api")
 app.include_router(whatsnew_router.router, prefix="/api")
 app.include_router(remote_router.router, prefix="/api")
+app.include_router(folders_router.router, prefix="/api")
 
 
 # ----- Phục vụ frontend đã build (frontend/dist) -----
+# Một số bản Python (và máy Windows thiếu khai báo trong registry) không biết các đuôi này, sẽ gửi
+# kiểu application/octet-stream. Khai báo rõ để ảnh và font luôn có kiểu đúng.
+for _type, _ext in (("image/webp", ".webp"), ("font/woff2", ".woff2"), ("font/woff", ".woff")):
+    mimetypes.add_type(_type, _ext)
+
 if (FRONTEND_DIST / "index.html").is_file():
     if (FRONTEND_DIST / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { AISettings, NotebookUpdate } from "./types";
+import type { AISettings, Notebook, NotebookUpdate } from "./types";
+import { toast } from "../components/common/ui";
 import { vi } from "../i18n/vi";
 
 export const keys = {
@@ -11,6 +12,7 @@ export const keys = {
   chatConfig: (id: string) => ["notebooks", id, "chat-config"] as const,
   messages: (id: string) => ["notebooks", id, "messages"] as const,
   sources: (id: string) => ["notebooks", id, "sources"] as const,
+  folders: (id: string) => ["notebooks", id, "folders"] as const,
   notes: (id: string) => ["notebooks", id, "notes"] as const,
   sourceContent: (id: string) => ["sources", id, "content"] as const,
   indexStatus: (id: string) => ["notebooks", id, "index-status"] as const,
@@ -123,6 +125,30 @@ export function useUpdateNotebook() {
       qc.setQueryData(keys.notebook(nb.id), nb);
       return qc.invalidateQueries({ queryKey: keys.notebooks });
     },
+  });
+}
+
+/** Ghim / bỏ ghim: cập nhật ngay trên giao diện (notebook ghim nhảy lên đầu), lỗi thì trả lại như cũ. */
+export function usePinNotebook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) => api.pinNotebook(id, pinned),
+    onMutate: async ({ id, pinned }) => {
+      await qc.cancelQueries({ queryKey: keys.notebooks });
+      const before = qc.getQueryData<Notebook[]>(keys.notebooks);
+      if (before) {
+        const next = before.map((n) => (n.id === id ? { ...n, pinned } : n));
+        // Giống thứ tự máy chủ: đã ghim trước, rồi theo lần sửa gần nhất.
+        next.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated_at.localeCompare(a.updated_at));
+        qc.setQueryData(keys.notebooks, next);
+      }
+      return { before };
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(keys.notebooks, ctx.before);
+      toast((e as Error).message, "error");
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.notebooks }),
   });
 }
 

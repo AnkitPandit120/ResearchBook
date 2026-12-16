@@ -361,7 +361,7 @@ export function AboutPanel() {
           </div>
           <button
             type="button"
-            onClick={() => setZoom({ src: IMG("donate.png"), alt: "Mã QR ủng hộ tác giả" })}
+            onClick={() => setZoom({ src: IMG("donate.webp"), alt: "Mã QR ủng hộ tác giả" })}
             className="group relative block cursor-zoom-in overflow-hidden border-t border-line bg-[#cfcdc9] max-md:aspect-[768/922] md:min-h-[20.4rem] md:border-l md:border-t-0 lg:min-h-[25.2rem]"
             aria-label="Xem to ảnh mã QR ủng hộ"
           >
@@ -369,7 +369,7 @@ export function AboutPanel() {
                 bằng chiều cao tự nhiên của ảnh (768 x 922): phần chữ dài hơn thì ảnh chỉ bị cắt bớt phần tường
                 xám hai bên - không bao giờ cắt mất mã QR hay dòng chữ phía dưới. */}
             <img
-              src={IMG("donate.png")}
+              src={IMG("donate.webp")}
               alt="Chú cún cầm mã QR VietQR: “Nếu các nhà hảo tâm có tấm lòng, cho cháu ít tiền mua thức ăn”"
               loading="lazy"
               decoding="async"
