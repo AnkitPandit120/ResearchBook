@@ -577,7 +577,8 @@ def test_gemini_embedding_request_shape(monkeypatch):
     def handler(request):
         seen["url"] = str(request.url)
         seen["body"] = json.loads(request.content)
-        return httpx.Response(200, json={"embeddings": [{"values": [3.0, 4.0]}], "usageMetadata": {"promptTokenCount": 7}})
+        return httpx.Response(200, json={"embeddings": [{"values": [3.0, 4.0] + [0.0] * 766}],
+                                         "usageMetadata": {"promptTokenCount": 7}})
 
     emb = Embedder("gemini", "gemini-embedding-2", "AIzaKEY", "https://g")
     with httpx.Client(transport=httpx.MockTransport(handler)) as c:
@@ -586,7 +587,7 @@ def test_gemini_embedding_request_shape(monkeypatch):
     req = seen["body"]["requests"][0]
     assert req["content"]["parts"][0]["text"] == "title: Sách | text: Đoạn A"
     assert req["embedContentConfig"]["outputDimensionality"] == 768 and "taskType" not in req["embedContentConfig"]
-    assert vecs == [[pytest.approx(0.6), pytest.approx(0.8)]] and tokens == 7
+    assert len(vecs[0]) == 768 and vecs[0][:2] == [pytest.approx(0.6), pytest.approx(0.8)] and tokens == 7
 
 
 # ================================================================== sao lưu / xuất / nhập

@@ -13,6 +13,8 @@ export const keys = {
   sources: (id: string) => ["notebooks", id, "sources"] as const,
   notes: (id: string) => ["notebooks", id, "notes"] as const,
   sourceContent: (id: string) => ["sources", id, "content"] as const,
+  indexStatus: (id: string) => ["notebooks", id, "index-status"] as const,
+  embeddings: (id: string) => ["notebooks", id, "embeddings"] as const,
   budget: ["budget"] as const,
 };
 
@@ -53,7 +55,7 @@ export function useSourceGate(notebookId: string): SourceGate {
 /** Tiến độ mã hoá nguồn (tìm theo ý nghĩa). Hỏi lại thường xuyên khi đang tải model / đang mã hoá. */
 export function useIndexStatus(notebookId: string, enabled = true) {
   return useQuery({
-    queryKey: ["notebooks", notebookId, "index-status"] as const,
+    queryKey: keys.indexStatus(notebookId),
     queryFn: () => api.indexStatus(notebookId),
     enabled,
     retry: false,

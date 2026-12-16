@@ -192,11 +192,11 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
             conn.execute(
                 "INSERT INTO notebooks (id, title, emoji, description, title_locked, created_at, updated_at,"
                 " chat_model, chat_reasoning, studio_model, studio_reasoning, chat_style, chat_length,"
-                " chat_custom_prompt) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " chat_custom_prompt, embedding) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (new_nb, str(nb.get("title") or "Notebook đã nhập")[:200] + " (đã nhập)", nb.get("emoji"),
                  str(nb.get("description") or "").strip()[:2000] or None,
                  ts, ts, nb.get("chat_model"), nb.get("chat_reasoning"), nb.get("studio_model"),
-                 nb.get("studio_reasoning"), style, length, custom),
+                 nb.get("studio_reasoning"), style, length, custom, _embedding_choice(nb.get("embedding"))),
             )
             for s in data.get("sources") or []:
                 if s.get("type") not in allowed_types:
@@ -277,6 +277,15 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
 
     embed_in_background(new_nb)
     return new_nb
+
+
+def _embedding_choice(value: Any) -> str | None:
+    """Bộ đọc hiểu đã chọn trong file nhập: chỉ nhận mã hợp lệ ("local" / "<hãng>:<model>"); bộ chưa dùng
+    được trên máy này (thiếu key...) thì sổ tay tự dùng bộ mặc định cho tới khi có."""
+    from ..retrieval.choice import parse
+
+    value = str(value).strip()[:300] if isinstance(value, str) else ""
+    return value if parse(value) else None
 
 
 def _chunk_id_map(conn, data: dict, src_map: dict[str, str]) -> dict[tuple[str, int], int]:

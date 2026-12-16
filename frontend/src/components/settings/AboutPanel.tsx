@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   BookOpen,
   BookOpenCheck,
+  BrainCircuit,
   FilePlus2,
   Gauge,
   HandHeart,
@@ -9,6 +10,7 @@ import {
   Lock,
   MessageSquareQuote,
   Quote,
+  Repeat,
   SlidersHorizontal,
   Sparkles,
   X,
@@ -41,6 +43,16 @@ const FEATURES = [
     icon: Sparkles,
     title: "Nhiều hãng AI, một chỗ",
     text: "Gemini, OpenAI, Claude, DeepSeek, Grok, Kimi, Qwen, GLM, MiniMax, Meta Muse, OpenRouter, Groq hoặc cổng API bên thứ 3.",
+  },
+  {
+    icon: BrainCircuit,
+    title: "Hiểu theo ý nghĩa, không chỉ từ khoá",
+    text: "Hỏi bằng lời của mình, AI vẫn tìm ra đúng đoạn liên quan. Mặc định AI đọc hiểu nguồn ngay trên máy, miễn phí.",
+  },
+  {
+    icon: Repeat,
+    title: "Chọn bộ đọc hiểu cho từng notebook",
+    text: "Tài liệu dài, truyện nhiều chương? Dùng bộ của Gemini, OpenAI, Voyage AI, Cohere, Jina AI… Đổi qua lại không phải đọc lại.",
   },
 ];
 
@@ -87,6 +99,26 @@ const STEPS: Step[] = [
       </>
     ),
     img: { src: "04-add-source.jpg", alt: "Hộp thoại Thêm nguồn tài liệu", caption: "Ba cách thêm nguồn: tệp, văn bản, trang web.", narrow: true },
+  },
+  {
+    icon: BrainCircuit,
+    title: "Để AI đọc hiểu nguồn",
+    body: (
+      <>
+        Thêm nguồn xong, dòng cuối cột Nguồn hiện <b>AI đang đọc hiểu nguồn…</b> rồi <b>AI đã đọc hiểu xong nguồn</b>: từ
+        đó bạn hỏi bằng lời của mình, AI vẫn tìm đúng đoạn. Mặc định dùng bộ đọc hiểu chạy ngay trên máy (miễn phí). Tài liệu
+        dài? Bấm vào dòng đó để chọn bộ của <b>Gemini</b>, <b>OpenAI</b>, <b>Voyage AI</b>, <b>Cohere</b>, <b>Jina AI</b>{" "}
+        hoặc <b>OpenRouter</b>; bộ <b>đọc theo ngữ cảnh</b> hợp với truyện, sách nhiều chương. Mỗi bộ giữ phần đã đọc nên đổi
+        qua lại không tốn thêm, chỉ nguồn mới thêm mới phải đọc. Key của Voyage AI, Cohere, Jina AI nhập ở{" "}
+        <b>Cài đặt → Đọc hiểu nguồn</b>.
+      </>
+    ),
+    img: {
+      src: "08-embedding.jpg",
+      alt: "Bảng chọn bộ đọc hiểu của notebook",
+      caption: "Bộ đã đọc xong thì đổi qua không tốn gì.",
+      narrow: true,
+    },
   },
   {
     icon: MessageSquareQuote,
@@ -153,6 +185,7 @@ const STEPS: Step[] = [
 const TIPS = [
   "Câu hỏi càng cụ thể, câu trả lời càng sát. Ví dụ: “So sánh trận Bạch Đằng 938 và 1288 về chiến thuật”.",
   "Tắt bớt nguồn không liên quan để AI tập trung và tốn ít token hơn.",
+  "Truyện, sách dài nhiều chương: chọn bộ đọc hiểu “đọc theo ngữ cảnh” (Voyage Context 4) để AI tìm đúng đoạn hơn.",
   "Câu trả lời chưa ưng ý? Bấm “Thử lại bằng model khác” hoặc đổi model ở góc dưới ô chat.",
   "Muốn chuyển notebook sang máy khác: Tuỳ chỉnh → Xuất .zip, rồi nhập lại ở Cài đặt → Chi phí & sao lưu.",
 ];

@@ -21,6 +21,10 @@ import type {
   UsageRange,
   ContextEstimate,
   Health,
+  EmbeddingKeyResult,
+  EmbeddingOption,
+  EmbeddingSettings,
+  EmbeddingStorageItem,
   IndexStatus,
   SystemAction,
   SystemStatus,
@@ -257,6 +261,31 @@ export const api = {
   getChunk: (id: number) => request<ChunkDetail>(`/chunks/${id}`),
   indexStatus: (notebookId: string) =>
     request<IndexStatus>(`/notebooks/${encodeURIComponent(notebookId)}/index-status`),
+  embeddingOptions: (notebookId: string) =>
+    request<EmbeddingOption[]>(`/notebooks/${encodeURIComponent(notebookId)}/embeddings`),
+  setNotebookEmbedding: (notebookId: string, embedding: string | null) =>
+    request<IndexStatus>(`/notebooks/${encodeURIComponent(notebookId)}/embedding`, {
+      method: "PUT",
+      body: JSON.stringify({ embedding }),
+    }),
+
+  // ---- Cài đặt → Đọc hiểu nguồn (embedding)
+  embeddingSettings: () => request<EmbeddingSettings>("/settings/embedding"),
+  setEmbeddingKey: (providerId: string, key: string) =>
+    request<EmbeddingKeyResult>(`/settings/embedding/${encodeURIComponent(providerId)}/key`, {
+      method: "PUT",
+      body: JSON.stringify({ key }),
+    }),
+  deleteEmbeddingKey: (providerId: string) =>
+    request<EmbeddingKeyResult>(`/settings/embedding/${encodeURIComponent(providerId)}/key`, { method: "DELETE" }),
+  setNewNotebookEmbedding: (embedding: string | null) =>
+    request<EmbeddingSettings>("/settings/embedding/new-notebooks", {
+      method: "PUT",
+      body: JSON.stringify({ embedding }),
+    }),
+  embeddingStorage: () => request<EmbeddingStorageItem[]>("/settings/embedding/storage"),
+  deleteEmbeddingStorage: (key: string) =>
+    request<EmbeddingStorageItem[]>(`/settings/embedding/storage?key=${encodeURIComponent(key)}`, { method: "DELETE" }),
 
   // ---- ghi chú
   listNotes: (notebookId: string) => request<Note[]>(`/notebooks/${encodeURIComponent(notebookId)}/notes`),

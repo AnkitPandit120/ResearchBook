@@ -153,7 +153,7 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
     except (keystore.KeyError_, OSError) as exc:
         raise HTTPException(500, f"Không ghi được backend/.env: {exc}") from exc
     await registry.set_key(provider_id, key)
-    if provider_id in ("gemini", "openai"):
+    if provider_id in _EMBED_SHARED:
         _restart_embedding()
     if verified:
         message = f"Đã lưu key của {provider.label} (đã kiểm tra: key hợp lệ)."
@@ -180,11 +180,16 @@ async def delete_key(provider_id: str, registry: ModelRegistry = Depends(get_reg
                      provider=_provider_out(registry, provider_id))
 
 
-def _restart_embedding() -> None:
-    """Có key Gemini/OpenAI mới -> nhúng nền các đoạn còn thiếu (tìm kiếm theo ý nghĩa)."""
-    try:
-        from ..retrieval.embedding import embed_in_background
+# Hãng chat dùng chung key với bộ đọc hiểu (embedding): đổi key / bật lại thì sổ tay đang dùng hãng đó đọc tiếp.
+_EMBED_SHARED = ("gemini", "openai", "openrouter")
 
+
+def _restart_embedding() -> None:
+    """Có key Gemini/OpenAI/OpenRouter mới -> quên lỗi cũ, nhúng nền các đoạn còn thiếu (tìm theo ý nghĩa)."""
+    try:
+        from ..retrieval.embedding import clear_errors, embed_in_background
+
+        clear_errors()
         embed_in_background()
     except Exception:  # noqa: BLE001
         pass
@@ -198,7 +203,7 @@ def set_provider_enabled(provider_id: str, body: ProviderEnabledUpdate, registry
     được gọi (chat, Studio, đọc chữ, nhúng vector) cho tới khi bật lại."""
     _provider_or_404(registry, provider_id)
     ai_config.set_enabled(provider_id, body.enabled)
-    if body.enabled and provider_id in ("gemini", "openai"):
+    if body.enabled and provider_id in _EMBED_SHARED:
         _restart_embedding()
     return _provider_out(registry, provider_id)
 

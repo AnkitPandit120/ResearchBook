@@ -387,6 +387,97 @@ class IndexStatus(BaseModel):
     downloaded: int = 0              # byte đã tải (model chạy trên máy)
     download_total: int = 0
     message: str | None = None
+    embedding: str | None = None     # bộ đọc hiểu sổ tay đang dùng: "local" | "<hãng>:<model>"
+    search_label: str | None = None  # bộ đang TẠM dùng để tìm (bộ đang chọn chưa đọc xong)
+
+
+class EmbeddingOption(BaseModel):
+    """Một bộ đọc hiểu (embedding) chọn được cho sổ tay, kèm phần đã đọc và chi phí đọc nốt."""
+
+    id: str                          # "local" | "<hãng>:<model>"
+    provider: str
+    label: str
+    price_per_m: float | None = None  # USD / 1 triệu token (None = miễn phí hoặc chưa rõ)
+    max_tokens: int | None = None
+    available: bool
+    reason: str | None = None        # vì sao chưa dùng được (thiếu key, hãng đang tắt...)
+    needs_key: bool = False          # chưa có API key của hãng (gợi ý thêm key trong Cài đặt)
+    selected: bool = False
+    is_default: bool = False
+    searching: bool = False          # đang được TẠM dùng để tìm (bộ đang chọn chưa đọc xong)
+    embedded: int = 0                # số đoạn bộ này đã đọc (giữ lại kể cả khi đang dùng bộ khác)
+    total: int = 0
+    sources_done: int = 0            # số nguồn bộ này đã đọc trọn
+    sources_total: int = 0
+    pending_tokens: int = 0          # token còn phải đọc nếu chọn bộ này
+    estimated_cost: float | None = None  # USD ước tính để đọc nốt (None = không rõ giá)
+
+
+class EmbeddingModelOut(BaseModel):
+    id: str                          # mã bộ: "local" | "<hãng>:<model>"
+    model: str
+    label: str
+    dim: int
+    price_per_m: float | None = None
+    max_tokens: int | None = None
+    note: str | None = None
+
+
+class EmbeddingProviderOut(BaseModel):
+    id: str
+    label: str
+    key_env: str
+    shared: bool                     # dùng chung key với phần trò chuyện (nhập ở mục AI & API key)
+    has_key: bool
+    key_hint: str | None = None      # 4 ký tự cuối, không bao giờ trả cả key
+    from_system: bool = False        # key đặt bằng biến môi trường của Windows (không sửa trên web)
+    enabled: bool = True             # hãng chat dùng chung key đang bị tắt tạm thì False
+    key_url: str | None = None
+    note: str | None = None
+    models: list[EmbeddingModelOut]
+
+
+class EmbeddingChoiceOut(BaseModel):
+    id: str
+    provider: str
+    label: str
+    price_per_m: float | None = None
+    available: bool
+    reason: str | None = None
+
+
+class EmbeddingSettingsOut(BaseModel):
+    local: EmbeddingModelOut
+    local_available: bool            # máy đã cài thành phần chạy bộ đọc hiểu tại chỗ
+    default: str | None = None       # bộ mặc định cho sổ tay chưa tự chọn (EMBEDDING_PROVIDER)
+    new_notebooks: str | None = None  # bộ gán sẵn cho sổ tay MỚI tạo (None = bộ mặc định)
+    choices: list[EmbeddingChoiceOut] = []
+    providers: list[EmbeddingProviderOut]
+
+
+class EmbeddingStorageItem(BaseModel):
+    """Dữ liệu đọc hiểu đã lưu của một bộ (giữ lại để đổi qua lại không phải đọc lại)."""
+
+    key: str                         # định danh vector, vd. "voyage:voyage-4:1024"
+    label: str
+    provider: str
+    chunks: int
+    bytes: int
+    notebooks: int                   # số sổ tay có dữ liệu của bộ này
+    in_use: int                      # số sổ tay đang dùng bộ này (không xoá được)
+
+
+class EmbeddingKeyResult(BaseModel):
+    ok: bool
+    verified: bool
+    message: str
+    provider: EmbeddingProviderOut | None = None
+
+
+class EmbeddingChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    embedding: str | None = Field(default=None, max_length=300)  # None = dùng bộ mặc định
 
 
 class AISettings(BaseModel):

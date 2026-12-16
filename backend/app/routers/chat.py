@@ -20,6 +20,7 @@ from ..services import budget
 from ..providers.base import _Abort
 from ..providers.model_info import ModelInfo
 from ..providers.registry import ModelError, ModelRegistry, get_registry
+from ..retrieval.catalog import PROVIDERS as EMBED_PROVIDERS
 from ..schemas import (
     AISettings,
     AISettingsUpdate,
@@ -242,6 +243,8 @@ def _describe_usage_models(rows: list[dict], registry: ModelRegistry) -> None:
             plabel = provider.label
         elif pid.startswith("custom-"):
             plabel = "Nhà cung cấp tuỳ chỉnh (đã xoá)"
+        elif embed and pid in EMBED_PROVIDERS:  # hãng chỉ dùng để đọc hiểu (Voyage AI, Cohere, Jina AI)
+            plabel = EMBED_PROVIDERS[pid].label
         else:
             plabel = pid or "Không rõ"
         r["provider"] = pid or None

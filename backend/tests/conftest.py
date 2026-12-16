@@ -14,7 +14,8 @@ os.environ["MAX_FILES_PER_UPLOAD"] = "3"
 # Test KHÔNG BAO GIỜ gọi API thật (kể cả khi backend/.env có key): đặt rỗng trước khi app đọc
 # .env (python-dotenv không ghi đè biến đã có), tắt embedding/OCR/ngân sách mặc định.
 for _k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY",
-           "GROQ_API_KEY", "GITHUB_TOKEN", "XAI_API_KEY", "OPENROUTER_API_KEY"):
+           "GROQ_API_KEY", "GITHUB_TOKEN", "XAI_API_KEY", "OPENROUTER_API_KEY",
+           "VOYAGE_API_KEY", "COHERE_API_KEY", "JINA_API_KEY"):
     os.environ[_k] = ""
 os.environ["EMBEDDING_PROVIDER"] = "off"
 # Key lưu từ trang Cài đặt ghi vào file .env tạm (KHÔNG BAO GIỜ đụng backend/.env thật).

@@ -349,7 +349,8 @@ def retrieve(
     query = (query or "").strip()
     top_k = max(1, top_k or wide_top_k(context_window))
     max_tokens = max_tokens or top_k * TOKENS_PER_RESULT
-    retrievers = list(retrievers) if retrievers is not None else default_retrievers()
+    # Retriever mặc định chỉ dựng khi thật sự tìm kiếm (chọn bộ đọc hiểu của sổ tay cần đọc database).
+    retrievers = list(retrievers) if retrievers is not None else None
     scope, total_tokens = resolve_scope(conn, notebook_id, source_ids)
     budget = full_budget(context_window)
 
@@ -363,7 +364,7 @@ def retrieve(
             used_tokens=sum(c.token_estimate for c in chunks),
             full_budget_tokens=budget,
             reason=reason,
-            retrievers=[] if mode_ == "full" else [r.name for r in retrievers],
+            retrievers=[] if mode_ == "full" else [r.name for r in retrievers or []],
         )
 
     if not scope.source_ids:
@@ -394,6 +395,8 @@ def retrieve(
     else:
         reason_prefix = ""
 
+    if retrievers is None:
+        retrievers = default_retrievers(conn, notebook_id)
     chunks, matched = _search(conn, query, scope, top_k, max_tokens, retrievers, neighbors)
     if matched:
         reason = f"{reason_prefix}Lấy {len(chunks)} đoạn liên quan nhất."

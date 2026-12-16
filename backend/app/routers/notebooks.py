@@ -63,11 +63,15 @@ def create_notebook(body: NotebookCreate, db: sqlite3.Connection = Depends(get_d
     nid, ts = new_id(), now_iso()
     locked = 0 if body.title == UNTITLED_NOTEBOOK else 1
     pw_hash = lock.hash_password(body.password) if body.password else None
+    # Bộ đọc hiểu chọn sẵn cho sổ tay mới (Cài đặt → Đọc hiểu nguồn); không có thì dùng bộ mặc định.
+    from ..services.ai_config import load_new_notebook_embedding
+
+    embedding = load_new_notebook_embedding()
     with db:
         db.execute(
-            "INSERT INTO notebooks (id, title, emoji, description, password_hash, title_locked, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (nid, body.title, body.emoji, body.description, pw_hash, locked, ts, ts),
+            "INSERT INTO notebooks (id, title, emoji, description, password_hash, title_locked, created_at, updated_at,"
+            " embedding) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (nid, body.title, body.emoji, body.description, pw_hash, locked, ts, ts, embedding),
         )
     token = None
     if pw_hash:

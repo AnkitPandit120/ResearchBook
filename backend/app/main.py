@@ -17,7 +17,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import __version__
 from .config import FRONTEND_DIST, settings
 from .db import connect, migrate
-from .routers import backup, chat, notebooks, notes, retrieval, settings as settings_router, sources, studio
+from .routers import backup, chat, embedding_settings, notebooks, notes, retrieval, sources, studio
+from .routers import settings as settings_router
 from .routers import system as system_router
 from .schemas import Health
 from .security import LocalOnlyMiddleware
@@ -118,6 +119,7 @@ app.include_router(chat.router, prefix="/api")
 app.include_router(notes.router, prefix="/api")
 app.include_router(studio.router, prefix="/api")
 app.include_router(backup.router, prefix="/api")
+app.include_router(embedding_settings.router, prefix="/api")
 app.include_router(settings_router.router, prefix="/api")
 app.include_router(system_router.router, prefix="/api")
 

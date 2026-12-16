@@ -1,19 +1,21 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Info, KeyRound, PiggyBank } from "lucide-react";
+import { ArrowLeft, BrainCircuit, Info, KeyRound, PiggyBank } from "lucide-react";
 import { ThemeToggle } from "../components/common/ThemeToggle";
 import { AboutPanel } from "../components/settings/AboutPanel";
 import { AIProvidersPanel } from "../components/settings/AIProvidersPanel";
+import { EmbeddingPanel } from "../components/settings/EmbeddingPanel";
 import { UsageBackupPanel } from "../components/settings/UsageBackupPanel";
 
 const TABS = [
   { key: "ai", label: "AI & API key", icon: KeyRound },
+  { key: "embedding", label: "Đọc hiểu nguồn", icon: BrainCircuit },
   { key: "usage", label: "Chi phí & sao lưu", icon: PiggyBank },
   { key: "about", label: "Giới thiệu", icon: Info },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-/** Trang Cài đặt (biểu tượng bánh răng): AI & API key, Chi phí & sao lưu, Giới thiệu. */
+/** Trang Cài đặt (biểu tượng bánh răng): AI & API key, Đọc hiểu nguồn, Chi phí & sao lưu, Giới thiệu. */
 export default function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -83,7 +85,15 @@ export default function SettingsPage() {
           ))}
         </div>
         <div role="tabpanel">
-          {tab === "ai" ? <AIProvidersPanel /> : tab === "usage" ? <UsageBackupPanel /> : <AboutPanel />}
+          {tab === "ai" ? (
+            <AIProvidersPanel />
+          ) : tab === "embedding" ? (
+            <EmbeddingPanel />
+          ) : tab === "usage" ? (
+            <UsageBackupPanel />
+          ) : (
+            <AboutPanel />
+          )}
         </div>
       </main>
     </div>

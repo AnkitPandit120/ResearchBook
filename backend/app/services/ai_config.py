@@ -9,6 +9,8 @@
   kiểu Anthropic / OpenAI). Key nằm trong backend/.env (CUSTOM_<MÃ>_API_KEY), không trong database.
 - "disabled_providers": [provider_id] - nhà cung cấp người dùng gạt TẮT TẠM (vẫn giữ key): model của
   hãng đó không hiện trong notebook và không được gọi cho tới khi bật lại.
+- "embedding_new_notebooks": mã bộ đọc hiểu (embedding) gán sẵn cho sổ tay MỚI tạo ("" = bộ mặc định).
+  Sổ tay đã có không bị đổi theo (không phát sinh phí đọc lại bất ngờ).
 
 Registry đọc lại khi version() đổi (mọi thay đổi đều đi qua module này).
 """
@@ -27,6 +29,7 @@ CUSTOM = "custom_models"
 HIDDEN = "hidden_models"          # id model có sẵn (models.json) người dùng đã bấm xoá
 PROVIDERS = "custom_providers"    # nhà cung cấp tuỳ chỉnh (Anthropic / OpenAI Compatible)
 DISABLED = "disabled_providers"   # nhà cung cấp đang tắt tạm (vẫn giữ key)
+EMBED_NEW = "embedding_new_notebooks"  # bộ đọc hiểu cho sổ tay mới ("" = bộ mặc định)
 MAX_CUSTOM_PER_PROVIDER = 10
 
 _lock = threading.Lock()
@@ -114,6 +117,25 @@ def set_enabled(provider: str, enabled: bool) -> None:
         finally:
             conn.close()
         _bump()
+
+def load_new_notebook_embedding() -> str | None:
+    conn = connect()
+    try:
+        return _get(conn, EMBED_NEW, "") or None
+    finally:
+        conn.close()
+
+
+def set_new_notebook_embedding(spec: str | None) -> None:
+    """Bộ đọc hiểu gán cho sổ tay tạo SAU NÀY (None = bộ mặc định). Không đụng tới sổ tay đã có."""
+    with _lock:
+        conn = connect()
+        try:
+            with conn:
+                _set(conn, EMBED_NEW, spec or "")
+        finally:
+            conn.close()
+
 
 def set_hidden(model_id: str, hidden: bool) -> None:
     with _lock:

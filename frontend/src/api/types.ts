@@ -94,7 +94,8 @@ export interface Source {
 /** Tiến độ "mã hoá" (nhúng vector) để tìm theo ý nghĩa - bước chuẩn bị của RAG. */
 export interface IndexStatus {
   enabled: boolean;
-  provider: "local" | "gemini" | "openai" | null;
+  /** Hãng của bộ đọc hiểu: local | gemini | openai | openrouter | voyage | cohere | jina. */
+  provider: string | null;
   label: string | null;
   total: number;
   embedded: number;
@@ -102,6 +103,93 @@ export interface IndexStatus {
   downloaded: number;
   download_total: number;
   message: string | null;
+  /** Bộ đọc hiểu sổ tay đang dùng: "local" | "<hãng>:<model>". */
+  embedding?: string | null;
+  /** Bộ đang TẠM dùng để tìm (bộ đang chọn chưa đọc xong). */
+  search_label?: string | null;
+}
+
+/** Một bộ đọc hiểu (embedding) chọn được cho sổ tay. */
+export interface EmbeddingOption {
+  id: string;
+  provider: string;
+  label: string;
+  price_per_m: number | null;
+  max_tokens: number | null;
+  available: boolean;
+  reason: string | null;
+  /** Chưa có API key của hãng (khác với hãng đang tắt tạm). */
+  needs_key: boolean;
+  selected: boolean;
+  is_default: boolean;
+  /** Đang được TẠM dùng để tìm (bộ đang chọn chưa đọc xong). */
+  searching: boolean;
+  embedded: number;
+  total: number;
+  sources_done: number;
+  sources_total: number;
+  pending_tokens: number;
+  estimated_cost: number | null;
+}
+
+export interface EmbeddingModelInfo {
+  id: string;
+  model: string;
+  label: string;
+  dim: number;
+  price_per_m: number | null;
+  max_tokens: number | null;
+  note: string | null;
+}
+
+export interface EmbeddingProviderSettings {
+  id: string;
+  label: string;
+  key_env: string;
+  /** Dùng chung key với phần trò chuyện (nhập ở tab AI & API key). */
+  shared: boolean;
+  has_key: boolean;
+  key_hint: string | null;
+  from_system: boolean;
+  enabled: boolean;
+  key_url: string | null;
+  note: string | null;
+  models: EmbeddingModelInfo[];
+}
+
+export interface EmbeddingChoiceInfo {
+  id: string;
+  provider: string;
+  label: string;
+  price_per_m: number | null;
+  available: boolean;
+  reason: string | null;
+}
+
+export interface EmbeddingSettings {
+  local: EmbeddingModelInfo;
+  local_available: boolean;
+  default: string | null;
+  new_notebooks: string | null;
+  choices: EmbeddingChoiceInfo[];
+  providers: EmbeddingProviderSettings[];
+}
+
+export interface EmbeddingKeyResult {
+  ok: boolean;
+  verified: boolean;
+  message: string;
+  provider: EmbeddingProviderSettings | null;
+}
+
+export interface EmbeddingStorageItem {
+  key: string;
+  label: string;
+  provider: string;
+  chunks: number;
+  bytes: number;
+  notebooks: number;
+  in_use: number;
 }
 
 export interface UploadResult {

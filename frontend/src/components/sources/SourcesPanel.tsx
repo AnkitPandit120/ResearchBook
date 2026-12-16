@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, BrainCircuit, FileText, Loader2, MoreVertical, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { AlertCircle, FileText, Loader2, MoreVertical, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "../../api/client";
-import { keys, useIndexStatus, useSources } from "../../api/hooks";
-import type { IndexStatus, Source } from "../../api/types";
+import { keys, useSources } from "../../api/hooks";
+import type { Source } from "../../api/types";
 import { Popover } from "../common/Popover";
 import { InlineError } from "../common/Status";
 import { TitleEditor } from "../common/TitleEditor";
 import { Button, PanelToggleButton, askConfirm, toast } from "../common/ui";
 import AddSourceDialog from "./AddSourceDialog";
+import { IndexBadge } from "./IndexBadge";
 import { SourceIcon } from "./SourceIcon";
 import SourceViewer, { type Highlight } from "./SourceViewer";
 
@@ -134,70 +135,6 @@ export default function SourcesPanel({
       <AddSourceDialog notebookId={notebookId} open={adding} onClose={() => setAdding(false)} />
     </div>
   );
-}
-
-/**
- * Trạng thái "mã hoá" nguồn (RAG): mỗi đoạn được đổi thành vector ý nghĩa để AI tìm đúng đoạn liên
- * quan kể cả khi câu hỏi không trùng từ nào với tài liệu. Chạy trên máy, miễn phí.
- */
-function IndexBadge({ notebookId }: { notebookId: string }) {
-  const st = useIndexStatus(notebookId).data;
-  if (!st) return null;
-  const info = indexText(st);
-  if (!info) return null;
-  const busy = st.phase === "downloading" || st.phase === "indexing";
-  const pct =
-    st.phase === "downloading"
-      ? st.download_total ? Math.floor((st.downloaded / st.download_total) * 100) : 0
-      : st.total ? Math.floor((st.embedded / st.total) * 100) : 0;
-  const tone = st.phase === "ready" ? "text-ok" : st.phase === "error" || st.phase === "off" ? "text-fg-3" : "text-accent-text";
-  return (
-    <div
-      className="border-t border-line px-3.5 py-2"
-      title={info.hint}
-      role="status"
-      aria-live="polite"
-    >
-      <div className={`flex items-center gap-2 text-[11.5px] ${tone}`}>
-        {busy ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : <BrainCircuit className="size-3.5 shrink-0" />}
-        <span className="min-w-0 flex-1 truncate">{info.text}</span>
-        {busy && <span className="shrink-0 tabular-nums">{pct}%</span>}
-      </div>
-      {busy && (
-        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${Math.max(pct, 2)}%` }} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Chữ hiển thị theo góc nhìn người dùng: AI đã "đọc hiểu" nguồn tới đâu, không nói thuật ngữ kỹ thuật. */
-function indexText(st: IndexStatus): { text: string; hint: string } | null {
-  switch (st.phase) {
-    case "ready":
-      return {
-        text: "AI đã đọc hiểu xong nguồn",
-        hint: "Bạn có thể hỏi bằng lời của mình (không cần đúng từ trong tài liệu), AI vẫn tìm ra đúng đoạn liên quan.",
-      };
-    case "indexing":
-      return {
-        text: "AI đang đọc hiểu nguồn…",
-        hint: "Vẫn hỏi được ngay. Khi đọc xong, AI hiểu câu hỏi tốt hơn (kể cả khi bạn hỏi bằng lời của mình). Chạy trên máy bạn, miễn phí.",
-      };
-    case "downloading":
-      return {
-        text: "Đang chuẩn bị bộ đọc hiểu (chỉ lần đầu)…",
-        hint: "Tải một lần khoảng 130 MB. Trong lúc chờ, AI vẫn tìm theo từ khoá như bình thường.",
-      };
-    case "error":
-      return {
-        text: "Chưa chuẩn bị được bộ đọc hiểu",
-        hint: st.message ?? "Kiểm tra kết nối mạng. AI vẫn tìm theo từ khoá và sẽ tự thử lại sau.",
-      };
-    default:
-      return st.message ? { text: "Đang tìm theo từ khoá", hint: st.message } : null;
-  }
 }
 
 function SourceRow({

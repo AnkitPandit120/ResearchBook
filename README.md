@@ -56,6 +56,14 @@ Chỉ cần **một** hãng; có nhiều key thì chọn được nhiều model 
 | MiniMax | https://platform.minimax.io/user-center/basic-information/interface-key | `MINIMAX_API_KEY` | Key trả theo lượng dùng; MiniMax M3.1 Flash rất rẻ |
 | Meta (Muse) | https://dev.meta.ai/ | `META_API_KEY` | Meta Model API; cần phương thức thanh toán, chưa mở ở một số nước; không hiện nội dung suy luận |
 
+Không bắt buộc: các hãng dưới đây **chỉ dùng để AI đọc hiểu nguồn** (embedding), không dùng để trò chuyện. Mỗi sổ tay tự chọn bộ đọc hiểu; mặc định là bộ chạy trên máy (miễn phí). Gemini, OpenAI và OpenRouter dùng luôn key ở bảng trên.
+
+| Hãng | Lấy key ở | Biến trong `.env` | Ghi chú |
+|---|---|---|---|
+| Voyage AI | https://dashboard.voyageai.com/organization/api-keys | `VOYAGE_API_KEY` | 200 triệu token đầu của mỗi model Voyage 4 miễn phí; chưa thêm thẻ thanh toán thì bị giới hạn tốc độ (app tự chờ rồi đọc tiếp). Key tạo trong MongoDB Atlas cần thêm `VOYAGE_BASE_URL=https://ai.mongodb.com/v1` |
+| Cohere | https://dashboard.cohere.com/api-keys | `COHERE_API_KEY` | Key dùng thử miễn phí nhưng giới hạn tốc độ, không dùng cho mục đích thương mại |
+| Jina AI | https://jina.ai/api-dashboard/key-manager | `JINA_API_KEY` | Key mới được tặng sẵn một lượng token |
+
 > Nên đặt **giới hạn chi tiêu (spending limit / budget)** ngay trong trang quản lý của hãng. Đây là chốt chặn chắc chắn nhất; con số chi phí hiện trong ResearchBook chỉ là ước tính.
 
 ### Bước 4. Chạy lần đầu
@@ -95,7 +103,7 @@ Chỉ cần bấm đúp `start.bat`. Script chỉ cài lại thư viện hoặc 
 
 1. **Sao lưu thư mục `data`** (xem bên dưới) và file `backend\.env`.
 2. Chép đè mã nguồn mới, giữ nguyên `data\`, `backend\.env` và (nếu bạn đã sửa) `backend\models.json`.
-3. Nếu ResearchBook đang chạy: nút **Cập nhật bản mới** ở góc dưới bên trái (cạnh số phiên bản, ví dụ `v 1.6.5`) sáng lên. Bấm nút đó: bản cũ tắt, `start.bat` tự chạy lại bản mới và trang tự tải lại. Nếu chưa chạy: mở `start.bat` như bình thường.
+3. Nếu ResearchBook đang chạy: nút **Cập nhật bản mới** ở góc dưới bên trái (cạnh số phiên bản, ví dụ `v 1.7`) sáng lên. Bấm nút đó: bản cũ tắt, `start.bat` tự chạy lại bản mới và trang tự tải lại. Nếu chưa chạy: mở `start.bat` như bình thường.
    Thư viện, giao diện và cấu trúc database được cập nhật tự động. Khi không có gì mới, nút xám và không bấm được.
 
 ### Sao lưu và khôi phục
@@ -150,6 +158,14 @@ ResearchBook hoạt động theo kiến trúc **RAG** (tạo sinh tăng cường
 3. **Truy xuất lai:** mỗi câu hỏi được tìm bằng cả **từ khoá** (có/không dấu) lẫn **ý nghĩa** ("kinh đô" vẫn tìm ra "thủ đô"), trộn kết quả, ưu tiên đoạn từ nhiều chương khác nhau, kèm **đoạn liền trước / sau** để AI đọc được mạch văn, cùng **mục lục** của nguồn. Câu hỏi tiếp nối ngắn ("tại sao vậy?") được tra cứu kèm câu hỏi trước.
 4. **Tạo câu trả lời:** model AI bạn chọn (hãng nào cũng được) trả lời dựa trên các đoạn đó, có trích dẫn [số]. Dưới câu trả lời ghi rõ đã tra cứu bao nhiêu đoạn, trong bao nhiêu nguồn.
 
+**Chọn bộ đọc hiểu (embedding) cho từng notebook** (từ v1.7): bấm dòng "AI đã đọc hiểu…" ở cuối cột Nguồn.
+
+- Ngoài bộ chạy trên máy, có thể dùng bộ của **Gemini, OpenAI, OpenRouter** (dùng luôn key trò chuyện) hoặc **Voyage AI, Cohere, Jina AI** (dán key ở *Cài đặt → Đọc hiểu nguồn*). Bộ của các hãng đọc trọn mỗi đoạn trong một lần và hiểu nghĩa tốt hơn với tài liệu dài.
+- Bộ **đọc theo ngữ cảnh** (Voyage Context 4, Perplexity Embed v2 Context qua OpenRouter) mã hoá mỗi đoạn cùng các đoạn liền trước / sau của tài liệu (tối đa ~16.000 token một nhóm), nên vector của đoạn "biết" đoạn đó thuộc chương nào, nói về ai. Hợp với truyện, sách nhiều chương.
+- Mỗi bộ **giữ phần đã đọc**: đổi A → B → A không phải đọc lại. Chỉ nguồn mới thêm hoặc tải lên lại mới phải đọc; xoá nguồn thì phần đọc của mọi bộ bị xoá theo. Trong lúc bộ mới đang đọc, AI tạm tìm bằng bộ đã đọc xong.
+- Đổi sang bộ trả phí: app báo số token còn phải đọc và chi phí ước tính rồi hỏi xác nhận. Chi phí được ghi vào trang Chi phí và tính vào ngân sách.
+- *Cài đặt → Đọc hiểu nguồn* còn chọn được bộ cho notebook tạo sau này (notebook đã có không đổi theo) và xoá dữ liệu đọc hiểu của bộ không còn dùng.
+
 Nguồn nhỏ (dưới ~100.000 token) được gửi **toàn bộ** cho AI nên không cần tra cứu.
 
 ### Chat
@@ -180,7 +196,7 @@ Nguồn nhỏ (dưới ~100.000 token) được gửi **toàn bộ** cho AI nên
 - **Bộ chọn model và mức suy luận** (Tức thì / Thấp / Vừa / Cao) nằm cạnh nút gửi. Mức suy luận chỉ là AI nghĩ kỹ đến đâu trước khi viết, không làm câu trả lời dài ra; muốn dài hơn thì chỉnh Độ dài. "Tức thì" = trả lời ngay, không (hoặc gần như không) suy luận. "Đặt làm mặc định cho notebook" lưu lựa chọn cho notebook đó.
 - Model có suy luận sẽ hiện khối "Đang suy nghĩ…" thu gọn được. Phần này chỉ để xem, không gửi lại cho AI.
 - App tự chọn cách gửi nguồn: nguồn nhỏ thì gửi toàn bộ; nguồn lớn thì chỉ gửi các đoạn liên quan nhất. Khi nguồn quá lớn so với model, app cảnh báo và gợi ý cách xử lý.
-- **Tìm đoạn liên quan** kết hợp hai cách: theo **từ khoá** (hiểu cả gõ không dấu) và theo **ý nghĩa** (hỏi "kinh đô" vẫn tìm được đoạn viết "thủ đô"). Mặc định dùng model chạy trên máy, không cần key; chỉ khi máy không cài được model này mới dùng API embedding của Gemini hoặc OpenAI, nếu có key. Đoạn mới được nhúng nền sau khi thêm nguồn; chưa nhúng xong thì tạm dùng từ khoá.
+- **Tìm đoạn liên quan** kết hợp hai cách: theo **từ khoá** (hiểu cả gõ không dấu) và theo **ý nghĩa** (hỏi "kinh đô" vẫn tìm được đoạn viết "thủ đô"). Mặc định dùng model chạy trên máy, không cần key; chỉ khi máy không cài được model này mới dùng API embedding của Gemini hoặc OpenAI, nếu có key. Mỗi sổ tay có thể chọn bộ đọc hiểu (embedding) riêng; mỗi bộ giữ phần mình đã đọc, nên đổi qua lại không phải đọc lại các nguồn không đổi (chỉ nguồn mới thêm hoặc up lại mới phải đọc). Trong lúc bộ mới đang đọc, AI tạm tìm bằng bộ cũ đã đọc xong. Đoạn mới được nhúng nền sau khi thêm nguồn; chưa nhúng xong thì tạm dùng từ khoá.
 
 ### Biểu tượng notebook
 
@@ -292,7 +308,7 @@ Giá ghi sẵn lấy từ trang giá của các hãng **tháng 11/2026**. Hãng 
 | `BUDGET_ACTION` | `block` | `block` = dừng gọi AI khi vượt; `warn` = chỉ cảnh báo |
 | `PROMPT_CACHE` | 1 | Đánh dấu cache phần nguồn (Claude, GPT-5.6+) |
 | `EXACT_COUNT_MIN_TOKENS` | 20000 | Từ mức này tự đếm token chính xác bằng API của hãng; 0 = chỉ đếm khi bấm |
-| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` | `auto`, trống | Tìm kiếm theo ý nghĩa: `auto` (chạy trên máy, không được thì dùng API) / `local` / `gemini` / `openai` / `off` |
+| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` | `auto`, trống | Bộ đọc hiểu mặc định cho sổ tay chưa tự chọn: `auto` (chạy trên máy, không được thì dùng API) / `local` / `gemini` / `openai`; `off` tắt hẳn tìm theo ý nghĩa |
 | `OCR`, `OCR_MAX_PAGES` | `auto`, 100 | Đọc chữ PDF scan / ảnh bằng AI; `off` để tắt |
 | `MAX_IMAGE_MB` | 10 | Dung lượng tối đa mỗi ảnh |
 | `HOST`, `PORT` | `127.0.0.1`, `8000` | Địa chỉ server. Giữ `127.0.0.1` nếu chỉ dùng trên máy này |
@@ -417,7 +433,7 @@ Nhật ký lỗi hiện trong cửa sổ `start.bat`. Khi báo lỗi, hãy chụ
 **Chức năng**
 
 - OCR do AI làm nên có thể đọc sai chữ viết tay, bản scan mờ/nghiêng; nên đối chiếu chỗ quan trọng với bản gốc. PDF scan chỉ gửi được cho Gemini, Claude, GPT; DeepSeek/Groq chỉ đọc được ảnh.
-- Tìm theo ý nghĩa mặc định chạy trên máy (miễn phí, không cần key). Đổi `EMBEDDING_PROVIDER`/`EMBEDDING_MODEL`, hoặc khi cập nhật lên bản đổi cách mã hoá (như bản chia khúc 256 token), thì toàn bộ đoạn được mã hoá lại ở nền (nếu dùng API Gemini/OpenAI thì tốn thêm một ít phí).
+- Tìm theo ý nghĩa mặc định chạy trên máy (miễn phí, không cần key). Lần đầu một sổ tay dùng một bộ đọc hiểu mới thì toàn bộ đoạn được mã hoá ở nền (bộ qua API tốn thêm một ít phí); đổi về bộ đã đọc trước đó thì không tốn gì. Khi cập nhật lên bản đổi cách mã hoá trên máy (như bản chia khúc 256 token), các đoạn được mã hoá lại ở nền.
 - Không hỗ trợ `.doc`, `.ppt`, `.xls` cũ, ảnh `.heic`, audio/video, EPUB. PowerPoint/Excel chỉ đọc chữ, không đọc ảnh/biểu đồ/công thức.
 - Trang web cần JavaScript để hiện nội dung, trang cần đăng nhập, hoặc trang chặn bot sẽ không lấy được.
 - Câu trả lời không có trích dẫn hoặc trích dẫn chưa sát vẫn có thể xảy ra (do AI); app chỉ bảo đảm chip `[n]` trỏ đúng đoạn đã gửi.
