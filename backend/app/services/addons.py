@@ -6,8 +6,8 @@
 Thêm mục mới: khai báo trong ADDONS (tệp requirements riêng trong backend/ + phần dữ liệu tải thêm trong
 _data_dirs / _data_ready / _fetch_data).
 
-Cài: chạy nền (uv nếu có - bản cài bằng npm truyền RESEARCHBOOK_UV - không thì pip) vào CHÍNH môi trường Python đang
-chạy máy chủ, rồi tải phần dữ liệu (model). Cài đúng các thư viện ghi trong tệp requirements (--no-deps): thư viện phụ
+Cài: chạy nền (uv nếu có, không thì pip; bản cài npm không có pip thì tải uv rồi xoá ngay khi xong - services/uvtool.py)
+vào CHÍNH môi trường Python đang chạy máy chủ, rồi tải phần dữ liệu (model). Cài đúng các thư viện ghi trong tệp requirements (--no-deps): thư viện phụ
 mà chúng khai báo (vd. huggingface_hub của tokenizers, protobuf của onnxruntime) không dùng khi chạy, bỏ đi nhẹ hơn
 ~25 MB. Sau đó cắt thư mục test và công cụ cho người phát triển trong thư viện (_prune, ~14 MB). Giao diện hỏi tiến độ qua GET /api/addons.
 
@@ -206,15 +206,32 @@ def _loaded(addon: Addon) -> bool:
     return any(m in sys.modules for m in addon.modules)
 
 
-def _installer() -> list[str]:
-    uv = (os.environ.get("RESEARCHBOOK_UV") or "").strip()
-    if uv and Path(uv).is_file():
-        return [uv, "pip"]
-    return [sys.executable, "-m", "pip"]
+def _installer(download: bool) -> list[str] | None:
+    """Công cụ cài thư viện: uv nếu có, không thì pip của môi trường; bản cài npm (môi trường không có pip) thì tải uv
+    khi cần cài (download=True). None: không có công cụ nào (gỡ thì tự xoá tệp, xem _remove_dists)."""
+    from . import uvtool
 
+    uv = uvtool.find()
+    if uv:
+        return [uv, "pip"]
+    if importlib.util.find_spec("pip") is not None:
+        return [sys.executable, "-m", "pip"]
+    if download:
+        try:
+            uv = uvtool.ensure()
+        except uvtool.UvError as exc:
+            raise AddonError(str(exc)) from exc
+        if uv:
+            return [uv, "pip"]
+    return None
 
 def _pip(args: list[str]) -> None:
-    cmd = _installer()
+    cmd = _installer(download=args[0] == "install")
+    if cmd is None:
+        if args[0] == "uninstall":
+            _remove_dists(args[1:])
+            return
+        raise AddonError("Không tìm thấy công cụ cài thư viện. Hãy khởi động lại ResearchBook rồi thử lại.")
     if cmd[0] == sys.executable:
         full = cmd + args[:1] + ["--disable-pip-version-check"] + (["-y"] if args[0] == "uninstall" else []) + args[1:]
     else:
@@ -227,6 +244,44 @@ def _pip(args: list[str]) -> None:
         log.warning("Lệnh cài đặt lỗi (%s): %s", proc.returncode, " | ".join(tail))
         raise AddonError("Không cài được thư viện. Kiểm tra kết nối mạng rồi thử lại.")
 
+def _remove_dists(names: list[str]) -> None:
+    """Gỡ thư viện mà không cần công cụ cài (bản cài npm đã xoá uv): xoá đúng các tệp ghi trong RECORD của thư viện -
+    như pip uninstall - rồi xoá thư mục rỗng / __pycache__ còn lại. Không bao giờ xoá gì ngoài môi trường Python."""
+    prefix = Path(sys.prefix).resolve()
+    stop = {prefix, _site_packages().resolve()}
+    for name in names:
+        try:
+            dist = metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            continue
+        files = dist.files
+        if not files:
+            log.warning("Không gỡ được %s: thiếu danh sách tệp (RECORD)", name)
+            continue
+        dirs: set[Path] = set()
+        for f in files:
+            p = Path(dist.locate_file(f)).resolve()
+            if p in stop or not p.is_relative_to(prefix):
+                continue
+            if f.parts and f.parts[0].endswith(".dist-info"):
+                dirs.add(Path(dist.locate_file(f.parts[0])).resolve())
+            try:
+                p.unlink(missing_ok=True)
+            except OSError as exc:
+                raise AddonError("Thư viện đang được dùng. Hãy khởi động lại ResearchBook rồi gỡ lại.") from exc
+            dirs.add(p.parent)
+        for d in sorted(dirs, key=lambda x: len(x.parts), reverse=True):
+            cur = d
+            while cur not in stop and cur.is_relative_to(prefix):
+                shutil.rmtree(cur / "__pycache__", ignore_errors=True)
+                if cur.name.endswith(".dist-info"):
+                    shutil.rmtree(cur, ignore_errors=True)
+                else:
+                    try:
+                        cur.rmdir()
+                    except OSError:
+                        break   # còn tệp của thư viện khác
+                cur = cur.parent
 
 class AddonError(RuntimeError):
     """Lỗi hiện cho người dùng (tiếng Việt)."""
@@ -415,7 +470,12 @@ def install(addon_id: str) -> None:
     def work(report: Callable[[str, float | None], None]) -> None:
         if not _packages_ready(addon):
             report("Đang tải và cài thư viện", None)
-            _pip(["install", "--no-deps", "-r", str(BACKEND_DIR / addon.requirements)])
+            try:
+                _pip(["install", "--no-deps", "-r", str(BACKEND_DIR / addon.requirements)])
+            finally:
+                from . import uvtool
+
+                uvtool.release()   # công cụ cài tự tải: xoá ngay, lần sau cần thì tải lại
             _refresh_imports()
             _prune(addon)
             if not _packages_ready(addon):

@@ -66,6 +66,9 @@ class ChatMessage:
     # lượt hỏi). Provider hỗ trợ đánh dấu cache (Anthropic, OpenAI GPT-5.6+) đặt điểm cache ngay
     # sau phần này; provider khác chỉ ghép nó trước `content`.
     cache_prefix: str = ""
+    # Điểm cache ở CUỐI tin nhắn này (cuối lịch sử trò chuyện dài): provider cần đánh dấu tường minh (Anthropic) đặt
+    # cache_control; provider khác bỏ qua (tự cache theo tiền tố).
+    cache_point: bool = False
 
     @property
     def text(self) -> str:

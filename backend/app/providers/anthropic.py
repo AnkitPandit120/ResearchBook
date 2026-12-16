@@ -51,6 +51,9 @@ class AnthropicProvider(HTTPProvider):
     @staticmethod
     def _content(m: ChatMessage) -> Any:
         """Chuỗi đơn giản, hoặc mảng block khi có tệp đính kèm / điểm cache."""
+        if m.cache_point and not m.attachments and not m.cache_prefix:
+            # Cuối lịch sử trò chuyện dài: lượt sau đọc lại toàn bộ phần trước điểm này từ cache.
+            return [{"type": "text", "text": m.text, "cache_control": {"type": "ephemeral"}}]
         if m.role == "assistant":
             return m.text
         if not m.attachments and not m.cache_prefix:

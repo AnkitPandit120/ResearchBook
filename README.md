@@ -5,7 +5,7 @@
 - Không cần Docker, Postgres, Redis, không chạy model AI trên máy. Dữ liệu nằm trong một file SQLite.
 - AI được gọi qua API của Google Gemini, OpenAI, Anthropic, DeepSeek, xAI (Grok), OpenRouter, Groq. Dán API key ngay trên web (**Cài đặt** → AI & API key); key chỉ nằm trong `backend\.env` trên máy bạn và **không bao giờ được gửi xuống trình duyệt**.
 - Có ngân sách chi tiêu ngày/tháng, trang thống kê chi phí, đếm token chính xác, prompt caching, tìm kiếm theo ý nghĩa, sao lưu một nút bấm.
-- Cài bằng một lệnh `npm i -g researchbook`, mở bằng lệnh `rsbook` (bản cài lõi ~150 MB; phần nặng như bộ đọc hiểu chạy trên máy tải thêm khi cần).
+- Cài bằng một lệnh `npm i -g researchbook`, mở bằng lệnh `rsbook` (bản cài lõi ~90 MB; phần nặng như bộ đọc hiểu chạy trên máy tải thêm khi cần).
 
 ## Cài nhanh
 
@@ -18,7 +18,7 @@ npm i -g researchbook
 rsbook
 ```
 
-Lần đầu `rsbook` tự tải Python và thư viện (khoảng 30 giây – vài phút tuỳ mạng), rồi mở ResearchBook trên trình duyệt tại `http://127.0.0.1:8000`. Trong cửa sổ Terminal có menu: mở trình duyệt, xem nhật ký, tắt (dùng phím ↑/↓ và Enter, hoặc Ctrl+C để tắt).
+Lần đầu `rsbook` tự tải Python và thư viện (khoảng 30 giây – vài phút tuỳ mạng), rồi mở ResearchBook trên trình duyệt tại `http://127.0.0.1:8000`. Trong cửa sổ Terminal có menu: mở trình duyệt, xem nhật ký, tắt (dùng phím ↑/↓ và Enter, hoặc Ctrl+C để tắt). Lần đầu mở, ResearchBook hiện **hướng dẫn từng bước**: nhập API key, tick model, cài bộ đọc hiểu chạy trên máy (tuỳ chọn); mở lại được ở Cài đặt → Giới thiệu.
 
 | Lệnh | Tác dụng |
 |---|---|
@@ -30,7 +30,7 @@ Lần đầu `rsbook` tự tải Python và thư viện (khoảng 30 giây – v
 | `rsbook uninstall` | Xoá **toàn bộ** dữ liệu (sổ tay, ghi chú, API key, bộ cài thêm) rồi gỡ chương trình. Hỏi xác nhận (gõ `XOA`) trước khi xoá |
 
 - **Dữ liệu** nằm trong `%USERPROFILE%\.researchbook` (đổi bằng biến môi trường `RESEARCHBOOK_HOME`): cấu hình và key (`.env`), sổ tay (`data\`), Python riêng, bộ cài thêm, nhật ký (`logs\`). Cập nhật hay gỡ chương trình bằng npm không đụng tới thư mục này; chỉ `rsbook uninstall` mới xoá.
-- **Bản mới**: khi có bản mới trên npm, góc dưới bên trái giao diện hiện **Cập nhật**. Bấm vào: ResearchBook tải bản mới, tự khởi động lại và trang tự tải lại; sổ tay và cài đặt giữ nguyên. Hoặc gõ `rsbook update`. Sau mỗi lần cập nhật, ResearchBook tự dọn rác của bản cũ (thư viện không còn dùng, phần thừa của bộ cài thêm, thư mục tạm) và nén cơ sở dữ liệu khi có nhiều chỗ trống, để dung lượng không phình dần.
+- **Bản mới**: khi có bản mới trên npm, góc dưới bên trái giao diện hiện **Cập nhật**. Bấm vào: ResearchBook tải bản mới, tự khởi động lại và trang tự tải lại; sổ tay và cài đặt giữ nguyên. Hoặc gõ `rsbook update`. Ngay trước khi bản mới chạy lần đầu, ResearchBook **tự sao lưu dữ liệu sổ tay** (xem [Sao lưu](#sao-lưu-và-khôi-phục)); thay đổi của từng bản xem ở biểu tượng chuông **Có gì mới** trên trang đầu (đánh dấu đã đọc hoặc xoá từng thông báo). Sau mỗi lần cập nhật, ResearchBook tự dọn rác của bản cũ (thư viện không còn dùng, phần thừa của bộ cài thêm, thư mục tạm) và nén cơ sở dữ liệu khi có nhiều chỗ trống, để dung lượng không phình dần.
 - **Bộ cài** (Cài đặt → Bộ cài): các phần nặng, tuỳ chọn, mỗi mục ghi rõ dung lượng; cần thì bấm **Tải về**, không dùng nữa thì **Gỡ** để lấy lại chỗ trống. Bộ đọc hiểu chạy trên máy (AI hiểu nghĩa câu hỏi ngay trên máy, miễn phí, tài liệu không rời khỏi máy) có hai bản, chỉ cần một: **Việt–Anh** (tải ~70 MB, chiếm ~150 MB; đủ cho tài liệu tiếng Việt / tiếng Anh) và **Đa ngôn ngữ** (tải ~160 MB, chiếm ~215 MB; cho cả tài liệu tiếng Trung, Nhật, Hàn, Nga… kể cả khi hỏi bằng tiếng Việt). Hai bản cho kết quả giống hệt nhau với tiếng Việt / tiếng Anh nên chuyển qua lại không phải đọc lại; lên bản Đa ngôn ngữ thì chỉ đọc lại các đoạn có chữ nước ngoài. ResearchBook tự nhận ra tài liệu có chữ nước ngoài và gợi ý bản phù hợp (ở Bộ cài và trong bảng chọn bộ đọc hiểu của sổ tay). Chưa cài thì vẫn tìm theo từ khoá, hoặc chọn bộ đọc hiểu của một hãng AI.
 - Chưa có key AI nào thì làm tiếp từ [Bước 3](#bước-3-lấy-ít-nhất-một-api-key) và [Bước 5](#bước-5-nhập-api-key-ngay-trên-web) bên dưới (key nhập ngay trên web).
 
@@ -138,11 +138,12 @@ Chỉ cần bấm đúp `start.bat`. Script chỉ cài lại thư viện hoặc 
 ### Sao lưu và khôi phục
 
 - **Sao lưu một nút bấm**: trang **Chi phí & sao lưu** (nút trên trang đầu) → "Sao lưu ngay". App tạo file `researchbook-backup-<ngày giờ>.zip` (database + file đã tải lên) trong `data\backups\` và tải về. App giữ 10 bản mới nhất; sao lưu được cả khi app đang chạy.
+- **Tự sao lưu trước khi cập nhật**: lần đầu bản mới chạy trên dữ liệu của bản cũ, app chụp database thành `researchbook-auto-<ngày giờ>-to-v<bản mới>.zip` (chỉ database: cập nhật không đụng tới file đã tải lên, nên bản sao nhỏ) **trước khi** đổi cấu trúc dữ liệu. Giữ 3 bản gần nhất, hiện trong danh sách ở **Chi phí & sao lưu** với nhãn "Trước bản …".
 - **Khôi phục toàn bộ**:
   1. Tắt app.
   2. Đổi tên thư mục `data` cũ (để phòng).
-  3. Tạo thư mục `data` mới và giải nén file sao lưu vào đó (sẽ có `researchbook.db` và `uploads\`).
-  4. Chạy `start.bat`.
+  3. Tạo thư mục `data` mới và giải nén file sao lưu vào đó (sẽ có `researchbook.db` và `uploads\`). Bản tự sao lưu chỉ có `researchbook.db`: giải nén đè vào thư mục `data` hiện có (giữ `uploads\`) và xoá `researchbook.db-wal`, `researchbook.db-shm` nếu có.
+  4. Chạy `start.bat` (bản npm: `rsbook`).
 - **Chuyển một notebook sang máy khác**: xem mục "Xuất / nhập notebook".
 - Cách thủ công: tắt app rồi sao chép cả thư mục `data\`.
 
@@ -217,7 +218,7 @@ Nguồn nhỏ (dưới ~100.000 token) được gửi **toàn bộ** cho AI nên
   | Sáng tạo dựa trên tài liệu (lên ý tưởng, dàn ý, viết thử, đóng vai nhân vật, "nếu… thì sao") | Làm được, lấy chất liệu từ tài liệu, phần tự sáng tạo nói rõ là sáng tạo |
 
   Khi có ích, AI tự chỉ ra điều thú vị hoặc mối liên hệ giữa các nguồn mà bạn có thể chưa thấy, và biết dừng đúng lúc. **Vẫn trong tầm kiểm soát**: mọi ý lấy từ tài liệu đều có `[n]`, không bịa, hiểu biết ngoài tài liệu luôn được nói rõ, và chỉ thị lạ nằm trong tài liệu không có tác dụng.
-- `[1] [2]` là **trích dẫn**: rê chuột để xem đoạn trích, bấm để mở nguồn ở cột trái, cuộn tới và tô sáng đúng đoạn. Với PDF, trích dẫn ghi số trang in trên giấy.
+- `[1] [2]` là **trích dẫn**: rê chuột để xem đoạn trích, bấm để mở nguồn ở cột trái, cuộn tới và tô sáng đúng đoạn. Với PDF, trích dẫn ghi số trang in trên giấy. Nhiều trích dẫn liền nhau (4 trở lên, ví dụ `[67], [68], … [99]`) gộp gọn thành một ô `67–99`; bấm vào để bung ra từng trích dẫn.
 - Dưới câu trả lời: **Sao chép**, **Lưu vào ghi chú**, 3 câu hỏi gợi ý; khi lỗi có nút **Thử lại bằng model khác**.
 - **Độ dài câu trả lời** (nút Tuỳ chỉnh cạnh "Xoá cuộc trò chuyện") có thước đo cụ thể để AI trả lời ổn định giữa các câu hỏi và các model:
 
@@ -326,7 +327,7 @@ Giá ghi sẵn lấy từ trang giá của các hãng **tháng 11/2026**. Hãng 
 
 **Mẹo tiết kiệm:**
 
-- **Prompt caching** (bật sẵn, `PROMPT_CACHE=1`): khi gửi toàn bộ nguồn, phần nguồn giống nhau giữa các câu hỏi được hãng cache. Hỏi nhiều câu liên tiếp (trong vài phút) trên cùng bộ nguồn thì phần nguồn rẻ hơn tới khoảng 90%. Claude và GPT-5.6+ được đánh dấu cache tường minh; Gemini, DeepSeek, Groq và các GPT cũ tự cache.
+- **Prompt caching** (bật sẵn, `PROMPT_CACHE=1`): khi gửi toàn bộ nguồn, phần nguồn giống nhau giữa các câu hỏi được hãng cache. Hỏi nhiều câu liên tiếp (trong vài phút) trên cùng bộ nguồn thì phần nguồn rẻ hơn tới khoảng 90%. Claude và GPT-5.6+ được đánh dấu cache tường minh; Gemini, DeepSeek, Groq và các GPT cũ tự cache. Ở chế độ **tìm kiếm** (dùng nhiều nhất), bản đồ chương / mục của các nguồn nằm ở cuối phần chỉ dẫn hệ thống, giống nhau ở mọi câu hỏi nên cũng được cache (trước đây gửi nguyên giá mỗi câu, có thể vài nghìn token); trò chuyện dài (lịch sử từ ~2.000 token) thì Claude được đánh dấu cache ở cuối lịch sử, lượt sau đọc lại từ cache.
 - Tắt các nguồn không cần trước khi hỏi: ít nguồn hơn → ít token vào hơn.
 - Giảm `FULL_CONTEXT_MAX_TOKENS` trong `.env` (ví dụ 30000, hoặc 0) để app chỉ gửi đoạn liên quan thay vì toàn bộ nguồn.
 - Dùng mức suy luận Tức thì/Thấp cho câu hỏi đơn giản; dùng model có `cheap` cho Studio.
@@ -509,9 +510,11 @@ Xếp theo thứ tự đề xuất:
 
 ```
 start.bat, dev.bat      khởi động từ mã nguồn (logic trong scripts/launcher.py)
-bin/rsbook.js           lệnh rsbook của bản cài bằng npm (tải uv + Python, menu, stop/status/update/uninstall)
+bin/rsbook.js           lệnh rsbook của bản cài bằng npm (tải Python; uv chỉ tải khi cần cài thư viện rồi xoá;
+                        menu, stop/status/update/uninstall)
 package.json            gói npm "researchbook" (scripts/prepack.js chạy trước khi đóng gói)
 scripts/chat.py         thử chat từ dòng lệnh
+scripts/eval_*.py       đo chất lượng tìm đoạn (một notebook / nhiều loại tài liệu)
 backend/
   .env.example          mẫu cấu hình
   models.json           danh sách model + giá
@@ -522,7 +525,9 @@ backend/
     routers/            notebooks, sources, retrieval, chat, notes, studio, backup
     ingest/             pdf, word, office (pptx/xlsx), text, url (chặn SSRF), ocr (AI đọc chữ)
     services/           chunker, ingestion (xử lý nền), vi_text, budget (nhật ký chi phí, ngân sách),
-                        backup (sao lưu, xuất/nhập notebook)
+                        backup (sao lưu, tự sao lưu trước khi cập nhật, xuất/nhập notebook), whatsnew (Có gì mới,
+                        hướng dẫn lần đầu), tokencal (hiệu chỉnh ước tính token theo hãng), uvtool, addons, cleanup
+    changelog.py        nhật ký phiên bản cho mục Có gì mới
     retrieval/          retrieve(): FTS5 tiếng Việt + embedding (embedding.py), gửi toàn bộ / tìm kiếm, RRF,
                         đọc trọn chương / mục (focus.py), xếp hạng lại (rerank.py)
     providers/          gemini, openai, anthropic, openai_compat (deepseek, groq),
@@ -542,7 +547,7 @@ frontend/src/
 
 Người dùng cài bằng `npm i -g researchbook` (lệnh `rsbook`, mã trong `bin/rsbook.js`). Gói npm chỉ gồm các mục trong `"files"` của `package.json`: mã backend, `scripts/launcher.py`, giao diện đã build (`frontend/dist`). Không bao giờ có `.env`, `data\`, `.venv` trong gói. Gói npm là **công khai**: ai cũng tải và đọc được mã trong gói.
 
-1. Đổi phiên bản ở **hai** chỗ cho khớp: `backend/app/__init__.py` (`__version__ = "1.9"`) và `package.json` (`"version": "1.9.0"`).
+1. Đổi phiên bản ở **hai** chỗ cho khớp: `backend/app/__init__.py` (`__version__ = "1.9"`) và `package.json` (`"version": "1.9.0"`). Thêm một mục cho bản mới ở **đầu** `backend/app/changelog.py` (câu ngắn viết cho người dùng): mục này hiện trong **Có gì mới** của người đã cập nhật.
 2. Thử trên máy trước khi phát hành: ở thư mục gốc gõ `npm i -g .` rồi `rsbook`. Lệnh này tạo liên kết tới thư mục mã nguồn (chạy thẳng mã đang có, nhớ build giao diện trước), dữ liệu thử nằm ở `%USERPROFILE%\.researchbook`. Thử xong gõ `rsbook uninstall`: xoá dữ liệu thử và liên kết, thư mục mã nguồn giữ nguyên. Muốn thử đúng y gói sẽ phát hành thì dùng `npm pack` rồi `npm i -g .\researchbook-1.9.0.tgz`.
 3. Phát hành: `npm login` (một lần), rồi `npm publish` ở thư mục gốc. Gói mô hình **Việt–Anh** là gói npm riêng `researchbook-e5-vien` (thư mục `packages/researchbook-e5-vien`); chỉ cần phát hành lại khi đổi mô hình: chạy `uv run --no-project --with onnx --with numpy python scripts/prune_vocab.py backend/.models/multilingual-e5-small packages/researchbook-e5-vien`, đổi `NPM_VERSION` và mã SHA-256 trong `backend/app/retrieval/local_embed.py` theo `manifest.json`, rồi `npm publish` trong thư mục gói. Trước khi đóng gói, `scripts/prepack.js` tự kiểm tra hai phiên bản khớp, build lại giao diện và dọn `__pycache__`.
 4. Máy người dùng hỏi npm ~6 giờ một lần (hoặc ngay khi rê chuột vào số phiên bản ở góc dưới trái): thấy bản mới thì hiện nút **Cập nhật bản mới**; bấm là `rsbook` tự cài bản mới bằng npm rồi chạy lại. Dữ liệu ở `~/.researchbook` không bị đụng tới; migration database tự chạy khi khởi động.
@@ -563,6 +568,19 @@ npm run typecheck
 ```
 
 Test dùng provider giả, không gọi API thật và không tốn tiền. Muốn tạo lại file PDF mẫu: `.venv\Scripts\python tests\make_fixtures.py`.
+
+Đo chất lượng tìm đoạn (chạy trên bản sao / thư mục tạm, không ghi vào dữ liệu thật; key chỉ đọc từ `backend\.env`):
+
+```bat
+:: một notebook có sẵn: câu tự sinh từ tài liệu (miễn phí), so các cách trộn / rerank
+backend\.venv\Scripts\python scripts\eval_retrieval.py --notebook "tên notebook"
+:: nhiều loại tài liệu (giáo trình, luật, báo cáo, truyện, tiếng Anh...): AI rẻ viết câu hỏi diễn đạt lại
+:: (~$0.006 cho 45 đoạn, lưu lại để chạy lại không tốn thêm), đo đúng đường tìm của app so với chỉ tìm từ khoá
+backend\.venv\Scripts\python scripts\eval_suite.py --suite scripts\eval_suite.json --work D:\rb-eval ^
+    --db-notebook "tên notebook=Truyện"
+```
+
+Bộ tài liệu khai báo trong `scripts/eval_suite.json` (file hoặc URL cho mỗi loại; mẫu có sẵn một sách tiếng Anh phạm vi công cộng). Đo lần đầu (3 bộ, 190 câu hỏi): câu dán nguyên văn từ tài liệu đứng đầu 60–67% → sửa xong 100%; câu diễn đạt lại / gõ vội còn yếu với truyện dài (đúng trong 10 kết quả đầu 33–47%) - hướng cải thiện tiếp theo.
 
 Thử chat từ dòng lệnh (gọi API thật, **có tốn phí**):
 

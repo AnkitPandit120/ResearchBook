@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { ArrowUpRight } from "lucide-react";
 import type { Citation } from "../../api/types";
+import { compressRanges, formatSegment, rangeSegments } from "../../lib/citations";
 import { SourceIcon } from "../sources/SourceIcon";
 import { InlineFormatted } from "../sources/sourceFormat";
 
@@ -78,6 +79,41 @@ export function CitationChip({
         />
       )}
     </>
+  );
+}
+
+/**
+ * Chuỗi dài trích dẫn liền nhau (vd. 67, 68, … 99) gộp thành MỘT chip gọn "67–99" cho dễ đọc. Bấm thì bung ra từng chip
+ * (rê chuột xem trước, bấm mở nguồn như bình thường).
+ */
+export function CitationGroupChip({ items, onOpen }: { items: Citation[]; onOpen?: (c: Citation) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  if (expanded) {
+    return (
+      <>
+        {items.map((c) => (
+          <CitationChip key={c.n} c={c} onOpen={onOpen} />
+        ))}
+      </>
+    );
+  }
+  const sources = new Set(items.map((c) => c.source_title)).size;
+  const nums = items.map((c) => c.n);
+  const label = compressRanges(nums);
+  const first = rangeSegments(nums)[0];
+  // Nhãn dài (nhiều dãy rời) thì chỉ hiện dãy đầu + số còn lại: "3–9 +5".
+  const short = label.length > 14 ? `${formatSegment(first)} +${nums.length - first.length}` : label;
+  const title = `${items.length} trích dẫn${sources > 1 ? ` từ ${sources} tài liệu` : ""}. Bấm để xem từng đoạn.`;
+  return (
+    <button
+      type="button"
+      onClick={() => setExpanded(true)}
+      title={title}
+      aria-label={title}
+      className="ml-[2px] inline-flex h-[1.08rem] -translate-y-[1.5px] cursor-pointer items-center justify-center gap-0.5 rounded-[4px] border border-accent/25 bg-accent-soft/85 px-1 align-middle font-sans text-[10px] font-semibold leading-none tabular-nums text-accent-text transition hover:border-accent hover:bg-accent hover:text-accent-fg focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      {short}
+    </button>
   );
 }
 

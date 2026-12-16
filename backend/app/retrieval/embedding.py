@@ -568,7 +568,7 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                     titles = None
                 else:
                     rows = conn.execute(
-                        "SELECT c.id, c.content, c.heading, c.source_id, s.title FROM chunks c"
+                        "SELECT c.id, c.content, c.heading, c.source_id, c.token_estimate, s.title FROM chunks c"
                         " JOIN sources s ON s.id = c.source_id"
                         " LEFT JOIN chunk_vectors v ON v.chunk_id = c.id AND v.model = ?"
                         " WHERE s.status = 'ready' AND v.chunk_id IS NULL AND c.notebook_id = ?"
@@ -610,6 +610,10 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                         continue
                     attempt = 0
                     blobs = [pack(v) for v in vectors]
+                    from ..services import tokencal
+
+                    tokencal.record("embed", embedder.provider,
+                                    sum(r["token_estimate"] or 0 for r in rows), tokens)
                 if len(blobs) != len(rows) or not all(blobs):
                     raise EmbeddingError("số vector trả về không khớp")
                 with conn:

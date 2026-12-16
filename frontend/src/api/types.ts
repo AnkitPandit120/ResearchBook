@@ -86,6 +86,30 @@ export interface AddonStatus {
   hint?: string | null;
 }
 
+export interface ReleaseNote {
+  version: string;
+  title: string;
+  items: string[];
+  read: boolean;
+  /** Bản đang chạy. */
+  current: boolean;
+}
+
+export interface WhatsNew {
+  entries: ReleaseNote[];
+  unread: number;
+  /** Số thông báo đã xoá (hiện lại được). */
+  hidden: number;
+  /** Còn thông báo chưa đọc và bản này chưa tự mở lần nào. */
+  auto_open: boolean;
+}
+
+export interface Onboarding {
+  /** Chưa hãng AI nào dùng được và chưa xong / bỏ qua hướng dẫn lần đầu. */
+  show: boolean;
+  done: boolean;
+}
+
 export interface AddonAction {
   message: string;
   addon: AddonStatus;
@@ -520,6 +544,9 @@ export interface BackupInfo {
   name: string;
   size_bytes: number;
   created_at: string;
+  /** Tự sao lưu trước khi cập nhật (chỉ database). */
+  auto?: boolean;
+  to_version?: string | null;
 }
 
 // ------------------------------------------------------------------ chat

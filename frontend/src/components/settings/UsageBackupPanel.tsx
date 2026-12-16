@@ -804,13 +804,19 @@ function BackupSection() {
       </div>
       {backups.data && backups.data.backups.length > 0 && (
         <div className="mt-5">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">
-            Bản sao lưu gần đây (giữ 10 bản mới nhất)
-          </h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">Bản sao lưu gần đây</h3>
           <ul className="divide-y divide-line rounded-xl border border-line text-sm">
             {backups.data.backups.map((b) => (
               <li key={b.name} className="flex items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-subtle/40">
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg">{b.name}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg" title={b.name}>{b.name}</span>
+                {b.auto && (
+                  <span
+                    className="shrink-0 rounded-md bg-subtle px-1.5 py-px text-[11px] text-fg-2"
+                    title="Tự sao lưu dữ liệu ngay trước khi chạy bản mới"
+                  >
+                    {b.to_version ? `Trước bản ${b.to_version}` : "Tự động"}
+                  </span>
+                )}
                 <span className="shrink-0 tabular-nums text-xs text-fg-3">{fmtSize(b.size_bytes)}</span>
                 <a
                   href={api.backupUrl(b.name)}
@@ -824,7 +830,9 @@ function BackupSection() {
             ))}
           </ul>
           <p className="mt-2.5 text-xs text-fg-3">
-            Bản sao lưu nằm ở <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[11px] text-fg-2">{backups.data.folder}</code>.
+            Giữ 10 bản bấm tay gần nhất và 3 bản tự sao lưu trước mỗi lần cập nhật (bản tự động chỉ gồm dữ liệu sổ tay,
+            không gồm file đã tải lên). Bản sao lưu nằm ở{" "}
+            <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[11px] text-fg-2">{backups.data.folder}</code>.
             Muốn khôi phục: tắt ResearchBook, đổi tên thư mục dữ liệu cũ, giải nén bản sao lưu vào một thư mục dữ liệu mới
             cùng tên, rồi mở lại ResearchBook.
           </p>

@@ -23,6 +23,7 @@ from .routers import backup, chat, embedding_settings, notebooks, notes, retriev
 from .routers import settings as settings_router
 from .routers import addons as addons_router
 from .routers import system as system_router
+from .routers import whatsnew as whatsnew_router
 from .schemas import Health
 from .security import LocalOnlyMiddleware
 from .services import ingestion, system
@@ -33,7 +34,12 @@ from .services.notebook_lock import NotebookLockMiddleware
 async def lifespan(app: FastAPI):
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     settings.uploads_dir.mkdir(parents=True, exist_ok=True)
+    # Bản mới chạy lần đầu trên dữ liệu của bản cũ: chụp database trước khi migration đổi cấu trúc.
+    from .services import backup as backup_service
+
+    backup_service.before_update()
     migrate()
+    backup_service.mark_version()
     # Gỡ các mục ở Cài đặt → Bộ cài đã hẹn gỡ (lúc đó thư viện đang được dùng) - trước khi có gì nạp chúng.
     from .services import addons
 
@@ -137,6 +143,7 @@ app.include_router(embedding_settings.router, prefix="/api")
 app.include_router(settings_router.router, prefix="/api")
 app.include_router(system_router.router, prefix="/api")
 app.include_router(addons_router.router, prefix="/api")
+app.include_router(whatsnew_router.router, prefix="/api")
 
 
 # ----- Phục vụ frontend đã build (frontend/dist) -----

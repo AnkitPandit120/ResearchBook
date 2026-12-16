@@ -155,6 +155,30 @@ class SystemAction(BaseModel):
     message: str
     instance: str
 
+# ------------------------------------------------------------------ có gì mới / hướng dẫn lần đầu
+
+class ReleaseNote(BaseModel):
+    version: str
+    title: str
+    items: list[str]
+    read: bool
+    current: bool                   # bản đang chạy
+
+class WhatsNew(BaseModel):
+    entries: list[ReleaseNote]
+    unread: int
+    hidden: int                     # số thông báo đã xoá (khôi phục được)
+    auto_open: bool                 # còn thông báo chưa đọc và bản này chưa tự mở lần nào
+
+class WhatsNewAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    versions: list[str] | None = Field(default=None, max_length=200)   # None = tất cả
+
+class Onboarding(BaseModel):
+    show: bool                      # chưa hãng AI nào dùng được và chưa xong / bỏ qua hướng dẫn
+    done: bool
+
 
 # ------------------------------------------------------------------ nguồn
 

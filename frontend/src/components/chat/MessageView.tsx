@@ -1,3 +1,4 @@
+import { linkCitations } from "../../lib/citations";
 import { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -19,7 +20,7 @@ import {
 import type { Alternative, Citation } from "../../api/types";
 import { vi } from "../../i18n/vi";
 import { SourceIcon } from "../sources/SourceIcon";
-import { CitationChip } from "./CitationChip";
+import { CitationChip, CitationGroupChip } from "./CitationChip";
 
 // ------------------------------------------------------------------ khối suy luận
 
@@ -73,27 +74,6 @@ function ThinkingMarkdown({ text }: { text: string }) {
 
 // ------------------------------------------------------------------ câu trả lời có [n]
 
-const CITE_RE = /\[(\s*\d{1,3}(?:\s*(?:[,;]|[-–])\s*\d{1,3})*\s*)\](?!\()/g;
-
-/** Đổi [1][2] trong markdown thành link #cite-n và thu khoảng trắng thừa trước dấu câu. */
-function linkCitations(markdown: string, valid: Set<number>, dropMissing: boolean): string {
-  const linked = markdown.replace(CITE_RE, (whole, inner: string) => {
-    const nums: number[] = [];
-    for (const part of inner.split(/[,;]/)) {
-      const range = part.trim().match(/^(\d+)\s*[-–]\s*(\d+)$/);
-      if (range) {
-        const [a, b] = [Number(range[1]), Number(range[2])];
-        for (let n = a; n <= b && n - a <= 20; n++) nums.push(n);
-      } else if (part.trim()) nums.push(Number(part.trim()));
-    }
-    const ok = nums.filter((n) => valid.has(n));
-    if (!ok.length) return valid.size || dropMissing ? "" : whole;
-    return ok.map((n) => `[${n}](#cite-${n})`).join("");
-  });
-  // Xoá khoảng trắng thừa nằm giữa chip trích dẫn và dấu chấm/phẩy/ngoặc đóng ngay sau đó.
-  return linked.replace(/(\(#cite-\d+\))\s+([.,;:!?)\]])/g, "$1$2");
-}
-
 export function AnswerMarkdown({
   content,
   citations,
@@ -119,6 +99,11 @@ export function AnswerMarkdown({
               const c = byN.get(Number(m[1]));
               if (c) return <CitationChip c={c} onOpen={onCite} />;
               return null;
+            }
+            const g = href?.match(/^#cites-([\d.]+)$/);
+            if (g) {
+              const items = g[1].split(".").map((n) => byN.get(Number(n))).filter((c): c is Citation => !!c);
+              return items.length ? <CitationGroupChip items={items} onOpen={onCite} /> : null;
             }
             return (
               <a href={href} target="_blank" rel="noreferrer noopener" className="text-accent-text underline">

@@ -6,7 +6,7 @@ import { useSystemStatus } from "../common/SystemControls";
 import { ErrorState, Spinner } from "../common/Status";
 import { Button, askConfirm, toast } from "../common/ui";
 
-const ADDONS_KEY = ["addons"] as const;
+export const ADDONS_KEY = ["addons"] as const;
 
 /**
  * Tab "Bộ cài": các phần nặng, tuỳ chọn (hiện có: bộ đọc hiểu chạy trên máy). Bản cài lõi nhẹ; ai cần thì
@@ -68,7 +68,7 @@ function AddonIcon({ id }: { id: string }) {
   );
 }
 
-function AddonCard({ addon: a }: { addon: AddonStatus }) {
+export function AddonCard({ addon: a }: { addon: AddonStatus }) {
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries({ queryKey: ADDONS_KEY });
 

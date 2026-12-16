@@ -15,8 +15,10 @@ import {
   Repeat,
   SlidersHorizontal,
   Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 /**
  * Tab "Giới thiệu" trong Cài đặt: ResearchBook là gì, hướng dẫn nhanh cho người mới (có ảnh chụp
@@ -240,8 +242,18 @@ export function AboutPanel() {
 
       {/* 2. Hướng dẫn sử dụng */}
       <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-7">
-        <h2 className="font-serif text-[21px] font-medium tracking-tight text-fg">Bắt đầu trong 5 phút</h2>
-        <p className="mt-1 text-sm text-fg-3">Làm lần lượt các bước dưới đây. Bấm vào ảnh để xem to.</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-[21px] font-medium tracking-tight text-fg">Bắt đầu trong 5 phút</h2>
+            <p className="mt-1 text-sm text-fg-3">Làm lần lượt các bước dưới đây. Bấm vào ảnh để xem to.</p>
+          </div>
+          <Link
+            to="/?welcome=1"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-line-strong/80 bg-raised px-3.5 text-sm font-medium text-fg transition hover:bg-subtle"
+          >
+            <Wand2 className="size-4 text-accent-text" /> Mở hướng dẫn từng bước
+          </Link>
+        </div>
         <ol className="mt-6 space-y-8">
           {STEPS.map((s, i) => (
             <li key={s.title} className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:gap-6">

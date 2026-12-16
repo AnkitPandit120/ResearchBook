@@ -18,6 +18,8 @@ import type {
   SourceContent,
   UploadResult,
   BackupInfo,
+  Onboarding,
+  WhatsNew,
   BudgetStatus,
   BudgetUpdate,
   UsageRange,
@@ -113,6 +115,16 @@ export const api = {
   systemStatus: (fresh = false) => request<SystemStatus>(`/system${fresh ? "?fresh=true" : ""}`),
   shutdownApp: () => request<SystemAction>("/system/shutdown", { method: "POST" }),
   updateApp: () => request<SystemAction>("/system/update", { method: "POST" }),
+  whatsNew: () => request<WhatsNew>("/whatsnew"),
+  /** versions = null: tất cả. */
+  readNotes: (versions: string[] | null) =>
+    request<WhatsNew>("/whatsnew/read", { method: "POST", body: JSON.stringify({ versions }) }),
+  hideNotes: (versions: string[] | null) =>
+    request<WhatsNew>("/whatsnew/hide", { method: "POST", body: JSON.stringify({ versions }) }),
+  restoreNotes: () => request<WhatsNew>("/whatsnew/restore", { method: "POST" }),
+  notesOpened: () => request<WhatsNew>("/whatsnew/opened", { method: "POST" }),
+  onboarding: () => request<Onboarding>("/onboarding"),
+  finishOnboarding: () => request<Onboarding>("/onboarding/done", { method: "POST" }),
   addons: () => request<AddonStatus[]>("/addons"),
   installAddon: (id: string) => request<AddonAction>(`/addons/${encodeURIComponent(id)}/install`, { method: "POST" }),
   uninstallAddon: (id: string) =>

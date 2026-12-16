@@ -8,8 +8,9 @@
  *   rsbook update          cập nhật lên bản mới nhất
  *   rsbook uninstall       xoá TOÀN BỘ dữ liệu (sổ tay, API key, bộ cài thêm) rồi gỡ chương trình
  *
- * Mọi thứ của người dùng nằm trong ~/.researchbook (đổi bằng biến RESEARCHBOOK_HOME): uv và Python riêng (tải ở lần
- * chạy đầu), môi trường thư viện, cấu hình + key (.env), dữ liệu sổ tay, bộ cài thêm, nhật ký. Thư mục chương trình
+ * Mọi thứ của người dùng nằm trong ~/.researchbook (đổi bằng biến RESEARCHBOOK_HOME): Python riêng (tải ở lần chạy
+ * đầu), môi trường thư viện, cấu hình + key (.env), dữ liệu sổ tay, bộ cài thêm, nhật ký. Công cụ cài đặt uv (~32 MB)
+ * chỉ được tải khi cần cài thư viện (lần đầu, thư viện lõi đổi sau cập nhật) rồi xoá khi xong phiên. Thư mục chương trình
  * (do npm quản lý) không bị ghi gì - cập nhật / gỡ bằng npm không đụng tới dữ liệu.
  *
  * Phần máy chủ (FastAPI) do scripts/launcher.py chạy - giống start.bat, với --home <thư mục dữ liệu>.
@@ -27,14 +28,16 @@ const { spawn, spawnSync } = require("child_process");
 
 const PKG_DIR = path.resolve(__dirname, "..");
 const PKG = JSON.parse(fs.readFileSync(path.join(PKG_DIR, "package.json"), "utf8"));
+const IS_WIN = process.platform === "win32";
 const HOME = path.resolve(process.env.RESEARCHBOOK_HOME || path.join(os.homedir(), ".researchbook"));
 const MARKER = path.join(HOME, ".researchbook-home");
 const RUN_FILE = path.join(HOME, "run.json");
 const VERSION_FILE = path.join(HOME, ".version");
+const PYTHON_FILE = path.join(HOME, ".python"); // đường dẫn Python riêng (khỏi cần uv để tìm lại)
+const VENV_PY = path.join(HOME, "venv", IS_WIN ? "Scripts/python.exe" : "bin/python");
 const LOG_DIR = path.join(HOME, "logs");
 const LOG_FILE = path.join(LOG_DIR, "researchbook.log");
 const LAUNCHER = path.join(PKG_DIR, "scripts", "launcher.py");
-const IS_WIN = process.platform === "win32";
 const PY_VERSION = "3.12";
 const RESTART_CODE = 75;
 const UPDATE_CODE = 76;
@@ -234,16 +237,28 @@ function findFile(dir, name) {
   return null;
 }
 
+/** uv tự tải nằm ở đây; uv có sẵn của máy (nằm chỗ khác) không bao giờ bị xoá. */
+const OWN_UV = path.join(HOME, "bin", IS_WIN ? "uv.exe" : "uv");
+
+function dropOwnUv() {
+  if (process.env.RESEARCHBOOK_KEEP_UV === "1") return;
+  try {
+    fs.rmSync(OWN_UV, { force: true });
+  } catch {
+    /* đang được dùng: lần sau xoá */
+  }
+}
+
 async function ensureUv() {
   const exe = IS_WIN ? "uv.exe" : "uv";
-  const own = path.join(HOME, "bin", exe);
+  const own = OWN_UV;
   if (fs.existsSync(own)) return own;
   const system = which("uv"); // máy đã có uv: dùng luôn, khỏi tải thêm
   if (system) return system;
 
   const asset = uvAsset();
   if (!asset) fail(`Chưa hỗ trợ máy này (${process.platform} ${process.arch}).`);
-  say("Tải bộ cài Python (uv, ~20 MB, chỉ lần đầu)...");
+  say("Tải công cụ cài đặt (uv, ~20 MB)...");
   const base = "https://github.com/astral-sh/uv/releases/latest/download";
   const tmp = fs.mkdtempSync(path.join(HOME, "tmp-"));
   let problem = null;
@@ -276,9 +291,38 @@ function findPython(uv) {
   return r.status === 0 && p && fs.existsSync(p) ? p : null;
 }
 
+/** Python riêng đã cài (nhớ ở lần trước): chạy được mà không cần uv. */
+function knownPython() {
+  try {
+    const p = fs.readFileSync(PYTHON_FILE, "utf8").trim();
+    return p && fs.existsSync(p) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberPython(py) {
+  try {
+    fs.writeFileSync(PYTHON_FILE, py);
+  } catch {
+    /* lần sau tìm lại bằng uv */
+  }
+  return py;
+}
+
+/** Môi trường thư viện đã cài đúng thư viện lõi của bản này (launcher.py ghi mã băm requirements.txt sau khi cài). */
+function venvReady() {
+  try {
+    const want = crypto.createHash("sha256").update(fs.readFileSync(path.join(PKG_DIR, "backend", "requirements.txt"))).digest("hex");
+    return fs.existsSync(VENV_PY) && fs.readFileSync(path.join(HOME, "venv", ".requirements.sha256"), "utf8").trim() === want;
+  } catch {
+    return false;
+  }
+}
+
 function ensurePython(uv) {
   let py = findPython(uv);
-  if (py) return py;
+  if (py) return rememberPython(py);
   say(`Tải Python ${PY_VERSION} (~25 MB, chỉ lần đầu)...`);
   // --no-bin / --no-registry: không đặt python.exe vào ~/.local/bin, không ghi registry của Windows - mọi thứ nằm
   // gọn trong thư mục dữ liệu, gỡ là sạch.
@@ -287,7 +331,7 @@ function ensurePython(uv) {
   py = findPython(uv);
   if (!py) fail("Đã tải Python nhưng không tìm thấy. Hãy chạy lại rsbook.");
   slimPython(py);
-  return py;
+  return rememberPython(py);
 }
 
 /**
@@ -414,7 +458,7 @@ function runOnce(py, uv, opts) {
   return new Promise((resolve) => {
     const args = [LAUNCHER, "--home", HOME, "--no-browser"];
     if (opts.restarted) args.push("--restarted");
-    const env = { ...uvEnv(), RESEARCHBOOK_UV: uv, PYTHONUNBUFFERED: "1", PYTHONUTF8: "1" };
+    const env = { ...uvEnv(), RESEARCHBOOK_UV: uv || "", PYTHONUNBUFFERED: "1", PYTHONUTF8: "1" };
     if (opts.port) env.PORT = String(opts.port);
     const interactive = TTY && process.stdin.isTTY && !opts.plain;
     const child = spawn(py, args, { cwd: PKG_DIR, env, stdio: interactive ? ["ignore", "pipe", "pipe"] : "inherit" });
@@ -559,9 +603,25 @@ async function start(opts) {
   fs.mkdirSync(HOME, { recursive: true });
   if (!fs.existsSync(MARKER)) fs.writeFileSync(MARKER, "Thư mục dữ liệu của ResearchBook (rsbook uninstall xoá thư mục này).\n");
   cleanAfterUpdate();
-  const uv = await ensureUv();
-  const py = ensurePython(uv);
+  // uv chỉ cần khi phải cài thư viện (lần đầu / thư viện lõi đổi sau cập nhật). Không cần thì dùng uv có sẵn của máy
+  // (nếu có) và xoá bản tự tải còn sót; Cài đặt → Bộ cài tự tải lại khi cần (backend/app/services/uvtool.py).
+  let py = knownPython();
+  let uv;
+  if (py && venvReady()) {
+    dropOwnUv();
+    uv = which("uv");
+  } else {
+    uv = await ensureUv();
+    py = ensurePython(uv);
+  }
+  try {
+    return await serve(py, uv, opts);
+  } finally {
+    if (uv === OWN_UV) dropOwnUv();
+  }
+}
 
+async function serve(py, uv, opts) {
   for (;;) {
     const code = await runOnce(py, uv, opts);
     if (code === RESTART_CODE) {

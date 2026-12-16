@@ -4,6 +4,9 @@
    nên an toàn kể cả khi app đang chạy) + thư mục uploads. Lưu vào data/backups và cho tải về.
    Khôi phục toàn bộ: tắt app, giải nén đè vào thư mục data (hướng dẫn trong README) - không
    làm trong app để tránh ghi đè dữ liệu đang mở.
+   Sao lưu tự động trước khi cập nhật (before_update): lần đầu bản mới chạy trên dữ liệu của bản cũ,
+   chụp database TRƯỚC khi chạy migration (bắt được mọi cách cập nhật: nút Cập nhật, rsbook update, chép
+   đè mã). Chỉ chụp database - cập nhật không đụng tới file đã tải lên - để bản sao nhỏ; giữ KEEP_AUTO bản.
 2) Xuất một notebook (.zip): notebook.json (nguồn, nội dung, đoạn, chat, ghi chú) + file gốc.
    Nhập notebook: tạo notebook MỚI với id mới (không ghi đè gì), đoạn được đánh chỉ mục lại.
 
@@ -14,12 +17,15 @@ tên file đích do app tạo (không dùng đường dẫn trong zip) -> không
 from __future__ import annotations
 
 import json
+import logging
+import re
 import sqlite3
 import time
 import zipfile
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..config import settings
 from ..chat.styles import LENGTHS, clip_words
 from ..db import connect, new_id, now_iso
@@ -30,6 +36,12 @@ FORMAT_VERSION = 1
 MAX_IMPORT_JSON = 500 * 1024 * 1024     # notebook.json giải nén tối đa 500 MB
 MAX_IMPORT_FILE = 200 * 1024 * 1024     # mỗi file gốc giải nén tối đa 200 MB
 KEEP_BACKUPS = 10
+KEEP_AUTO = 3                          # bản tự sao lưu trước khi cập nhật (chỉ database)
+MANUAL_GLOB = "researchbook-backup-*.zip"
+AUTO_GLOB = "researchbook-auto-*.zip"
+_NAME_RE = re.compile(r"researchbook-(?:backup-\d{4}-\d{2}-\d{2}_\d{6}|auto-\d{4}-\d{2}-\d{2}_\d{6}-to-v[\d.]{1,20})\.zip")
+_AUTO_TO_RE = re.compile(r"-to-v([\d.]+)\.zip$")
+VERSION_MARK = ".app-version"          # trong thư mục data: phiên bản đã chạy trên dữ liệu này lần cuối
 
 
 class BackupError(Exception):
@@ -47,19 +59,30 @@ def backups_dir() -> Path:
 # ------------------------------------------------------------------ sao lưu toàn bộ
 
 
-def create_full_backup() -> Path:
-    stamp = time.strftime("%Y-%m-%d_%H%M%S")
-    out = backups_dir() / f"researchbook-backup-{stamp}.zip"
-    tmp_db = backups_dir() / f".snapshot-{stamp}.db"
-    src = connect()
+def _snapshot(dest: Path) -> None:
+    """Bản chụp nhất quán của database (API backup của SQLite), kể cả khi đang có ghi."""
+    src = sqlite3.connect(settings.db_path, timeout=10)
     try:
-        dst = sqlite3.connect(tmp_db)
+        dst = sqlite3.connect(dest)
         try:
-            src.backup(dst)  # bản chụp nhất quán, kể cả khi đang có ghi
+            src.backup(dst)
         finally:
             dst.close()
     finally:
         src.close()
+
+RESTORE_NOTE = (
+    "Khoi phuc: tat ResearchBook, doi ten thu muc data cu (de phong), giai nen file nay "
+    "vao thu muc data (researchbook.db va uploads/), xoa researchbook.db-wal va researchbook.db-shm "
+    "neu co, roi mo lai ResearchBook.\n"
+)
+
+def create_full_backup() -> Path:
+    stamp = time.strftime("%Y-%m-%d_%H%M%S")
+    out = backups_dir() / f"researchbook-backup-{stamp}.zip"
+    tmp_db = backups_dir() / f".snapshot-{stamp}.db"
+    connect().close()  # tạo database nếu chưa có (bật WAL như mọi kết nối của app)
+    _snapshot(tmp_db)
     try:
         with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
             z.write(tmp_db, "researchbook.db")
@@ -68,41 +91,86 @@ def create_full_backup() -> Path:
                 for f in uploads.rglob("*"):
                     if f.is_file():
                         z.write(f, f"uploads/{f.relative_to(uploads).as_posix()}")
-            z.writestr("README.txt", (
-                "Ban sao luu ResearchBook.\n"
-                "Khoi phuc: tat ResearchBook, doi ten thu muc data cu (de phong), giai nen file nay "
-                "vao thu muc data (researchbook.db va uploads/), roi mo lai ResearchBook.\n"
-            ))
+            z.writestr("README.txt", "Ban sao luu ResearchBook.\n" + RESTORE_NOTE)
     finally:
         tmp_db.unlink(missing_ok=True)
     _prune()
     return out
 
-
 def _prune() -> None:
-    files = sorted(backups_dir().glob("researchbook-backup-*.zip"), key=lambda p: p.stat().st_mtime)
-    for f in files[:-KEEP_BACKUPS]:
-        f.unlink(missing_ok=True)
+    for pattern, keep in ((MANUAL_GLOB, KEEP_BACKUPS), (AUTO_GLOB, KEEP_AUTO)):
+        files = sorted(backups_dir().glob(pattern), key=lambda p: p.stat().st_mtime)
+        for f in files[:-keep]:
+            f.unlink(missing_ok=True)
 
+# ------------------------------------------------------------------ tự sao lưu trước khi cập nhật
+
+def _version_mark() -> Path:
+    return settings.data_dir / VERSION_MARK
+
+def before_update() -> Path | None:
+    """Gọi lúc khởi động, TRƯỚC migrate(). Phiên bản đổi so với lần chạy trước (và đã có dữ liệu): chụp
+    database vào data/backups. Bản sao cho đúng bản đích đã có (lần trước cập nhật dở) thì không chụp lại."""
+    db = settings.db_path
+    try:
+        previous = _version_mark().read_text(encoding="utf-8").strip() or None
+    except OSError:
+        previous = None
+    if previous == __version__ or not db.is_file() or db.stat().st_size == 0:
+        return None
+    if any(backups_dir().glob(f"researchbook-auto-*-to-v{__version__}.zip")):
+        return None
+    stamp = time.strftime("%Y-%m-%d_%H%M%S")
+    out = backups_dir() / f"researchbook-auto-{stamp}-to-v{__version__}.zip"
+    tmp_db = backups_dir() / f".snapshot-auto-{stamp}.db"
+    log = logging.getLogger("researchbook")
+    log.warning("Đang sao lưu dữ liệu trước khi chạy bản %s…", __version__)
+    try:
+        _snapshot(tmp_db)
+        part = out.with_suffix(".part")
+        with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            z.write(tmp_db, "researchbook.db")
+            z.writestr("README.txt", (
+                f"Ban sao luu tu dong truoc khi cap nhat ResearchBook {previous or '(ban cu)'} -> {__version__}.\n"
+                "Chi gom database (file da tai len khong bi cap nhat dong toi).\n" + RESTORE_NOTE))
+        part.replace(out)
+    except Exception:  # noqa: BLE001 - sao lưu hỏng không được chặn khởi động; vẫn ghi log
+        log.exception("Không sao lưu được trước khi cập nhật")
+        for f in (out.with_suffix(".part"), out):
+            f.unlink(missing_ok=True)
+        return None
+    finally:
+        tmp_db.unlink(missing_ok=True)
+    _prune()
+    return out
+
+def mark_version() -> None:
+    """Gọi SAU migrate() thành công: dữ liệu này đã chạy với phiên bản hiện tại."""
+    try:
+        _version_mark().write_text(__version__, encoding="utf-8")
+    except OSError:
+        pass
 
 def list_backups() -> list[dict[str, Any]]:
     out = []
-    for f in sorted(backups_dir().glob("researchbook-backup-*.zip"), key=lambda p: -p.stat().st_mtime):
+    files = [*backups_dir().glob(MANUAL_GLOB), *backups_dir().glob(AUTO_GLOB)]
+    for f in sorted(files, key=lambda p: -p.stat().st_mtime):
+        if not _NAME_RE.fullmatch(f.name):
+            continue
         st = f.stat()
+        to = _AUTO_TO_RE.search(f.name)
         out.append({"name": f.name, "size_bytes": st.st_size,
-                    "created_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(st.st_mtime))})
+                    "created_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(st.st_mtime)),
+                    "auto": f.name.startswith("researchbook-auto-"),
+                    "to_version": to.group(1) if to else None})
     return out
-
 
 def backup_path(name: str) -> Path | None:
     """Đường dẫn bản sao lưu theo tên - chỉ nhận đúng mẫu tên do app tạo (chống path traversal)."""
-    import re
-
-    if not re.fullmatch(r"researchbook-backup-\d{4}-\d{2}-\d{2}_\d{6}\.zip", name):
+    if not _NAME_RE.fullmatch(name):
         return None
     p = backups_dir() / name
     return p if p.is_file() else None
-
 
 # ------------------------------------------------------------------ xuất / nhập notebook
 

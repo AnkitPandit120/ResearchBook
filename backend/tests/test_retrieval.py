@@ -469,3 +469,26 @@ def test_wide_search_scales_with_context_window_and_spreads_over_sections(db, cl
         assert len(small.chunks) <= 8
     finally:
         client.delete(f"/api/notebooks/{nid}")
+
+
+def test_pasted_sentence_puts_its_passage_first(client, db):
+    """Người dùng dán nguyên một câu trong tài liệu: đoạn chứa đúng câu đó đứng đầu, dù tìm theo ý nghĩa thích một
+    đoạn "na ná" hơn (trộn RRF từng đẩy đoạn đúng xuống - scripts/eval_suite.py)."""
+    from app.retrieval.lexical import LexicalRetriever
+
+    nid = client.post("/api/notebooks", json={"title": "Nguyên văn"}).json()["id"]
+    try:
+        a = insert_source(db, nid, "Biên bản", "Hội nghị bàn về kế hoạch tác chiến mùa xuân năm sau đã kết thúc trong "
+                                               "không khí khẩn trương. Các đơn vị nhận lệnh chuẩn bị lương thực.")
+        b = insert_source(db, nid, "Hồi ký", "Kế hoạch tác chiến mùa xuân được bàn lại nhiều lần trong hội nghị, ai "
+                                             "cũng khẩn trương vì năm sau sẽ là năm quyết định.")
+        sentence = "Hội nghị bàn về kế hoạch tác chiến mùa xuân năm sau đã kết thúc trong không khí khẩn trương"
+        retrievers = [LexicalRetriever(), FakeEmbeddingRetriever(b)]   # tìm theo ý nghĩa chỉ thấy đoạn "na ná"
+        assert search(db, nid, sentence, retrievers=retrievers).chunks[0].source_id == a
+        assert "verbatim" in search(db, nid, sentence, retrievers=retrievers).chunks[0].scores
+        quoted = f"Câu “{sentence}.” nghĩa là gì?"                     # câu dán trong ngoặc kép, kèm lời hỏi
+        assert search(db, nid, quoted, retrievers=retrievers).chunks[0].source_id == a
+        # Câu hỏi ngắn bình thường: giữ cách trộn cũ.
+        assert search(db, nid, "kế hoạch tác chiến", retrievers=retrievers).chunks[0].source_id == b
+    finally:
+        client.delete(f"/api/notebooks/{nid}")

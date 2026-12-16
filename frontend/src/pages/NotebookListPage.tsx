@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   ChevronLeft,
   FileText,
@@ -18,6 +19,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { api } from "../api/client";
 import { useDeleteNotebook, useNotebooks, useUpdateNotebook } from "../api/hooks";
 import type { Notebook } from "../api/types";
 import { Popover } from "../components/common/Popover";
@@ -28,9 +30,11 @@ import { EmojiButton } from "../components/common/EmojiButton";
 import { EmojiPicker } from "../components/common/EmojiPicker";
 import { ShutdownButton, VersionBadge } from "../components/common/SystemControls";
 import { TitleEditor } from "../components/common/TitleEditor";
+import { WhatsNewButton } from "../components/common/WhatsNew";
 import { Button, askConfirm, toast } from "../components/common/ui";
 import { CreateNotebookDialog } from "../components/notebook/CreateNotebookDialog";
 import { PasswordDialog } from "../components/notebook/NotebookSettingsDialogs";
+import { WelcomeWizard } from "../components/onboarding/WelcomeWizard";
 import { vi } from "../i18n/vi";
 
 const dateFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" });
@@ -56,6 +60,16 @@ export default function NotebookListPage() {
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>(readView);
+  // Hướng dẫn lần đầu: tự hiện khi chưa hãng AI nào dùng được; ?welcome=1 (từ Cài đặt → Giới thiệu) mở lại.
+  const onboarding = useQuery({ queryKey: ["onboarding"], queryFn: api.onboarding, staleTime: Infinity, retry: false });
+  const [params, setParams] = useSearchParams();
+  const [wizardClosed, setWizardClosed] = useState(false);
+  const wizardOpen = !wizardClosed && (params.get("welcome") === "1" || !!onboarding.data?.show);
+  const closeWizard = (createNotebook: boolean) => {
+    setWizardClosed(true);
+    if (params.has("welcome")) setParams({}, { replace: true });
+    if (createNotebook) setCreating(true);
+  };
 
   useEffect(() => {
     document.title = "ResearchBook";
@@ -87,12 +101,15 @@ export default function NotebookListPage() {
 
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {hasNotebooks && <SearchBox value={query} onChange={setQuery} />}
+            <WhatsNewButton holdAutoOpen={onboarding.isPending || wizardOpen} />
             <ThemeToggle />
             <SettingsLink />
             <ShutdownButton />
           </div>
         </div>
       </header>
+
+      <WelcomeWizard open={wizardOpen} onDone={closeWizard} />
 
       {/* Phiên bản + nút Cập nhật: chỉ ở trang này (góc dưới bên trái). */}
       <VersionBadge />

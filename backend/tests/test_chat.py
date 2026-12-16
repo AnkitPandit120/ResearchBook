@@ -468,7 +468,9 @@ def test_prompt_injection_in_source_is_escaped_and_flagged():
 def test_citation_parsing_edge_cases():
     text = "A [1]. B [2][3]. C [1, 4]. D [2-4]. E [link](http://x) F [^1] G [99] H [1–2] I [ 3 ]"
     assert cited_numbers(text, 5) == [1, 2, 3, 4]
-    assert cited_numbers("[0] [6] [1-100]", 5) == [1]  # khoảng quá lớn: chỉ lấy hai đầu hợp lệ
+    # [0], [6]: không có nguồn đó; [1-100]: khoảng số chứa số ngoài nguồn -> giữ nguyên chữ, không phải trích dẫn.
+    assert cited_numbers("[0] [6] [1-100]", 5) == []
+    assert cited_numbers("[1-3]", 5) == [1, 2, 3]
     assert cited_numbers("không có trích dẫn", 5) == []
 
     from app.retrieval import RetrievedChunk
@@ -699,9 +701,56 @@ def test_search_mode_sends_outline_of_sources(client, fake, monkeypatch):
         r, events = chat(client, nid, question="bộ này có mấy ngoại truyện vậy")
         assert r.status_code == 200
         last = fake.calls[-1]["messages"][-1]
-        assert "<outline>" in last.text and "NGOẠI TRUYỆN 4: CHUYỆN NHỎ" in last.text
-        assert last.text.index("<outline>") < last.text.index("<sources>") < last.text.index("<question>")
+        system = fake.calls[-1]["system"]
+        # Bản đồ nằm CUỐI system prompt (giống nhau mọi câu hỏi -> hãng cache lại), không nằm trong tin nhắn cuối.
+        assert "<outline>" in system and "NGOẠI TRUYỆN 4: CHUYỆN NHỎ" in system
+        assert system.rstrip().endswith("</outline>") and system.startswith(SYSTEM_PROMPT[:200])
+        assert "<outline>" not in last.text and last.text.index("<sources>") < last.text.index("<question>")
         assert dict(events)["start"]["retrieval"]["mode"] == "search"
     finally:
         conn.close()
         client.delete(f"/api/notebooks/{nid}")
+
+
+def test_numeric_intervals_are_not_citations():
+    """Khoảng giá trị "[18, 60]" không phải trích dẫn (trước đây bị coi là trích dẫn: gắn nhầm nguồn 18 / 60 khi sổ tay
+    nhiều nguồn, hoặc bị xoá khỏi câu trả lời khi ít nguồn)."""
+    from app.chat.citations import cited_numbers, map_citations
+
+    assert cited_numbers("Miền tuổi hợp lệ [18, 60] theo [1].", 1) == [1]
+    assert cited_numbers("Tuổi trong khoảng [18, 60].", 70) == []          # đứng sau "khoảng": luôn là ký hiệu toán
+    assert cited_numbers("x ∈ [1, 3] và y = [2].", 5) == []
+    assert cited_numbers("Ý A [1, 2], ý B [3-4].", 5) == [1, 2, 3, 4]       # cụm trích dẫn thật vẫn nhận
+    assert cited_numbers("Cụm có số lạ [1, 9].", 3) == []                  # không phải mọi số đều là nguồn
+    refs = []
+    _, invalid = map_citations("Bịa [9]. Khoảng [18, 60].", refs)
+    assert invalid == [9]                                                  # chỉ trích dẫn bịa mới bị báo
+
+
+def test_long_history_gets_cache_point(nb, client, fake):
+    """Trò chuyện dài: tin nhắn cuối của lịch sử được đánh dấu điểm cache (Anthropic đọc lại từ cache ở lượt sau);
+    lịch sử ngắn thì không (ghi cache tốn thêm mà ít lợi)."""
+    nid, _ = nb
+    fake.script = [StreamEvent.token("Ngắn [1].")]
+    chat(client, nid, question="Câu đầu")
+    chat(client, nid, question="Câu hai")
+    assert not any(m.cache_point for m in fake.calls[-1]["messages"])
+    fake.script = [StreamEvent.token("Rất dài. " * 1500 + "[1]")]
+    chat(client, nid, question="Kể thật chi tiết")
+    chat(client, nid, question="Còn gì nữa")
+    msgs = fake.calls[-1]["messages"]
+    assert msgs[-2].role == "assistant" and msgs[-2].cache_point
+    assert not msgs[-1].cache_point and sum(m.cache_point for m in msgs) == 1
+
+
+def test_anthropic_marks_history_cache_point():
+    from app.providers.anthropic import AnthropicProvider
+    from app.providers.base import ChatMessage
+    from app.providers.model_info import ModelInfo
+
+    info = ModelInfo(id="anthropic:x", provider="anthropic", model="x", label="X")
+    body = AnthropicProvider("k")._body([ChatMessage("user", "Hỏi"), ChatMessage("assistant", "Đáp", cache_point=True),
+                                         ChatMessage("user", "Hỏi tiếp")], "Hệ thống", info)
+    assert body["messages"][0]["content"] == "Hỏi" and body["messages"][2]["content"] == "Hỏi tiếp"
+    assert body["messages"][1]["content"] == [{"type": "text", "text": "Đáp", "cache_control": {"type": "ephemeral"}}]
+    assert body["system"][0]["cache_control"] == {"type": "ephemeral"}

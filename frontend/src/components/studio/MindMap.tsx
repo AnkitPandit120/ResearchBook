@@ -1,3 +1,4 @@
+import { MATH_BEFORE } from "../../lib/citations";
 import { useEffect, useMemo, useRef } from "react";
 import type { IPureNode } from "markmap-common";
 import { Markmap } from "markmap-view";
@@ -26,7 +27,8 @@ function escapeHtml(s: string): string {
 /** Chữ của một nút -> HTML an toàn: escape, **đậm**, [n] thành số nhỏ. */
 function nodeHtml(raw: string): string {
   const cites: string[] = [];
-  const text = raw.replace(CITE, (_m, nums: string) => {
+  const text = raw.replace(CITE, (whole: string, nums: string, offset: number, all: string) => {
+    if (MATH_BEFORE.test(all.slice(Math.max(0, offset - 16), offset))) return whole; // "miền [18, 60]": giữ chữ
     cites.push(nums.replace(/\s+/g, ""));
     return "";
   });

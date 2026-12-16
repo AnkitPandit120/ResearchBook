@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from ..config import settings
 from ..providers.model_info import ModelInfo
 from ..providers.pricing import estimate_cost
+from ..services import tokencal
 from ..retrieval import full_budget, resolve_scope
 from ..retrieval import focus as focus_mod
 from ..retrieval.service import NEIGHBOR_BUDGET_SHARE, TOKENS_PER_RESULT, wide_top_k
@@ -91,7 +92,8 @@ def estimate(
     sources_in_prompt = {"full": source_tokens, "search": search_sources}.get(mode, 0)
     fixed = (_SYSTEM_TOKENS + estimate_tokens(style_extra) + _history_tokens(conn, notebook_id)
              + estimate_tokens(question or ""))
-    estimated = sources_in_prompt + fixed
+    # Nhân tỉ lệ token thật / ước tính đã học được của hãng này (services/tokencal.py).
+    estimated = int((sources_in_prompt + fixed) * tokencal.factor("chat", model.provider))
     total = estimated + output_reserve
 
     result = {
@@ -187,8 +189,8 @@ async def refine_with_exact_count(
     from ..providers.base import _Abort
     from ..providers.pricing import estimate_cost
     from .citation_check import load_page_labels
-    from .prompts import number_chunks
-    from .service import _retrieve, load_history, user_turn
+    from .prompts import number_chunks, system_outline
+    from .service import _outline, _retrieve, load_history, user_turn
 
     try:
         retrieval = await asyncio.to_thread(
@@ -197,6 +199,8 @@ async def refine_with_exact_count(
         labels = load_page_labels(conn, (r.chunk.source_id for r in refs))
         history = load_history(conn, notebook_id, settings.chat_history_turns)
         messages = [*history, user_turn(question or "?", refs, labels, retrieval.mode)]
+        if retrieval.mode == "search":   # giống lúc gửi thật: bản đồ chương / mục nằm cuối system prompt
+            system_prompt += system_outline(_outline(conn, notebook_id))
         exact = await asyncio.wait_for(
             provider.count_tokens(messages, system_prompt, model, reasoning_level), timeout=15)
     except (_Abort, TimeoutError, OSError) as exc:

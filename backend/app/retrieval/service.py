@@ -29,6 +29,7 @@ Chế độ "search" được làm "rộng" để AI có ngữ cảnh đa dạng
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Sequence
 
@@ -249,8 +250,37 @@ def _fuse(results: dict[str, list[Hit]], *, capped: bool = True) -> list[Hit]:
 
 def _fused_hits(conn: sqlite3.Connection, query: str, scope: Scope, candidates: int,
                 retrievers: Sequence[Retriever]) -> list[Hit]:
-    """Chạy từng retriever rồi trộn (xem _fuse)."""
-    return _fuse(_run_retrievers(conn, query, scope, candidates, retrievers))
+    """Chạy từng retriever rồi trộn (xem _fuse); đoạn chứa nguyên văn câu người dùng dán vào lên đầu."""
+    results = _run_retrievers(conn, query, scope, candidates, retrievers)
+    return _verbatim_first(conn, query, results, _fuse(results))
+
+# Người dùng dán nguyên một câu trong tài liệu (cả câu hỏi, hoặc phần trong ngoặc kép) để hỏi về nó. Trộn RRF chia
+# đều cho hai cách tìm nên đoạn chứa đúng câu đó (từ khoá xếp số 1) có thể bị đoạn "na ná ý" đẩy xuống: đo trên 3 bộ
+# tài liệu, đoạn đúng đứng đầu chỉ 60-67% so với 97-100% khi chỉ tìm theo từ khoá (scripts/eval_suite.py).
+VERBATIM_MIN_WORDS = 7
+VERBATIM_CHECK = 5      # chỉ xét vài kết quả từ khoá đầu: rẻ, và đoạn chứa nguyên câu luôn đứng rất cao ở đó
+_QUOTED = re.compile(r"[\"“”„«»]([^\"“”„«»]{20,})[\"“”„«»]")
+
+def _plain(text: str) -> str:
+    """Chữ thường, bỏ dấu câu, gộp khoảng trắng (giữ dấu tiếng Việt) - so nguyên văn không vướng xuống dòng."""
+    return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+
+def _verbatim_first(conn: sqlite3.Connection, query: str, results: dict[str, list[Hit]],
+                    hits: list[Hit]) -> list[Hit]:
+    needles = [n for n in (_plain(x) for x in [*(m.group(1) for m in _QUOTED.finditer(query)), query])
+               if len(n.split()) >= VERBATIM_MIN_WORDS]
+    lexical = [h.chunk_id for h in (results.get("fts") or [])[:VERBATIM_CHECK]]
+    if not needles or not lexical or not hits:
+        return hits
+    marks = ",".join("?" for _ in lexical)
+    texts = {r[0]: _plain(r[1]) for r in conn.execute(f"SELECT id, content FROM chunks WHERE id IN ({marks})", lexical)}
+    found = [cid for cid in lexical if any(n in texts.get(cid, "") for n in needles)]
+    if not found:
+        return hits
+    by_id = {h.chunk_id: h for h in hits}
+    top = max(1.0, hits[0].score)
+    front = [Hit(cid, top, {**(by_id[cid].details if cid in by_id else {}), "verbatim": 1.0}) for cid in found]
+    return front + [h for h in hits if h.chunk_id not in set(found)]
 
 
 def _add_neighbors(conn: sqlite3.Connection, chosen: list[RetrievedChunk], span: int, budget: int) -> None:

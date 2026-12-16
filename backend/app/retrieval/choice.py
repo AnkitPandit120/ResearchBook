@@ -286,6 +286,10 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
         done = min(done, total)
         price = info.price_per_m if info else PRICES.get(model)
         pending = max(0, tokens - done_tokens) if done < total else 0
+        if spec != LOCAL:  # số token hãng sẽ tính thật (tỉ lệ đã học / đo sẵn, services/tokencal.py)
+            from ..services import tokencal
+
+            pending = int(pending * tokencal.factor("embed", provider))
         per_source = src_done.get(vkey, {})
         out.append({
             "id": spec,

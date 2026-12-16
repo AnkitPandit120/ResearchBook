@@ -1,0 +1,88 @@
+"""Nhật ký phiên bản cho mục "Có gì mới" (biểu tượng chuông ở trang danh sách notebook).
+
+Mỗi bản phát hành thêm MỘT mục ở ĐẦU danh sách: version đúng như backend/app/__init__.py, title ngắn, items là
+các câu ngắn viết cho người dùng (không nhắc tên file, lệnh hay cấu hình). Chỉ hiện các bản <= bản đang chạy.
+"""
+
+from __future__ import annotations
+
+RELEASES: list[dict] = [
+    {
+        "version": "1.9",
+        "title": "Hướng dẫn lần đầu, tự sao lưu, tiết kiệm token",
+        "items": [
+            "Lần đầu mở ResearchBook có hướng dẫn từng bước: nhập API key, chọn model, cài bộ đọc hiểu trên máy.",
+            "Mục Có gì mới (biểu tượng chuông): xem thay đổi của từng phiên bản, đánh dấu đã đọc hoặc xoá thông báo.",
+            "Tự sao lưu dữ liệu ngay trước khi chạy bản mới. Bản sao nằm ở Cài đặt → Chi phí & sao lưu.",
+            "Tiết kiệm token: bản đồ chương / mục và lịch sử trò chuyện dài được hãng AI lưu đệm, các câu hỏi sau rẻ hơn.",
+            "Trích dẫn liền nhau gộp gọn thành một ô (ví dụ 67–99), bấm để xem từng đoạn; không còn nhầm với khoảng số "
+            "như [18, 60].",
+            "Dán nguyên một câu trong tài liệu để hỏi: đoạn chứa đúng câu đó luôn được tìm thấy đầu tiên.",
+            "Ước tính chi phí sát hơn: app học dần từ số token thật mà từng hãng tính.",
+            "Bản cài nhẹ hơn: công cụ cài đặt chỉ tải về khi cần rồi tự xoá.",
+        ],
+    },
+    {
+        "version": "1.8.6",
+        "title": "Hai bộ đọc hiểu trên máy",
+        "items": [
+            "Bộ đọc hiểu trên máy có hai lựa chọn ở Cài đặt → Bộ cài: Việt – Anh (nhẹ) và Đa ngôn ngữ.",
+            "App gợi ý bộ hợp với tài liệu của bạn, ví dụ có nguồn tiếng Nhật, tiếng Trung thì nên dùng Đa ngôn ngữ.",
+            "Chuyển qua lại giữa hai bộ không phải đọc lại tài liệu tiếng Việt và tiếng Anh.",
+        ],
+    },
+    {
+        "version": "1.8.5",
+        "title": "Bám sát tài liệu, chọn nhiều model",
+        "items": [
+            "AI từ chối ngắn gọn câu hỏi không liên quan tới tài liệu của notebook.",
+            "Mỗi hãng tick được nhiều model; mọi model đã tick đều hiện trong ô chọn model khi chat.",
+            "Bản cài gọn hơn nhiều; sau khi cập nhật, app tự dọn file thừa của bản cũ.",
+        ],
+    },
+    {
+        "version": "1.8.2",
+        "title": "Cài đặt ổn định hơn",
+        "items": [
+            "Chạy đúng cả trên máy đã có sẵn Python, môi trường ảo hay Conda khác.",
+        ],
+    },
+    {
+        "version": "1.8.1",
+        "title": "Gỡ cài đặt sạch hơn",
+        "items": [
+            "Python riêng của ResearchBook không ghi gì ra ngoài thư mục dữ liệu; gỡ cài đặt dọn sạch.",
+            "Hướng dẫn dùng Command Prompt khi PowerShell chặn lệnh.",
+        ],
+    },
+    {
+        "version": "1.8",
+        "title": "Tìm đoạn chính xác hơn, cài bằng một lệnh",
+        "items": [
+            "Cài bằng npm và mở bằng một lệnh rsbook; có thông báo và nút cập nhật khi có bản mới.",
+            "Tab Cài đặt → Bộ cài: tải thêm thành phần khi cần, giữ bản cài gốc nhẹ.",
+            "Tìm đoạn liên quan chính xác hơn: hiểu tên nguồn, chương, mục; gom đoạn theo chương khi gửi cho AI.",
+            "Tuỳ chọn xếp hạng lại kết quả tìm (rerank) cho tài liệu dài, ở Cài đặt → Đọc hiểu nguồn.",
+        ],
+    },
+    {
+        "version": "1.7.5",
+        "title": "Tuỳ chỉnh chat, giao diện gọn hơn",
+        "items": [
+            "Độ dài câu trả lời có thêm mức Linh hoạt: AI tự viết ngắn hay dài theo từng câu hỏi.",
+            "Chỉ dẫn Tuỳ chỉnh (vai trò, xưng hô, giọng văn) được giữ ở mọi câu trả lời.",
+            "Thông báo lỗi và hướng dẫn trên giao diện ngắn gọn, dễ làm theo hơn; logo mới.",
+            "Thẻ báo bản mới có nút Cập nhật ngay ở mọi trang.",
+        ],
+    },
+    {
+        "version": "1.7",
+        "title": "Chọn bộ đọc hiểu cho từng notebook",
+        "items": [
+            "Mỗi notebook tự chọn bộ đọc hiểu: chạy trên máy (miễn phí) hoặc của Gemini, OpenAI, OpenRouter, "
+            "Voyage AI, Cohere, Jina AI.",
+            "Đổi qua lại giữa các bộ không phải đọc lại; app báo trước chi phí khi chọn bộ trả phí.",
+            "Bộ đọc theo ngữ cảnh hiểu mỗi đoạn thuộc chương nào, hợp với sách nhiều chương.",
+        ],
+    },
+]

@@ -29,7 +29,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import AsyncIterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import anyio
 
@@ -45,7 +45,9 @@ from ..services import budget
 from .citation_check import load_page_labels
 from .citations import map_citations
 from .followups import FollowupSplitter
-from .prompts import SYSTEM_PROMPT, build_user_turn, format_sources, number_chunks, question_block
+from ..services import tokencal
+from ..services.chunker import estimate_tokens
+from .prompts import SYSTEM_PROMPT, build_user_turn, format_sources, number_chunks, question_block, system_outline
 from .styles import output_tokens_for, retrieval_factor, style_block, style_reminder
 
 log = logging.getLogger("researchbook.chat")
@@ -240,10 +242,14 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
             "context": req.context,
         })
 
-        messages = [*history, user_turn(req.question, refs, page_labels, retrieval.mode, outline, req.reminder)]
+        # Bản đồ chương / mục nằm cuối system prompt (cố định qua các câu hỏi -> được cache, xem system_outline);
+        # lịch sử dài thì đánh dấu điểm cache cuối lịch sử (lượt sau đọc lại từ cache, xem mark_history_cache).
+        system = req.system_prompt + system_outline(outline)
+        messages = [*mark_history_cache(history), user_turn(req.question, refs, page_labels, retrieval.mode,
+                                                             reminder=req.reminder)]
         stream = req.provider.stream_chat(
             messages,
-            req.system_prompt,
+            system,
             req.model,
             req.reasoning_level,  # type: ignore[arg-type]
             max_output_tokens=output_tokens_for(req.length, req.model.max_output_tokens, 16_000),
@@ -260,6 +266,10 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
                 yield sse("thinking", {"text": event.text})
             elif event.type == "usage" and event.usage:
                 usage = event.usage.as_dict()
+                # Học tỉ lệ token thật / ước tính của hãng này (ước tính chi phí lần sau sát hơn).
+                tokencal.record("chat", req.model.provider,
+                                estimate_tokens(system) + sum(estimate_tokens(m.text) for m in messages),
+                                usage.get("input_tokens"))
                 cost = usage_cost(req.model.price, usage)
                 if cost is not None:
                     usage["cost_usd"] = cost
@@ -363,6 +373,18 @@ def user_turn(question: str, refs, page_labels, mode: str, outline: str | None =
         return ChatMessage("user", question_block(question, reminder), cache_prefix=format_sources(refs, page_labels))
     return ChatMessage("user", build_user_turn(question, refs, page_labels, outline, reminder))
 
+
+HISTORY_CACHE_MIN_TOKENS = 2_048  # lịch sử ngắn hơn: hãng không cache (mức tối thiểu) hoặc tiết kiệm không đáng
+
+def mark_history_cache(history: list[ChatMessage]) -> list[ChatMessage]:
+    """Trò chuyện nhiều lượt: lượt sau gửi lại nguyên lịch sử. Đánh dấu điểm cache ở tin nhắn cuối của lịch sử để hãng
+    cần đánh dấu tường minh (Anthropic) đọc lại phần này từ cache (~10% giá) ở lượt kế tiếp. Hãng tự cache theo tiền tố
+    (OpenAI, Gemini, DeepSeek...) không cần đánh dấu. Lịch sử ngắn thì thôi: ghi cache tốn thêm ~25% mà ít lợi."""
+    if not settings.prompt_cache or not history:
+        return history
+    if sum(estimate_tokens(m.text) for m in history) < HISTORY_CACHE_MIN_TOKENS:
+        return history
+    return [*history[:-1], replace(history[-1], cache_point=True)]
 
 FOLLOWUP_MAX_TERMS = 4  # câu hỏi có ít từ có nghĩa hơn mức này được coi là câu hỏi tiếp nối
 
