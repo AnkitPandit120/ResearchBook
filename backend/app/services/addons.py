@@ -66,7 +66,7 @@ ADDONS: tuple[Addon, ...] = (
     Addon("local-embed-multi", "Bộ đọc hiểu chạy trên máy · Đa ngôn ngữ",
           "Như bộ Việt–Anh nhưng đọc hiểu cả tài liệu tiếng Trung, Nhật, Hàn, Nga, Ả Rập… kể cả khi bạn hỏi bằng tiếng "
           "Việt về chúng. Chỉ cần một trong hai bộ.",
-          "requirements-embed.txt", EMBED_MODULES, 160, 215, variant="multi"),
+          "requirements-embed.txt", EMBED_MODULES, 110, 215, variant="multi"),
 )
 
 # Phần không dùng khi chạy, cắt sau khi cài (đường dẫn trong site-packages). Thư mục tên "tests" của mọi thư viện
@@ -104,7 +104,7 @@ def _requirement_names(path: Path) -> list[str]:
             m = re.match(r"[A-Za-z0-9._-]+", line)
             if m:
                 names.append(_norm(m.group(0)))
-    return names
+    return list(dict.fromkeys(names))   # một thư viện có thể ghi nhiều dòng (theo máy)
 
 
 def _requires(name: str) -> list[str]:

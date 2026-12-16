@@ -8,6 +8,18 @@ from __future__ import annotations
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.1",
+        "title": "Mở từ điện thoại, tệp báo lỗi, chạy trên Mac và Linux",
+        "items": [
+            "Mở ResearchBook từ điện thoại, máy tính bảng trong cùng WiFi: bật ở Cài đặt → Điện thoại, quét mã QR, nhập "
+            "mật khẩu. Kết nối được mã hoá; trên điện thoại không xem được API key hay bản sao lưu.",
+            "Nút Tạo tệp báo lỗi (Cài đặt → Giới thiệu) và lệnh rsbook report: gom phiên bản và nhật ký, tự xoá API "
+            "key, để gửi cho người hỗ trợ.",
+            "Bộ đọc hiểu Đa ngôn ngữ tải từ npm thay vì Hugging Face: ổn định hơn ở Việt Nam, tải ít hơn (~110 MB).",
+            "Cài và chạy được trên máy Mac và Linux.",
+        ],
+    },
+    {
         "version": "1.9",
         "title": "Hướng dẫn lần đầu, tự sao lưu, tiết kiệm token",
         "items": [

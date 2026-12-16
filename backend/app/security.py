@@ -55,14 +55,18 @@ class LocalOnlyMiddleware:
         path: str = scope.get("path", "")
         method: str = scope.get("method", "GET")
 
-        if host and host not in self.allowed:
+        # Request từ điện thoại đã qua RemoteGate (app/remote_gate.py: mạng nội bộ, Host, Origin, đăng nhập).
+        via_remote = bool(scope.get("researchbook.remote"))
+
+        if host and host not in self.allowed and not via_remote:
             await _reject(send, 421, "Tên máy chủ không hợp lệ. Hãy mở ResearchBook bằng http://127.0.0.1:8000")
             return
 
         if path.startswith("/api/") and method in UNSAFE_METHODS:
             origin = headers.get("origin")
             site = headers.get("sec-fetch-site")
-            if site == "cross-site" or (origin and origin != "null" and _host_only(urlsplit(origin).netloc) not in self.allowed):
+            if not via_remote and (site == "cross-site" or (origin and origin != "null"
+                                                            and _host_only(urlsplit(origin).netloc) not in self.allowed)):
                 await _reject(send, 403, "Yêu cầu từ trang web khác bị chặn.")
                 return
             if origin == "null":

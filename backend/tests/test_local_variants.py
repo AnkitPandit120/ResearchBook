@@ -6,6 +6,7 @@ Không tải gì thật: gói npm giả (tệp .tgz nhỏ) qua máy chủ giả;
 from __future__ import annotations
 
 import hashlib
+import shutil
 import io
 import tarfile
 
@@ -41,8 +42,8 @@ def models(monkeypatch, tmp_path):
         return {n: (f"{prefix}{n}", hashlib.sha256(b).hexdigest(), len(b)) for n, b in blobs.items()}
 
     monkeypatch.setattr(local_embed, "VARIANTS", {
-        "vien": Variant("vien", "e5-vien", files("package/"), "npm"),
-        "multi": Variant("multi", "e5-multi", files(""), "hf"),
+        "vien": Variant("vien", "e5-vien", files(""), ("researchbook-e5-vien", "1.0.0")),
+        "multi": Variant("multi", "e5-multi", files("onnx/"), ("researchbook-e5-multi", "1.0.0"), hf_fallback=True),
     })
     local_embed._set(failed_at=0.0, phase="idle")
     return tmp_path, blobs
@@ -74,10 +75,51 @@ def test_vien_model_comes_from_npm_package(models, monkeypatch):
     _serve(monkeypatch, _tgz(blobs), seen)
     assert local_embed.active_variant() is None and not local_embed.model_ready()
     assert local_embed.ensure_model("vien")
-    assert seen == [f"https://reg.test/{local_embed.NPM_PACKAGE}/-/{local_embed.NPM_PACKAGE}-{local_embed.NPM_VERSION}.tgz"]
+    assert seen == ["https://reg.test/researchbook-e5-vien/-/researchbook-e5-vien-1.0.0.tgz"]
     assert local_embed.active_variant() == "vien" and (tmp / "e5-vien" / "tokenizer.json").read_bytes() == blobs["tokenizer.json"]
     assert not list((tmp / "e5-vien").glob("*.part")) and not list((tmp / "e5-vien").glob("*.tgz*"))
     assert local_embed.label() == "E5 Small · Việt–Anh (chạy trên máy)"
+
+
+def test_multilingual_model_from_npm_then_hugging_face(models, monkeypatch):
+    """Bộ Đa ngôn ngữ: tải từ npm (ổn định hơn ở Việt Nam); npm lỗi thì tải từng tệp từ Hugging Face."""
+    tmp, blobs = models
+    seen: list = []
+    real = httpx.Client
+    monkeypatch.setenv("RESEARCHBOOK_REGISTRY", "https://reg.test")
+    _serve(monkeypatch, _tgz(blobs), seen)
+    assert local_embed.ensure_model("multi")
+    assert seen == ["https://reg.test/researchbook-e5-multi/-/researchbook-e5-multi-1.0.0.tgz"]
+    shutil.rmtree(tmp / "e5-multi")
+
+    seen.clear()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if "reg.test" in str(request.url):
+            return httpx.Response(503)
+        name = str(request.url).rsplit("/", 1)[-1]
+        return httpx.Response(200, content=blobs[name])
+
+    monkeypatch.setattr(local_embed.httpx, "Client", lambda *a, **kw: real(transport=httpx.MockTransport(handler)))
+    assert local_embed.ensure_model("multi")
+    assert seen[0].startswith("https://reg.test/") and len(seen) == 3
+    assert all("huggingface.co" in u for u in seen[1:])
+    assert (tmp / "e5-multi" / "model_quantized.onnx").read_bytes() == blobs["model_quantized.onnx"]
+
+
+def test_vien_has_no_hugging_face_fallback(models, monkeypatch):
+    tmp, _ = models
+    seen: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(503)
+
+    real = httpx.Client
+    monkeypatch.setattr(local_embed.httpx, "Client", lambda *a, **kw: real(transport=httpx.MockTransport(handler)))
+    assert not local_embed.ensure_model("vien") and len(seen) == 1
+    local_embed._set(failed_at=0.0, phase="idle", message=None)
 
 
 def test_broken_package_is_rejected(models, monkeypatch):

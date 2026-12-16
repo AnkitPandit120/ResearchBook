@@ -72,8 +72,9 @@ class Variant:
 
     id: str                                    # "vien" | "multi"
     dirname: str                               # thư mục trong MODELS_DIR
-    files: dict[str, tuple[str, str, int]]     # tên tệp -> (đường dẫn nguồn, SHA-256, kích thước byte)
-    source: str                                # "hf": từng tệp trên Hugging Face | "npm": một gói .tgz trên npm
+    files: dict[str, tuple[str, str, int]]     # tên tệp -> (đường dẫn trên Hugging Face, SHA-256, kích thước byte)
+    npm: tuple[str, str]                       # gói .tgz trên npm chứa đúng các tệp trên (tên gói, phiên bản)
+    hf_fallback: bool = False                  # npm lỗi thì tải từng tệp từ Hugging Face (chỉ bản gốc có ở đó)
 
     @property
     def size(self) -> int:
@@ -86,22 +87,25 @@ REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78"  # ghim phiên bản: file
 # mảnh chỉ gồm chữ tiếng Việt / tiếng Anh, số, ASCII, vài ký hiệu, và mọi mảnh một ký tự). Văn bản tiếng Việt / tiếng
 # Anh cho vector GIỐNG HỆT bản đầy đủ (đo 12/2026: 300/300 câu hỏi, 298/300 đoạn tài liệu thật - 2 đoạn còn lại có
 # ký tự hiếm, cosine >= 0,9995), nên hai bản dùng chung vector đã lưu. Nhẹ hơn một nửa: tải 45 MB thay vì 135 MB.
+# Cả hai bản đều tải từ npm (ở Việt Nam npm thường ổn định hơn Hugging Face): researchbook-e5-vien (đã cắt từ vựng,
+# scripts/prune_vocab.py) và researchbook-e5-multi (bản gốc, scripts/pack_multi_model.py). Bản gốc còn có ở Hugging
+# Face: npm lỗi thì tải từ đó.
 NPM_PACKAGE = "researchbook-e5-vien"
 NPM_VERSION = "1.0.0"
 REGISTRY = "https://registry.npmjs.org"        # đổi được bằng RESEARCHBOOK_REGISTRY
 VARIANTS: dict[str, Variant] = {
     "vien": Variant("vien", f"{MODEL_NAME}-vien", {
         "model_quantized.onnx": (
-            "package/model_quantized.onnx",
+            "model_quantized.onnx",   # chỉ có trên npm (bản đã cắt từ vựng)
             "06880d42881f51baedd9ab56d0ed2c8b93ac26df7ab72c7bf8e6d9c1f2275790",
             64_183_385,
         ),
         "tokenizer.json": (
-            "package/tokenizer.json",
+            "tokenizer.json",
             "237eaf641e309d2ec32e4c30a775b96d46b45a70cc2a13e0bc12503104a8865c",
             3_830_343,
         ),
-    }, "npm"),
+    }, (NPM_PACKAGE, NPM_VERSION)),
     "multi": Variant("multi", MODEL_NAME, {
         "model_quantized.onnx": (
             "onnx/model_quantized.onnx",
@@ -113,7 +117,7 @@ VARIANTS: dict[str, Variant] = {
             "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
             17_082_730,
         ),
-    }, "hf"),
+    }, ("researchbook-e5-multi", "1.0.0"), hf_fallback=True),
 }
 FILES = VARIANTS["multi"].files          # tên cũ (bản đầy đủ)
 DOWNLOAD_SIZE = VARIANTS["multi"].size
@@ -233,18 +237,14 @@ def ensure_model(variant: str | None = None) -> bool:
         _set(phase="downloading", downloaded=0, total=v.size, message=None)
         try:
             with httpx.Client(timeout=httpx.Timeout(60.0, connect=20.0), follow_redirects=True) as client:
-                if v.source == "npm":
+                try:
                     _download_npm(client, v, d)
-                else:
-                    done_before = 0
-                    for name, (path, sha, size) in v.files.items():
-                        dest = d / name
-                        if dest.is_file() and dest.stat().st_size == size:
-                            done_before += size
-                            continue
-                        _download(client, f"https://huggingface.co/{REPO}/resolve/{REVISION}/{path}",
-                                  dest, sha, size, done_before)
-                        done_before += size
+                except Exception as exc:  # noqa: BLE001
+                    if not v.hf_fallback:
+                        raise
+                    log.warning("Không tải được %s từ npm (%s), thử Hugging Face", v.npm[0], exc)
+                    _set(downloaded=0, total=v.size)
+                    _download_hf(client, v, d)
         except Exception as exc:  # noqa: BLE001 - mất mạng, nguồn tải lỗi...: thử lại sau
             log.warning("Không tải được model nhúng chạy trên máy (%s): %s", v.id, exc)
             _set(phase="error", failed_at=time.time(),
@@ -256,17 +256,29 @@ def ensure_model(variant: str | None = None) -> bool:
         return True
 
 
+def _download_hf(client: httpx.Client, v: Variant, d: Path) -> None:
+    done_before = 0
+    for name, (path, sha, size) in v.files.items():
+        dest = d / name
+        if dest.is_file() and dest.stat().st_size == size:
+            done_before += size
+            continue
+        _download(client, f"https://huggingface.co/{REPO}/resolve/{REVISION}/{path}", dest, sha, size, done_before)
+        done_before += size
+
+
 def _download_npm(client: httpx.Client, v: Variant, d: Path) -> None:
     """Tải gói .tgz trên npm rồi lấy đúng các tệp đã ghim (kiểm tra kích thước + SHA-256 từng tệp)."""
     import tarfile
 
+    package, version = v.npm
     base = (os.environ.get("RESEARCHBOOK_REGISTRY") or REGISTRY).rstrip("/")
-    url = f"{base}/{NPM_PACKAGE}/-/{NPM_PACKAGE}-{NPM_VERSION}.tgz"
+    url = f"{base}/{package}/-/{package}-{version}.tgz"
     tgz = d / "package.tgz.part"
     try:
         with client.stream("GET", url) as resp:
             if resp.status_code != 200:
-                raise LocalEmbedError(f"HTTP {resp.status_code} khi tải {NPM_PACKAGE}")
+                raise LocalEmbedError(f"HTTP {resp.status_code} khi tải {package}")
             total = int(resp.headers.get("content-length") or 0)
             if total:
                 _set(total=total)
@@ -278,7 +290,7 @@ def _download_npm(client: httpx.Client, v: Variant, d: Path) -> None:
                     if got > v.size + (64 << 20):
                         raise LocalEmbedError("gói mô hình lớn bất thường")
                     _set(downloaded=got)
-        wanted = {path: (name, sha, size) for name, (path, sha, size) in v.files.items()}
+        wanted = {f"package/{name}": (name, sha, size) for name, (_, sha, size) in v.files.items()}
         with tarfile.open(tgz, "r:gz") as tar:
             for member in tar:
                 if member.name not in wanted:

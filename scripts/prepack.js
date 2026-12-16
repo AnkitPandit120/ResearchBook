@@ -3,7 +3,9 @@
  * Chạy tự động trước `npm pack` / `npm publish` (package.json -> scripts.prepack):
  *   1. phiên bản trong package.json phải khớp backend/app/__init__.py (vd. "1.8.0" <-> "1.8");
  *   2. build lại giao diện (frontend/dist) - gói npm dùng bản build sẵn, người dùng không cần build;
- *   3. xoá __pycache__ trong backend/app để không lọt vào gói.
+ *   3. xoá __pycache__ trong backend/app để không lọt vào gói;
+ *   4. bin/rsbook.js xuống dòng kiểu LF: trên Mac / Linux dòng "#!/usr/bin/env node" có \r là không chạy được
+ *      (git trên Windows có thể đổi sang CRLF khi checkout).
  */
 "use strict";
 
@@ -48,5 +50,12 @@ if (!fs.existsSync(path.join(frontend, "dist", "index.html"))) {
     else clean(p);
   }
 })(path.join(ROOT, "backend", "app"));
+
+const cli = path.join(ROOT, "bin", "rsbook.js");
+const cliText = fs.readFileSync(cli, "utf8");
+if (cliText.includes("\r")) {
+  fs.writeFileSync(cli, cliText.replace(/\r\n/g, "\n"));
+  console.log("bin/rsbook.js: đã đổi xuống dòng CRLF -> LF (cho Mac / Linux).");
+}
 
 console.log(`researchbook ${pkg.version}: sẵn sàng đóng gói.`);

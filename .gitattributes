@@ -1,0 +1,3 @@
+# Lệnh rsbook chạy trên Mac / Linux: dòng #! phải kết thúc bằng LF (không có \r).
+bin/*.js text eol=lf
+*.sh text eol=lf

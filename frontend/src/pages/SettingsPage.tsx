@@ -1,11 +1,13 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, BrainCircuit, Info, KeyRound, PackagePlus, PiggyBank } from "lucide-react";
+import { ArrowLeft, BrainCircuit, Info, KeyRound, PackagePlus, PiggyBank, Smartphone } from "lucide-react";
 import { ThemeToggle } from "../components/common/ThemeToggle";
 import { AboutPanel } from "../components/settings/AboutPanel";
 import { AddonsPanel } from "../components/settings/AddonsPanel";
 import { AIProvidersPanel } from "../components/settings/AIProvidersPanel";
 import { EmbeddingPanel } from "../components/settings/EmbeddingPanel";
+import { RemotePanel } from "../components/settings/RemotePanel";
+import { useRemoteView } from "../components/remote/RemoteLoginGate";
 import { UsageBackupPanel } from "../components/settings/UsageBackupPanel";
 
 const TABS = [
@@ -13,15 +15,17 @@ const TABS = [
   { key: "embedding", label: "Đọc hiểu nguồn", icon: BrainCircuit },
   { key: "usage", label: "Chi phí & sao lưu", icon: PiggyBank },
   { key: "addons", label: "Bộ cài", icon: PackagePlus },
+  { key: "remote", label: "Điện thoại", icon: Smartphone },
   { key: "about", label: "Giới thiệu", icon: Info },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-/** Trang Cài đặt (biểu tượng bánh răng): AI & API key, Đọc hiểu nguồn, Chi phí & sao lưu, Bộ cài, Giới thiệu. */
+/** Trang Cài đặt (biểu tượng bánh răng): AI & API key, Đọc hiểu nguồn, Chi phí & sao lưu, Bộ cài, Điện thoại, Giới thiệu. */
 export default function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const remoteView = useRemoteView();
   const requested = params.get("tab");
   const tab: TabKey = TABS.some((t) => t.key === requested) ? (requested as TabKey) : "ai";
 
@@ -83,6 +87,12 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
+        {remoteView && (
+          <p className="mb-4 rounded-xl border border-line bg-subtle/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-fg-2">
+            Đang mở từ thiết bị khác: chỉ xem được cài đặt. Đổi API key, sao lưu, Bộ cài, cập nhật… làm trên máy tính chạy
+            ResearchBook.
+          </p>
+        )}
         <div role="tabpanel">
           {tab === "ai" ? (
             <AIProvidersPanel />
@@ -92,6 +102,8 @@ export default function SettingsPage() {
             <UsageBackupPanel />
           ) : tab === "addons" ? (
             <AddonsPanel />
+          ) : tab === "remote" ? (
+            <RemotePanel />
           ) : (
             <AboutPanel />
           )}

@@ -11,6 +11,7 @@ import { ErrorState, Spinner } from "../common/Status";
 import { Button, toast } from "../common/ui";
 import { numberFmt } from "../../i18n/vi";
 import { formatUsd } from "../../lib/cost";
+import { useRemoteView } from "../remote/RemoteLoginGate";
 
 const KIND_LABEL: Record<string, string> = {
   chat: "Chat",
@@ -31,6 +32,7 @@ const USAGE_STALE = 30_000;
 
 /** Tab "Chi phí & sao lưu" trong trang Cài đặt. */
 export function UsageBackupPanel() {
+  const remoteView = useRemoteView();
   const qc = useQueryClient();
   const [range, setRange] = useState<UsageRange>(30);
   // Giữ dữ liệu cũ trên màn hình trong lúc tải khoảng mới: không nháy trắng, không nhảy trang.
@@ -73,7 +75,7 @@ export function UsageBackupPanel() {
           loading={usage.isPlaceholderData}
         />
       )}
-      <BackupSection />
+      {!remoteView && <BackupSection />}
     </div>
   );
 }

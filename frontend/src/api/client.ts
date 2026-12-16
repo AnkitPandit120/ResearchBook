@@ -19,6 +19,8 @@ import type {
   UploadResult,
   BackupInfo,
   Onboarding,
+  RemoteSession,
+  RemoteStatus,
   WhatsNew,
   BudgetStatus,
   BudgetUpdate,
@@ -44,6 +46,9 @@ import type {
   RetrievalMode,
 } from "./types";
 import { LOCKED_EVENT, UNLOCK_HEADER, unlockHeaderValue, withUnlock } from "../lib/unlock";
+
+/** Mở từ điện thoại mà phiên đăng nhập hết hạn / bị thu hồi: hiện lại màn hình đăng nhập (RemoteLoginGate). */
+export const REMOTE_LOGIN_EVENT = "rb-remote-login";
 
 export class ApiError extends Error {
   status: number;
@@ -100,6 +105,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const data = await res.json();
       if (typeof data?.detail === "string") message = data.detail;
       reportLocked(res.status, data);
+      if (res.status === 401 && data?.code === "remote_login") window.dispatchEvent(new CustomEvent(REMOTE_LOGIN_EVENT));
     } catch {
       /* phản hồi không phải JSON */
     }
@@ -115,6 +121,16 @@ export const api = {
   systemStatus: (fresh = false) => request<SystemStatus>(`/system${fresh ? "?fresh=true" : ""}`),
   shutdownApp: () => request<SystemAction>("/system/shutdown", { method: "POST" }),
   updateApp: () => request<SystemAction>("/system/update", { method: "POST" }),
+  remoteSession: () => request<RemoteSession>("/remote/session"),
+  remoteLogin: (password: string) =>
+    request<RemoteSession>("/remote/login", { method: "POST", body: JSON.stringify({ password }) }),
+  remoteLogout: () => request<RemoteSession>("/remote/logout", { method: "POST" }),
+  remoteStatus: () => request<RemoteStatus>("/remote"),
+  updateRemote: (body: { enabled?: boolean; password?: string }) =>
+    request<RemoteStatus>("/remote", { method: "PUT", body: JSON.stringify(body) }),
+  logoutRemoteDevice: (id: string) =>
+    request<RemoteStatus>(`/remote/sessions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  logoutAllRemoteDevices: () => request<RemoteStatus>("/remote/sessions", { method: "DELETE" }),
   whatsNew: () => request<WhatsNew>("/whatsnew"),
   /** versions = null: tất cả. */
   readNotes: (versions: string[] | null) =>

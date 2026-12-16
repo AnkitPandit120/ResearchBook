@@ -1,5 +1,5 @@
 // Đọc luồng SSE từ một request POST (EventSource chỉ hỗ trợ GET nên dùng fetch + stream).
-import { ApiError, reportLocked, unlockHeaders } from "./client";
+import { ApiError, REMOTE_LOGIN_EVENT, reportLocked, unlockHeaders } from "./client";
 import type { ChatEvent } from "./types";
 
 type AnyEvent = { type: string };
@@ -27,6 +27,7 @@ export async function* postSSE<E extends AnyEvent = ChatEvent>(
       const data = await res.json();
       if (typeof data?.detail === "string") message = data.detail;
       reportLocked(res.status, data);
+      if (res.status === 401 && data?.code === "remote_login") window.dispatchEvent(new CustomEvent(REMOTE_LOGIN_EVENT));
     } catch {
       /* không phải JSON */
     }

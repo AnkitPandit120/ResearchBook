@@ -2,6 +2,8 @@
 # Installed automatically by start.bat (skipped when EMBEDDING_PROVIDER is off/gemini/openai).
 # ASCII only (see requirements.txt). The model itself (~130 MB) is downloaded once at runtime
 # into backend/.models/ and verified with SHA-256.
-onnxruntime>=1.20,<2.0
+onnxruntime>=1.20,<2.0; sys_platform != "darwin" or platform_machine != "x86_64"
+# Mac chip Intel: onnxruntime 1.23.x is the last release with wheels for it
+onnxruntime>=1.20,<1.24; sys_platform == "darwin" and platform_machine == "x86_64"
 tokenizers>=0.20,<1.0
 numpy>=1.26,<3.0

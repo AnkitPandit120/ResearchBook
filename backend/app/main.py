@@ -24,11 +24,15 @@ from .routers import settings as settings_router
 from .routers import addons as addons_router
 from .routers import system as system_router
 from .routers import whatsnew as whatsnew_router
+from .routers import remote as remote_router
 from .schemas import Health
 from .security import LocalOnlyMiddleware
-from .services import ingestion, system
+from .services import ingestion, report, system
 from .services.notebook_lock import NotebookLockMiddleware
 
+
+# Giữ nhật ký gần đây trong bộ nhớ cho tệp báo lỗi (Cài đặt → Giới thiệu), mọi cách chạy.
+report.install_log_buffer()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -56,9 +60,14 @@ async def lifespan(app: FastAPI):
     from .retrieval.embedding import embed_in_background
 
     embed_in_background()
+    # Đã bật "Mở từ điện thoại": mở cổng HTTPS cho điện thoại (services/remote_server.py).
+    from .services import remote_server
+
+    await remote_server.start(app)
     try:
         yield
     finally:
+        await remote_server.stop()
         ingestion.stop()
         from .providers.registry import _registry
 
@@ -144,6 +153,7 @@ app.include_router(settings_router.router, prefix="/api")
 app.include_router(system_router.router, prefix="/api")
 app.include_router(addons_router.router, prefix="/api")
 app.include_router(whatsnew_router.router, prefix="/api")
+app.include_router(remote_router.router, prefix="/api")
 
 
 # ----- Phục vụ frontend đã build (frontend/dist) -----

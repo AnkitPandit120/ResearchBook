@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+import sqlite3
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
+
+from ..db import get_db
 
 from ..schemas import SystemAction, SystemStatus
-from ..services import system
+from ..services import report, system
 
 router = APIRouter(tags=["system"])
 
@@ -38,3 +43,10 @@ def update():
     except system.ControlError as exc:
         raise HTTPException(409, str(exc)) from exc
     return SystemAction(action=action, message=message, instance=system.INSTANCE)
+
+@router.get("/system/report")
+def bug_report(conn: sqlite3.Connection = Depends(get_db)):
+    """Tệp báo lỗi (.txt): phiên bản, cấu hình, tình trạng, nhật ký gần đây - đã xoá key / mật khẩu (services/report.py)."""
+    return Response(report.build(conn), media_type="text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{report.filename()}"',
+                             "Cache-Control": "no-store"})

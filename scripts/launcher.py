@@ -408,5 +408,18 @@ def main() -> None:
         say(f"Một tiến trình đã thoát với mã lỗi {codes}.")
 
 
+def _stop_on_sigterm() -> None:
+    """Mac / Linux: rsbook dừng launcher bằng SIGTERM. Mặc định Python thoát ngay, bỏ lại máy chủ con đang chạy (giữ
+    cổng); đổi thành như Ctrl+C để khối finally dừng êm cả máy chủ."""
+    import signal
+
+    def handler(signum, frame):  # noqa: ARG001
+        raise KeyboardInterrupt
+
+    if not IS_WIN:
+        signal.signal(signal.SIGTERM, handler)
+
+
 if __name__ == "__main__":
+    _stop_on_sigterm()
     main()

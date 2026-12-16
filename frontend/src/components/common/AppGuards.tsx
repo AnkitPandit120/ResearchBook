@@ -44,6 +44,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
               Về danh sách notebook
             </a>
           </div>
+          <p className="mt-4 text-xs text-fg-3">
+            Lỗi lặp lại?{" "}
+            <a href="/api/system/report" download className="font-medium text-accent-text underline">
+              Tải tệp báo lỗi
+            </a>{" "}
+            (không có tài liệu hay API key) rồi gửi cho người hỗ trợ bạn.
+          </p>
         </div>
       </div>
     );

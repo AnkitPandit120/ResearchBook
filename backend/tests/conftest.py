@@ -19,6 +19,7 @@ for _k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_AP
     os.environ[_k] = ""
 os.environ["EMBEDDING_PROVIDER"] = "off"
 os.environ["RESEARCHBOOK_NO_CLEANUP"] = "1"
+os.environ["RESEARCHBOOK_REMOTE_BIND"] = "127.0.0.1"  # cổng cho điện thoại khi test: không mở ra mạng (tường lửa)
 # Thư mục mô hình đọc hiểu do test chỉ định: app không bao giờ xoá / ghi vào thư mục mô hình thật của máy.
 os.environ.setdefault("LOCAL_EMBED_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                                       ".models", "multilingual-e5-small"))  # không dọn rác "sau cập nhật" trên môi trường thật khi chạy test

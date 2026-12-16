@@ -9,7 +9,7 @@
 
 ## Cài nhanh
 
-Cần **Node.js 18 trở lên** (tải bản LTS tại https://nodejs.org). Không cần cài Python: ResearchBook tự tải bản Python riêng ở lần chạy đầu.
+Cần **Node.js 18 trở lên** (tải bản LTS tại https://nodejs.org, hoặc gõ `winget install OpenJS.NodeJS.LTS` trong Command Prompt rồi mở cửa sổ mới). Không cần cài Python: ResearchBook tự tải bản Python riêng ở lần chạy đầu. Chạy được trên **Windows, Mac và Linux** (xem [Mac / Linux](#mac--linux) bên dưới).
 
 Mở **Command Prompt** (bấm phím Windows, gõ `cmd`, Enter) rồi gõ:
 
@@ -28,11 +28,20 @@ Lần đầu `rsbook` tự tải Python và thư viện (khoảng 30 giây – v
 | `rsbook status` | Đang chạy không, phiên bản, dung lượng dữ liệu, có bản mới không |
 | `rsbook update` | Cập nhật lên bản mới nhất |
 | `rsbook uninstall` | Xoá **toàn bộ** dữ liệu (sổ tay, ghi chú, API key, bộ cài thêm) rồi gỡ chương trình. Hỏi xác nhận (gõ `XOA`) trước khi xoá |
+| `rsbook report` | Tạo **tệp báo lỗi** (.txt, trên Desktop) để gửi người hỗ trợ: phiên bản, cấu hình, nhật ký gần đây; tự xoá API key, không có nội dung tài liệu. Dùng được cả khi ResearchBook không mở được |
 
 - **Dữ liệu** nằm trong `%USERPROFILE%\.researchbook` (đổi bằng biến môi trường `RESEARCHBOOK_HOME`): cấu hình và key (`.env`), sổ tay (`data\`), Python riêng, bộ cài thêm, nhật ký (`logs\`). Cập nhật hay gỡ chương trình bằng npm không đụng tới thư mục này; chỉ `rsbook uninstall` mới xoá.
 - **Bản mới**: khi có bản mới trên npm, góc dưới bên trái giao diện hiện **Cập nhật**. Bấm vào: ResearchBook tải bản mới, tự khởi động lại và trang tự tải lại; sổ tay và cài đặt giữ nguyên. Hoặc gõ `rsbook update`. Ngay trước khi bản mới chạy lần đầu, ResearchBook **tự sao lưu dữ liệu sổ tay** (xem [Sao lưu](#sao-lưu-và-khôi-phục)); thay đổi của từng bản xem ở biểu tượng chuông **Có gì mới** trên trang đầu (đánh dấu đã đọc hoặc xoá từng thông báo). Sau mỗi lần cập nhật, ResearchBook tự dọn rác của bản cũ (thư viện không còn dùng, phần thừa của bộ cài thêm, thư mục tạm) và nén cơ sở dữ liệu khi có nhiều chỗ trống, để dung lượng không phình dần.
-- **Bộ cài** (Cài đặt → Bộ cài): các phần nặng, tuỳ chọn, mỗi mục ghi rõ dung lượng; cần thì bấm **Tải về**, không dùng nữa thì **Gỡ** để lấy lại chỗ trống. Bộ đọc hiểu chạy trên máy (AI hiểu nghĩa câu hỏi ngay trên máy, miễn phí, tài liệu không rời khỏi máy) có hai bản, chỉ cần một: **Việt–Anh** (tải ~70 MB, chiếm ~150 MB; đủ cho tài liệu tiếng Việt / tiếng Anh) và **Đa ngôn ngữ** (tải ~160 MB, chiếm ~215 MB; cho cả tài liệu tiếng Trung, Nhật, Hàn, Nga… kể cả khi hỏi bằng tiếng Việt). Hai bản cho kết quả giống hệt nhau với tiếng Việt / tiếng Anh nên chuyển qua lại không phải đọc lại; lên bản Đa ngôn ngữ thì chỉ đọc lại các đoạn có chữ nước ngoài. ResearchBook tự nhận ra tài liệu có chữ nước ngoài và gợi ý bản phù hợp (ở Bộ cài và trong bảng chọn bộ đọc hiểu của sổ tay). Chưa cài thì vẫn tìm theo từ khoá, hoặc chọn bộ đọc hiểu của một hãng AI.
+- **Bộ cài** (Cài đặt → Bộ cài): các phần nặng, tuỳ chọn, mỗi mục ghi rõ dung lượng; cần thì bấm **Tải về**, không dùng nữa thì **Gỡ** để lấy lại chỗ trống. Bộ đọc hiểu chạy trên máy (AI hiểu nghĩa câu hỏi ngay trên máy, miễn phí, tài liệu không rời khỏi máy) có hai bản, chỉ cần một: **Việt–Anh** (tải ~70 MB, chiếm ~150 MB; đủ cho tài liệu tiếng Việt / tiếng Anh) và **Đa ngôn ngữ** (tải ~110 MB, chiếm ~215 MB; cho cả tài liệu tiếng Trung, Nhật, Hàn, Nga… kể cả khi hỏi bằng tiếng Việt). Hai bản cho kết quả giống hệt nhau với tiếng Việt / tiếng Anh nên chuyển qua lại không phải đọc lại; lên bản Đa ngôn ngữ thì chỉ đọc lại các đoạn có chữ nước ngoài. ResearchBook tự nhận ra tài liệu có chữ nước ngoài và gợi ý bản phù hợp (ở Bộ cài và trong bảng chọn bộ đọc hiểu của sổ tay). Chưa cài thì vẫn tìm theo từ khoá, hoặc chọn bộ đọc hiểu của một hãng AI.
+- **Mở từ điện thoại** (cùng WiFi, có mật khẩu): xem [Mở từ điện thoại](#mở-từ-điện-thoại-cùng-wifi).
 - Chưa có key AI nào thì làm tiếp từ [Bước 3](#bước-3-lấy-ít-nhất-một-api-key) và [Bước 5](#bước-5-nhập-api-key-ngay-trên-web) bên dưới (key nhập ngay trên web).
+
+### Mac / Linux
+
+1. Cài Node.js 18+: Mac `brew install node` (Homebrew) hoặc bản cài ở nodejs.org; Linux nên dùng [nvm](https://github.com/nvm-sh/nvm) (`nvm install --lts`) hoặc gói Node của bản phân phối.
+2. Mở **Terminal**, gõ `npm i -g researchbook` rồi `rsbook`. Mọi thứ khác giống Windows (dữ liệu ở `~/.researchbook`).
+3. Báo lỗi `EACCES` (không có quyền) khi cài / cập nhật: Node đang cài cho cả máy. Gõ `sudo npm i -g researchbook`, hoặc cài Node bằng nvm / Homebrew để khỏi cần `sudo`.
+4. Bộ đọc hiểu chạy trên máy cài được trên Mac (chip Apple và Intel) và Linux 64-bit (x86_64, ARM).
 
 **Mục lục:** [Cài nhanh](#cài-nhanh) · [1. Cài đặt](#1-cài-đặt-trên-windows-từng-bước) · [2. Sử dụng](#2-sử-dụng) · [3. Chi phí API](#3-kiểm-soát-chi-phí-api) · [4. Cấu hình](#4-cấu-hình) · [5. Bảo mật](#5-bảo-mật) · [6. Xử lý sự cố](#6-xử-lý-sự-cố) · [7. Lỗi đã biết](#7-lỗi-đã-biết-và-giới-hạn) · [8. Việc nên làm tiếp](#8-việc-nên-làm-tiếp) · [9. Cho người phát triển](#9-dành-cho-người-phát-triển)
 
@@ -280,6 +289,19 @@ Bấm nút giao diện ở góc trên bên phải, chọn **Sáng**, **Tối** h
 
 ---
 
+### Mở từ điện thoại (cùng WiFi)
+
+Dùng ResearchBook của máy tính ngay trên điện thoại / máy tính bảng trong cùng mạng WiFi.
+
+1. Trên máy tính: **Cài đặt → Điện thoại**, đặt mật khẩu (ít nhất 8 ký tự, nên 12 trở lên) → bật. Cổng cho điện thoại mở ngay, không cần khởi động lại.
+2. Trên điện thoại (cùng WiFi): quét **mã QR** hiện trong tab đó, hoặc gõ địa chỉ dạng `https://192.168.1.5:8443`.
+3. Lần đầu trình duyệt báo *"Kết nối không riêng tư"* vì chứng chỉ do ResearchBook tự tạo: bấm **Nâng cao → Tiếp tục** (Safari: *Hiển thị chi tiết → truy cập trang web*). Kết nối vẫn được mã hoá; dấu vân tay chứng chỉ hiện trong tab Điện thoại để đối chiếu.
+4. Nhập mật khẩu. Phiên đăng nhập giữ 30 ngày; tab Điện thoại trên máy tính liệt kê thiết bị đã đăng nhập, có nút **Đăng xuất** từng thiết bị / tất cả.
+
+- Windows hỏi cho phép truy cập mạng ở lần bật đầu tiên: bấm **Cho phép**, và đặt WiFi nhà là mạng *Riêng tư*. Mac: bấm *Cho phép* khi được hỏi về kết nối đến.
+- Trên điện thoại dùng được notebook, nguồn, chat, Studio, ghi chú; **không** xem / đổi được API key, sao lưu, Bộ cài, cập nhật, tắt ResearchBook hay cài đặt điện thoại (chỉ làm trên máy tính).
+- Máy tính phải đang bật và đang chạy ResearchBook. Không mở cổng này ra Internet (không đặt chuyển cổng trên modem / router).
+
 ## 3. Kiểm soát chi phí API
 
 ### Ngân sách ngày / tháng
@@ -415,7 +437,7 @@ Model không cho tắt suy luận (Claude Opus 5.5 / Fable 5.2, GPT-6.2 Sol / As
 ResearchBook là ứng dụng **một người dùng, chạy trên máy cá nhân**, không có đăng nhập. Các biện pháp đã có:
 
 - **API key chỉ ở backend.** Key đọc từ `backend\.env` (trang Cài đặt ghi vào đúng file này); không API nào trả key về (chỉ 4 ký tự cuối), thông báo lỗi tự che key, `.env` không được phục vụ qua web. Trình duyệt chỉ nói chuyện với server cục bộ, server mới gọi hãng AI.
-- **Chỉ nghe trên 127.0.0.1**: máy khác trong mạng không truy cập được.
+- **Chỉ nghe trên 127.0.0.1**: máy khác trong mạng không truy cập được (trừ khi bật **Mở từ điện thoại**, xem dưới).
 - **Chống trang web lạ gọi vào app** (CSRF, DNS rebinding): server chỉ chấp nhận request có `Host` là `127.0.0.1` / `localhost` và từ chối request ghi dữ liệu đến từ trang web khác. Giới hạn 10 MB cho body JSON.
 - **Kiểm tra file tải lên**: giới hạn dung lượng và số file; kiểm tra phần mở rộng **và** nội dung thật (file `.exe` đổi tên thành `.pdf` bị từ chối); tên file được làm sạch và file được lưu bằng mã ngẫu nhiên, nên tên kiểu `..\..\Windows\x.pdf` không thể ghi ra ngoài thư mục dữ liệu.
 - **Chống path traversal** khi phục vụ giao diện và khi đọc/xoá file nguồn.
@@ -424,7 +446,15 @@ ResearchBook là ứng dụng **một người dùng, chạy trên máy cá nhâ
 - Header bảo mật: CSP chặn script lạ, không cho nhúng trong iframe, `nosniff`, `no-referrer`.
 - **Mật khẩu notebook** (không bắt buộc): lưu dạng mã băm PBKDF2-SHA256 có muối (600.000 vòng), không lưu mật khẩu gốc. Nhập đúng thì máy chủ cấp một vé mở khoá ngẫu nhiên (chỉ nằm trong bộ nhớ máy chủ, hết hạn sau 12 giờ không dùng, mất khi tắt máy chủ). Một middleware chặn mọi API của notebook đang khoá khi thiếu vé (mã 423). Sai 5 lần liên tiếp thì phải chờ 30 giây. Đây là khoá truy cập, **không mã hoá** dữ liệu trên ổ đĩa.
 
-**Nếu muốn dùng từ máy khác trong mạng** (không khuyến nghị): đặt `HOST=0.0.0.0` và `ALLOWED_HOSTS=<tên-máy-hoặc-IP>`. Khi đó **bất kỳ ai trong mạng đều dùng được app và tiêu tiền API của bạn**, vì không có đăng nhập. Tuyệt đối không mở cổng ra Internet.
+**Mở từ điện thoại** (tắt sẵn, bật ở Cài đặt → Điện thoại) mở thêm một cổng riêng (mặc định 8443), máy tính vẫn dùng `http://127.0.0.1` như cũ:
+- Chỉ HTTPS (chứng chỉ ECDSA tự tạo, lưu ở `data\remote\`, tự tạo lại khi đổi IP / sắp hết hạn) nên người cùng WiFi không đọc được mật khẩu hay nội dung.
+- Chỉ nhận máy trong mạng nội bộ (10.x, 172.16–31.x, 192.168.x, link-local, IPv6 nội bộ); `Host` phải là IP nội bộ hoặc tên máy (chống DNS rebinding); không tin header `X-Forwarded-For`.
+- Mọi `/api` cần đăng nhập; giao diện tải được để hiện màn hình nhập mật khẩu (không chứa dữ liệu). Request ghi dữ liệu phải có `Origin` đúng địa chỉ đó (chống CSRF).
+- Mật khẩu băm **scrypt** có muối; đoán sai: khoá theo máy (5 lần → chờ 30 giây, gấp đôi mỗi lần, tối đa 15 phút) và khoá chung (30 lần sai trong 10 phút từ mọi máy → khoá 10 phút).
+- Phiên: vé ngẫu nhiên 256 bit trong cookie `HttpOnly` + `Secure` + `SameSite=Strict`, hạn 30 ngày; database chỉ giữ mã băm SHA-256 của vé. Đổi mật khẩu / tắt tính năng / "Đăng xuất tất cả" huỷ mọi phiên.
+- Từ điện thoại không làm được: API key, sao lưu toàn bộ, tệp báo lỗi, Bộ cài, cập nhật / tắt, ngân sách, cài đặt điện thoại; không có `/docs`, `/openapi.json`.
+
+**Nếu muốn dùng từ máy khác trong mạng theo cách cũ** (không khuyến nghị, dùng **Mở từ điện thoại** thay thế): đặt `HOST=0.0.0.0` và `ALLOWED_HOSTS=<tên-máy-hoặc-IP>`. Khi đó **bất kỳ ai trong mạng đều dùng được app và tiêu tiền API của bạn**, vì không có đăng nhập. Tuyệt đối không mở cổng ra Internet.
 
 **Lưu ý khi dùng script/curl**: request ghi dữ liệu không có header `Origin` (curl, Python) vẫn được chấp nhận; request có `Origin` khác app sẽ bị từ chối với mã 403.
 
@@ -448,6 +478,8 @@ ResearchBook là ứng dụng **một người dùng, chạy trên máy cá nhâ
 | Groq báo "lớn hơn giới hạn token mỗi phút" | Gói miễn phí của Groq chỉ cho 8.000 token/phút. Tắt bớt nguồn, chọn "Chỉ đoạn liên quan", hoặc dùng hãng khác |
 | Trang web báo lỗi 403 / không lấy được nội dung | Trang chặn công cụ tự động (vd. Wikipedia) hoặc cần JavaScript. Sao chép nội dung và dùng "Dán văn bản" |
 | Giao diện cũ sau khi cập nhật | `start.bat --rebuild`, rồi `Ctrl+F5` trong trình duyệt |
+| Điện thoại không mở được địa chỉ trong Cài đặt → Điện thoại | Điện thoại và máy tính phải cùng WiFi (không dùng 4G); cho phép python trong tường lửa Windows (mạng *Riêng tư*); WiFi công cộng / khách thường chặn các máy nhìn thấy nhau |
+| Lỗi lạ, cần người khác xem giúp | Cài đặt → Giới thiệu → **Tạo tệp báo lỗi** (hoặc gõ `rsbook report`), gửi tệp .txt đó. Tệp không có tài liệu hay API key |
 | Muốn xem tài liệu API | http://127.0.0.1:8000/docs |
 | Gọi API bằng PowerShell bị lỗi font tiếng Việt | Gửi body dạng byte UTF-8: `-Body ([Text.Encoding]::UTF8.GetBytes($json)) -ContentType "application/json; charset=utf-8"` |
 
@@ -526,8 +558,10 @@ backend/
     ingest/             pdf, word, office (pptx/xlsx), text, url (chặn SSRF), ocr (AI đọc chữ)
     services/           chunker, ingestion (xử lý nền), vi_text, budget (nhật ký chi phí, ngân sách),
                         backup (sao lưu, tự sao lưu trước khi cập nhật, xuất/nhập notebook), whatsnew (Có gì mới,
-                        hướng dẫn lần đầu), tokencal (hiệu chỉnh ước tính token theo hãng), uvtool, addons, cleanup
+                        hướng dẫn lần đầu), tokencal (hiệu chỉnh ước tính token theo hãng), uvtool, addons, cleanup,
+                        remote + remote_server (mở từ điện thoại), report (tệp báo lỗi)
     changelog.py        nhật ký phiên bản cho mục Có gì mới
+    remote_gate.py      cổng bảo vệ cho truy cập từ điện thoại (mạng nội bộ, Host, Origin, đăng nhập, quyền)
     retrieval/          retrieve(): FTS5 tiếng Việt + embedding (embedding.py), gửi toàn bộ / tìm kiếm, RRF,
                         đọc trọn chương / mục (focus.py), xếp hạng lại (rerank.py)
     providers/          gemini, openai, anthropic, openai_compat (deepseek, groq),
@@ -549,8 +583,10 @@ Người dùng cài bằng `npm i -g researchbook` (lệnh `rsbook`, mã trong `
 
 1. Đổi phiên bản ở **hai** chỗ cho khớp: `backend/app/__init__.py` (`__version__ = "1.9"`) và `package.json` (`"version": "1.9.0"`). Thêm một mục cho bản mới ở **đầu** `backend/app/changelog.py` (câu ngắn viết cho người dùng): mục này hiện trong **Có gì mới** của người đã cập nhật.
 2. Thử trên máy trước khi phát hành: ở thư mục gốc gõ `npm i -g .` rồi `rsbook`. Lệnh này tạo liên kết tới thư mục mã nguồn (chạy thẳng mã đang có, nhớ build giao diện trước), dữ liệu thử nằm ở `%USERPROFILE%\.researchbook`. Thử xong gõ `rsbook uninstall`: xoá dữ liệu thử và liên kết, thư mục mã nguồn giữ nguyên. Muốn thử đúng y gói sẽ phát hành thì dùng `npm pack` rồi `npm i -g .\researchbook-1.9.0.tgz`.
-3. Phát hành: `npm login` (một lần), rồi `npm publish` ở thư mục gốc. Gói mô hình **Việt–Anh** là gói npm riêng `researchbook-e5-vien` (thư mục `packages/researchbook-e5-vien`); chỉ cần phát hành lại khi đổi mô hình: chạy `uv run --no-project --with onnx --with numpy python scripts/prune_vocab.py backend/.models/multilingual-e5-small packages/researchbook-e5-vien`, đổi `NPM_VERSION` và mã SHA-256 trong `backend/app/retrieval/local_embed.py` theo `manifest.json`, rồi `npm publish` trong thư mục gói. Trước khi đóng gói, `scripts/prepack.js` tự kiểm tra hai phiên bản khớp, build lại giao diện và dọn `__pycache__`.
+3. Phát hành: `npm login` (một lần), rồi `npm publish` ở thư mục gốc. Gói mô hình **Đa ngôn ngữ** là gói npm riêng `researchbook-e5-multi` (thư mục `packages/researchbook-e5-multi`, bản gốc không sửa, ~82 MB nén): chuẩn bị bằng `backend\.venv\Scripts\python scripts\pack_multi_model.py backend\.models\multilingual-e5-small` rồi `npm publish` trong thư mục gói; npm lỗi thì app tự tải từ Hugging Face. Gói mô hình **Việt–Anh** là gói npm riêng `researchbook-e5-vien` (thư mục `packages/researchbook-e5-vien`); chỉ cần phát hành lại khi đổi mô hình: chạy `uv run --no-project --with onnx --with numpy python scripts/prune_vocab.py backend/.models/multilingual-e5-small packages/researchbook-e5-vien`, đổi `NPM_VERSION` và mã SHA-256 trong `backend/app/retrieval/local_embed.py` theo `manifest.json`, rồi `npm publish` trong thư mục gói. Trước khi đóng gói, `scripts/prepack.js` tự kiểm tra hai phiên bản khớp, build lại giao diện và dọn `__pycache__`.
 4. Máy người dùng hỏi npm ~6 giờ một lần (hoặc ngay khi rê chuột vào số phiên bản ở góc dưới trái): thấy bản mới thì hiện nút **Cập nhật bản mới**; bấm là `rsbook` tự cài bản mới bằng npm rồi chạy lại. Dữ liệu ở `~/.researchbook` không bị đụng tới; migration database tự chạy khi khởi động.
+
+Thử cài thật trên Linux, Mac (chip Apple) và Windows: workflow `.github/workflows/install-test.yml` (tab **Actions** trên GitHub → *Run workflow*, hoặc tự chạy khi đẩy tag `v*`): đóng gói, `npm i -g`, chạy `rsbook`, cài Bộ đọc hiểu Việt–Anh, `rsbook report`, tắt.
 
 Thử luồng cập nhật mà không phát hành thật: đặt `RESEARCHBOOK_REGISTRY` (registry trả `{"version": ...}` ở `/researchbook/latest`) và `RESEARCHBOOK_UPDATE_SPEC` (đường dẫn tệp `.tgz` bản mới).
 

@@ -7,6 +7,7 @@
  *   rsbook status          đang chạy không, phiên bản, thư mục dữ liệu
  *   rsbook update          cập nhật lên bản mới nhất
  *   rsbook uninstall       xoá TOÀN BỘ dữ liệu (sổ tay, API key, bộ cài thêm) rồi gỡ chương trình
+ *   rsbook report          tạo tệp báo lỗi (phiên bản, nhật ký - đã xoá key) để gửi người hỗ trợ
  *
  * Mọi thứ của người dùng nằm trong ~/.researchbook (đổi bằng biến RESEARCHBOOK_HOME): Python riêng (tải ở lần chạy
  * đầu), môi trường thư viện, cấu hình + key (.env), dữ liệu sổ tay, bộ cài thêm, nhật ký. Công cụ cài đặt uv (~32 MB)
@@ -411,10 +412,14 @@ async function waitStopped(info, seconds = 20) {
 function openBrowser(url) {
   const cmd = IS_WIN ? "cmd" : process.platform === "darwin" ? "open" : "xdg-open";
   const args = IS_WIN ? ["/c", "start", '""', url] : [url];
+  const fallback = () => say(`Mở trình duyệt và vào: ${url}`);
   try {
-    spawn(cmd, args, { detached: true, stdio: "ignore", windowsVerbatimArguments: IS_WIN }).unref();
+    // Máy Linux không có giao diện / thiếu xdg-open: báo địa chỉ thay vì làm dừng rsbook (lỗi spawn đến sau, qua "error").
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore", windowsVerbatimArguments: IS_WIN });
+    child.on("error", fallback);
+    child.unref();
   } catch {
-    say(`Mở trình duyệt và vào: ${url}`);
+    fallback();
   }
 }
 
@@ -444,6 +449,12 @@ function killTree(child) {
   else child.kill("SIGTERM");
 }
 
+/** Gợi ý khi npm cài / gỡ toàn cục thất bại: trên Mac / Linux thường do Node cài cho cả máy (cần quyền quản trị). */
+function npmPermissionHint(action) {
+  if (IS_WIN) return;
+  warn(`Nếu lỗi là EACCES (không có quyền): gõ ${bold(`sudo npm ${action}`)}, hoặc cài Node.js bằng nvm / Homebrew để khỏi cần sudo.`);
+}
+
 function npmGlobal(args) {
   if (!IS_WIN) return spawnSync("npm", args, { stdio: "inherit" });
   // Windows: npm là npm.cmd nên phải chạy qua shell; ghép sẵn MỘT chuỗi lệnh (có ngoặc kép cho đường dẫn có dấu cách).
@@ -458,7 +469,8 @@ function runOnce(py, uv, opts) {
   return new Promise((resolve) => {
     const args = [LAUNCHER, "--home", HOME, "--no-browser"];
     if (opts.restarted) args.push("--restarted");
-    const env = { ...uvEnv(), RESEARCHBOOK_UV: uv || "", PYTHONUNBUFFERED: "1", PYTHONUTF8: "1" };
+    const env = { ...uvEnv(), RESEARCHBOOK_UV: uv || "", PYTHONUNBUFFERED: "1", PYTHONUTF8: "1",
+      RESEARCHBOOK_NODE_VERSION: process.versions.node, RESEARCHBOOK_CLI_VERSION: PKG.version };
     if (opts.port) env.PORT = String(opts.port);
     const interactive = TTY && process.stdin.isTTY && !opts.plain;
     const child = spawn(py, args, { cwd: PKG_DIR, env, stdio: interactive ? ["ignore", "pipe", "pipe"] : "inherit" });
@@ -522,6 +534,7 @@ class Menu {
     this.items = [
       { label: "Mở ResearchBook trên trình duyệt", run: () => openBrowser(this.info.url) },
       { label: "Xem nhật ký gần đây", run: () => this.showLog() },
+      { label: "Tạo tệp báo lỗi", run: () => this.makeReport() },
       { label: "Tắt ResearchBook", run: () => this.shutdown() },
     ];
     this.index = 0;
@@ -579,6 +592,14 @@ class Menu {
     console.log("");
     this.lines = 0;
     this.render();
+  }
+
+  async makeReport() {
+    process.stdout.write(`\x1b[${this.lines}A\x1b[0J`);
+    this.lines = 0;
+    await report();
+    console.log("");
+    if (this.info) this.render();
   }
 
   shutdown() {
@@ -639,6 +660,7 @@ async function serve(py, uv, opts) {
         return await new Promise((resolve) => next.on("exit", (c2) => resolve(c2 ?? 0)));
       }
       warn("Chưa cập nhật được (xem lỗi ở trên). Đang chạy lại bản hiện tại.");
+      npmPermissionHint(`i -g ${PKG.name}@latest`);
       warn(`Có thể cập nhật tay: npm i -g ${PKG.name}@latest`);
       opts = { ...opts, restarted: true };
       continue;
@@ -743,7 +765,10 @@ async function update() {
   }
   say(`Cập nhật v${shortVersion(PKG.version)} → v${shortVersion(latest)}...`);
   const r = npmGlobal(["install", "-g", UPDATE_SPEC, "--no-fund", "--no-audit"]);
-  if (r.status !== 0) fail(`Chưa cập nhật được. Thử lại: npm i -g ${PKG.name}@latest`);
+  if (r.status !== 0) {
+    npmPermissionHint(`i -g ${PKG.name}@latest`);
+    fail(`Chưa cập nhật được. Thử lại: npm i -g ${PKG.name}@latest`);
+  }
   say("Xong. Gõ rsbook để chạy bản mới.");
   return 0;
 }
@@ -794,7 +819,10 @@ async function uninstall(opts) {
   }
   say("Đang gỡ chương trình...");
   const r = npmGlobal(["uninstall", "-g", PKG.name]);
-  if (r.status !== 0) warn(`Chưa gỡ được chương trình. Gỡ tay: npm uninstall -g ${PKG.name}`);
+  if (r.status !== 0) {
+    warn(`Chưa gỡ được chương trình. Gỡ tay: npm uninstall -g ${PKG.name}`);
+    npmPermissionHint(`uninstall -g ${PKG.name}`);
+  }
   else say("Đã gỡ ResearchBook. Cảm ơn bạn đã dùng!");
   return 0;
 }
@@ -837,6 +865,101 @@ function cleanOutside() {
   }
 }
 
+// ------------------------------------------------------------------ tệp báo lỗi (rsbook report)
+
+// Cùng quy tắc với backend/app/services/report.py: xoá giá trị thật của biến bí mật + các mẫu key quen thuộc.
+const SECRET_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASS)$/i;
+const SECRET_PATTERNS = [
+  [/\bsk-(?:ant-|proj-|or-v1-)?[A-Za-z0-9_-]{16,}/g, false],
+  [/\bAIza[0-9A-Za-z_-]{30,}/g, false],
+  [/\b(?:xai|gsk|pa|jina|hf|ghp|gho|github_pat|nvapi)[_-][A-Za-z0-9_-]{20,}/g, false],
+  [/\bbearer\s+[A-Za-z0-9._-]{8,}/gi, false],
+  [/((?:api[_-]?key|x-api-key|token|password|passwd|secret|authorization|cookie|session)["']?\s*[:=]\s*["']?)[^\s"',;&]{6,}/gi, true],
+];
+
+function secretValues() {
+  const values = new Set();
+  for (const [k, v] of Object.entries(process.env)) if (SECRET_NAME.test(k) && v && v.trim().length >= 6) values.add(v.trim());
+  try {
+    for (const line of fs.readFileSync(path.join(HOME, ".env"), "utf8").split(/\r?\n/)) {
+      const i = line.indexOf("=");
+      if (i < 0) continue;
+      const v = line.slice(i + 1).trim().replace(/^["']|["']$/g, "");
+      if (SECRET_NAME.test(line.slice(0, i).trim()) && v.length >= 6) values.add(v);
+    }
+  } catch {
+    /* chưa có .env */
+  }
+  return [...values].sort((a, b) => b.length - a.length);
+}
+
+function redact(text) {
+  for (const v of secretValues()) text = text.split(v).join("[đã xoá]");
+  for (const [re, keepName] of SECRET_PATTERNS) text = text.replace(re, (m, g1) => (keepName ? g1 : "") + "[đã xoá]");
+  text = text.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[email]");
+  const home = os.homedir();
+  if (home.length > 3) {
+    for (const h of new Set([home, home.replace(/\\/g, "/"), home.replace(/\\/g, "\\\\")])) {
+      text = text.replace(new RegExp(h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "~");
+    }
+  }
+  return text;
+}
+
+/** Bản cơ bản khi máy chủ không chạy (vd. không mở được ResearchBook): phiên bản, máy, dung lượng, nhật ký của rsbook. */
+function basicReport() {
+  const part = (...names) => names.reduce((s, n) => s + dirSize(path.join(HOME, n)), 0);
+  const read = (f) => {
+    try {
+      return fs.readFileSync(f, "utf8").trim();
+    } catch {
+      return "-";
+    }
+  };
+  const lines = [
+    `ResearchBook - tệp báo lỗi (máy chủ không chạy) · tạo lúc ${new Date().toLocaleString("vi-VN")}`,
+    "Tệp này KHÔNG chứa nội dung tài liệu, câu hỏi, câu trả lời hay API key.",
+    "",
+    "== Phiên bản ==",
+    `rsbook ${PKG.version} · Node ${process.versions.node} · ${os.type()} ${os.release()} (${process.arch})`,
+    `Dữ liệu: ${HOME} · phiên bản đã chạy lần cuối: ${read(VERSION_FILE)}`,
+    `Python riêng: ${read(PYTHON_FILE)} · môi trường thư viện: ${venvReady() ? "đủ" : "chưa đủ / cần cài lại"}`,
+    `Dung lượng: Python và thư viện ${formatSize(part("python", "venv", "bin", "pycache"))}, bộ cài thêm ${formatSize(part("models"))}, sổ tay ${formatSize(part("data"))}`,
+    "",
+    "== Nhật ký gần đây ==",
+  ];
+  for (const f of [LOG_FILE + ".old", LOG_FILE]) {
+    try {
+      lines.push(`--- ${path.basename(f)} ---`, ...fs.readFileSync(f, "utf8").split(/\r?\n/).slice(-600));
+    } catch {
+      /* chưa có */
+    }
+  }
+  return lines.join("\n") + "\n";
+}
+
+async function report() {
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+  const dir = [path.join(os.homedir(), "Desktop"), os.homedir()].find((d) => fs.existsSync(d)) || process.cwd();
+  const dest = path.join(dir, `researchbook-bao-loi-${stamp}.txt`);
+  let body = null;
+  const info = await running();
+  if (info) {
+    try {
+      const r = await getText(`${info.url}/api/system/report`, 20000);
+      if (r.status === 200) body = r.body;
+    } catch {
+      /* máy chủ không trả lời: dùng bản cơ bản */
+    }
+  }
+  fs.writeFileSync(dest, redact(body || basicReport()), "utf8");
+  say(`Đã tạo tệp báo lỗi: ${bold(dest)}`);
+  console.log(`  ${dim("Gửi tệp này cho người hỗ trợ bạn. Tệp không chứa tài liệu hay API key; mở xem trước nếu muốn.")}`);
+  return 0;
+}
+
 function help() {
   console.log(`${bold("rsbook")} - ResearchBook v${shortVersion(PKG.version)}
 
@@ -845,6 +968,7 @@ function help() {
   rsbook status        xem đang chạy không, phiên bản, dung lượng dữ liệu
   rsbook update        cập nhật lên bản mới nhất
   rsbook uninstall     xoá toàn bộ dữ liệu rồi gỡ chương trình
+  rsbook report        tạo tệp báo lỗi để gửi người hỗ trợ (không có tài liệu hay API key)
 
   Tuỳ chọn khi chạy:  --no-browser (không tự mở trình duyệt)   --port <số> (đổi cổng)
   Dữ liệu: ${HOME}`);
@@ -881,6 +1005,8 @@ async function main(argv) {
       return update();
     case "uninstall":
       return uninstall(opts);
+    case "report":
+      return report();
     case "help":
       return help();
     default:

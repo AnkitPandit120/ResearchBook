@@ -46,3 +46,6 @@ Thumbs.db
 packages/researchbook-e5-vien/*.onnx
 packages/researchbook-e5-vien/tokenizer.json
 packages/researchbook-e5-vien/*.tgz
+packages/researchbook-e5-multi/*.onnx
+packages/researchbook-e5-multi/tokenizer.json
+packages/researchbook-e5-multi/*.tgz

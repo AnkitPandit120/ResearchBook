@@ -1,0 +1,62 @@
+# Thử cài ResearchBook như người dùng thật trên Linux, Mac (chip Apple) và Windows: đóng gói npm, cài toàn cục,
+# chạy rsbook, gọi API, cài Bộ đọc hiểu Việt–Anh, tạo tệp báo lỗi, tắt.
+# Chỉ chạy khi bấm "Run workflow" trên GitHub (tab Actions) hoặc khi đẩy tag phiên bản (vd. v1.9.1), để không tốn
+# phút chạy của GitHub ở mỗi lần đẩy code. Không dùng API key nào.
+name: Thử cài đặt (Windows / Mac / Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      RESEARCHBOOK_HOME: ${{ github.workspace }}/../rbhome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Đóng gói npm
+        shell: bash
+        run: |
+          (cd frontend && npm ci --no-audit --no-fund)
+          npm pack
+      - name: Cài và chạy rsbook
+        shell: bash
+        run: |
+          npm i -g ./researchbook-*.tgz
+          head -c 40 "$(npm root -g)/researchbook/bin/rsbook.js" | od -c | head -2
+          rsbook --no-browser --port 8790 --plain > rsbook.log 2>&1 &
+          for i in $(seq 1 150); do curl -sf http://127.0.0.1:8790/api/health && break; sleep 2; done
+          curl -sf http://127.0.0.1:8790/api/health
+          curl -sf http://127.0.0.1:8790/api/whatsnew > /dev/null
+          rsbook status
+      - name: Cài Bộ đọc hiểu Việt–Anh
+        shell: bash
+        run: |
+          curl -sf -X POST -H "Origin: http://127.0.0.1:8790" http://127.0.0.1:8790/api/addons/local-embed/install
+          for i in $(seq 1 120); do
+            st=$(curl -sf http://127.0.0.1:8790/api/addons)
+            echo "$st" | grep -q '"id":"local-embed","title":[^}]*"installed":true' && break
+            sleep 5
+          done
+          echo "$st"
+          echo "$st" | grep -q '"id":"local-embed","title":[^}]*"installed":true'
+      - name: Báo lỗi và tắt
+        shell: bash
+        run: |
+          rsbook report
+          rsbook stop
+          rsbook status
+      - name: Nhật ký khi lỗi
+        if: failure()
+        shell: bash
+        run: cat rsbook.log || true

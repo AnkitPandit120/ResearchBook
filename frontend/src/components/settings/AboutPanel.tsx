@@ -3,10 +3,12 @@ import {
   BookOpen,
   BookOpenCheck,
   BrainCircuit,
+  FileDown,
   FilePlus2,
   Gauge,
   HandHeart,
   KeyRound,
+  LifeBuoy,
   ListOrdered,
   Lock,
   MessageSquareQuote,
@@ -14,11 +16,13 @@ import {
   ScanText,
   Repeat,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Wand2,
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useRemoteView } from "../remote/RemoteLoginGate";
 
 /**
  * Tab "Giới thiệu" trong Cài đặt: ResearchBook là gì, hướng dẫn nhanh cho người mới (có ảnh chụp
@@ -62,6 +66,11 @@ const FEATURES = [
     icon: ScanText,
     title: "Gọi tên chương là đọc trọn chương",
     text: "Hỏi về “Chương 3”, “Điều 5” hay “Phần II”, AI đọc trọn phần đó thay vì vài đoạn rời rạc.",
+  },
+  {
+    icon: Smartphone,
+    title: "Mở trên điện thoại",
+    text: "Bật ở Cài đặt → Điện thoại: điện thoại cùng WiFi quét mã QR, nhập mật khẩu là dùng được. Kết nối được mã hoá.",
   },
   {
     icon: ListOrdered,
@@ -206,6 +215,7 @@ const TIPS = [
 ];
 
 export function AboutPanel() {
+  const remoteView = useRemoteView();
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
 
   return (
@@ -228,8 +238,14 @@ export function AboutPanel() {
           </p>
         </div>
         <div className="grid gap-px bg-line sm:grid-cols-2">
-          {FEATURES.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="flex gap-3 bg-surface px-5 py-4 sm:px-7">
+          {FEATURES.map(({ icon: Icon, title, text }, i) => (
+            <div
+              key={title}
+              // Số ô lẻ: ô cuối trải hết hàng (không để lộ ô trống trong lưới 2 cột).
+              className={`flex gap-3 bg-surface px-5 py-4 sm:px-7 ${
+                i === FEATURES.length - 1 && FEATURES.length % 2 ? "sm:col-span-2" : ""
+              }`}
+            >
               <Icon className="mt-0.5 size-[18px] shrink-0 text-accent-text" aria-hidden />
               <div>
                 <h3 className="text-[14px] font-medium text-fg">{title}</h3>
@@ -297,6 +313,30 @@ export function AboutPanel() {
           </ul>
         </div>
       </section>
+
+      {/* Gặp sự cố: tệp báo lỗi để gửi người hỗ trợ (chỉ trên máy tính chạy ResearchBook) */}
+      {!remoteView && <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
+              <LifeBuoy className="size-5 text-accent-text" /> Gặp sự cố?
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
+              Bấm <b className="font-medium text-fg">Tạo tệp báo lỗi</b> rồi gửi tệp đó cho người hỗ trợ bạn. Tệp gồm phiên
+              bản, cấu hình và nhật ký gần đây; <b className="font-medium text-fg">không</b> có nội dung tài liệu, câu hỏi
+              hay API key (đã tự xoá). Mở xem trước khi gửi nếu muốn. ResearchBook không mở được thì gõ{" "}
+              <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[12px]">rsbook report</code> trong Command Prompt.
+            </p>
+          </div>
+          <a
+            href="/api/system/report"
+            download
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-line-strong/80 bg-raised px-3.5 text-sm font-medium text-fg transition hover:bg-subtle"
+          >
+            <FileDown className="size-4 text-accent-text" /> Tạo tệp báo lỗi
+          </a>
+        </div>
+      </section>}
 
       {/* 3. Ủng hộ */}
       <section className="rb-card overflow-hidden rounded-2xl border border-line bg-surface">

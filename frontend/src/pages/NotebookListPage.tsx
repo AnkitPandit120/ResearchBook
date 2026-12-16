@@ -35,6 +35,7 @@ import { Button, askConfirm, toast } from "../components/common/ui";
 import { CreateNotebookDialog } from "../components/notebook/CreateNotebookDialog";
 import { PasswordDialog } from "../components/notebook/NotebookSettingsDialogs";
 import { WelcomeWizard } from "../components/onboarding/WelcomeWizard";
+import { useRemoteView } from "../components/remote/RemoteLoginGate";
 import { vi } from "../i18n/vi";
 
 const dateFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" });
@@ -61,10 +62,18 @@ export default function NotebookListPage() {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>(readView);
   // Hướng dẫn lần đầu: tự hiện khi chưa hãng AI nào dùng được; ?welcome=1 (từ Cài đặt → Giới thiệu) mở lại.
-  const onboarding = useQuery({ queryKey: ["onboarding"], queryFn: api.onboarding, staleTime: Infinity, retry: false });
+  // Mở từ điện thoại: không có hướng dẫn lần đầu, nút tắt / cập nhật (chỉ làm trên máy tính chạy ResearchBook).
+  const remoteView = useRemoteView();
+  const onboarding = useQuery({
+    queryKey: ["onboarding"],
+    queryFn: api.onboarding,
+    staleTime: Infinity,
+    retry: false,
+    enabled: !remoteView,
+  });
   const [params, setParams] = useSearchParams();
   const [wizardClosed, setWizardClosed] = useState(false);
-  const wizardOpen = !wizardClosed && (params.get("welcome") === "1" || !!onboarding.data?.show);
+  const wizardOpen = !remoteView && !wizardClosed && (params.get("welcome") === "1" || !!onboarding.data?.show);
   const closeWizard = (createNotebook: boolean) => {
     setWizardClosed(true);
     if (params.has("welcome")) setParams({}, { replace: true });
@@ -101,10 +110,10 @@ export default function NotebookListPage() {
 
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {hasNotebooks && <SearchBox value={query} onChange={setQuery} />}
-            <WhatsNewButton holdAutoOpen={onboarding.isPending || wizardOpen} />
+            <WhatsNewButton holdAutoOpen={(!remoteView && onboarding.isPending) || wizardOpen} />
             <ThemeToggle />
             <SettingsLink />
-            <ShutdownButton />
+            {!remoteView && <ShutdownButton />}
           </div>
         </div>
       </header>
@@ -112,7 +121,7 @@ export default function NotebookListPage() {
       <WelcomeWizard open={wizardOpen} onDone={closeWizard} />
 
       {/* Phiên bản + nút Cập nhật: chỉ ở trang này (góc dưới bên trái). */}
-      <VersionBadge />
+      {!remoteView && <VersionBadge />}
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">

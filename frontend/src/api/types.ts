@@ -110,6 +110,34 @@ export interface Onboarding {
   done: boolean;
 }
 
+export interface RemoteSession {
+  /** Đang mở từ điện thoại (cổng HTTPS cho điện thoại). */
+  remote: boolean;
+  authenticated: boolean;
+}
+
+export interface RemoteDevice {
+  id: string;
+  device: string;
+  ip: string | null;
+  created_at: string;
+  last_seen: string;
+}
+
+export interface RemoteStatus {
+  enabled: boolean;
+  has_password: boolean;
+  running: boolean;
+  port: number;
+  /** https://<IP máy trong WiFi>:<cổng>, địa chỉ chính đứng đầu. */
+  urls: string[];
+  /** Dấu vân tay SHA-256 của chứng chỉ (để đối chiếu trên điện thoại). */
+  fingerprint: string | null;
+  error: string | null;
+  sessions: RemoteDevice[];
+  password_changed_at: string | null;
+}
+
 export interface AddonAction {
   message: string;
   addon: AddonStatus;
