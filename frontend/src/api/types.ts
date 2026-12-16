@@ -254,7 +254,7 @@ export interface ModelOption {
 // ------------------------------------------------------------------ cấu hình cuộc trò chuyện
 
 export type ChatStyle = "default" | "learning" | "custom";
-export type ChatLength = "short" | "default" | "long";
+export type ChatLength = "short" | "default" | "long" | "adaptive";
 
 export interface ChatConfig {
   style: ChatStyle;

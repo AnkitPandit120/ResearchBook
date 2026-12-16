@@ -45,7 +45,7 @@ from .citation_check import load_page_labels
 from .citations import map_citations
 from .followups import FollowupSplitter
 from .prompts import SYSTEM_PROMPT, build_user_turn, format_sources, number_chunks, question_block
-from .styles import output_tokens_for, retrieval_factor, style_block
+from .styles import output_tokens_for, retrieval_factor, style_block, style_reminder
 
 log = logging.getLogger("researchbook.chat")
 
@@ -80,6 +80,11 @@ class ChatRequest:
     @property
     def system_prompt(self) -> str:
         return SYSTEM_PROMPT + style_block(self.style, self.length, self.custom_prompt)
+
+    @property
+    def reminder(self) -> str:
+        """Nhắc lại cách trả lời đã thiết lập, đặt ngay trước câu hỏi."""
+        return style_reminder(self.style, self.length, self.custom_prompt)
 
 
 def sse(event: str, data: dict) -> str:
@@ -206,7 +211,7 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
         # Câu hỏi tiếp nối ngắn ("tại sao vậy?") tra cứu kèm câu hỏi trước để đúng chủ đề đang nói.
         retrieval = await asyncio.to_thread(
             _retrieve, req.notebook_id, contextual_query(req.question, history), req.retrieval_mode,
-            req.model.context_window, retrieval_factor(req.length),
+            req.model.context_window, retrieval_factor(req.length, req.question),
         )
         refs = number_chunks(retrieval.chunks)
         page_labels = load_page_labels(conn, (r.chunk.source_id for r in refs))
@@ -234,7 +239,7 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
             "context": req.context,
         })
 
-        messages = [*history, user_turn(req.question, refs, page_labels, retrieval.mode, outline)]
+        messages = [*history, user_turn(req.question, refs, page_labels, retrieval.mode, outline, req.reminder)]
         stream = req.provider.stream_chat(
             messages,
             req.system_prompt,
@@ -345,7 +350,8 @@ def _outline(conn: sqlite3.Connection, notebook_id: str) -> str | None:
         log.warning("Không tạo được bản đồ nguồn", exc_info=True)
         return None
 
-def user_turn(question: str, refs, page_labels, mode: str, outline: str | None = None) -> ChatMessage:
+def user_turn(question: str, refs, page_labels, mode: str, outline: str | None = None,
+              reminder: str = "") -> ChatMessage:
     """Tin nhắn cuối gửi cho AI.
 
     Chế độ "full": khối nguồn giống hệt nhau giữa các câu hỏi -> đặt làm cache_prefix để hãng
@@ -353,8 +359,8 @@ def user_turn(question: str, refs, page_labels, mode: str, outline: str | None =
     theo tiền tố). Chế độ "search": đoạn khác nhau mỗi câu hỏi -> không đánh dấu (ghi cache
     mà không đọc lại chỉ tốn thêm tiền)."""
     if mode == "full" and settings.prompt_cache:
-        return ChatMessage("user", question_block(question), cache_prefix=format_sources(refs, page_labels))
-    return ChatMessage("user", build_user_turn(question, refs, page_labels, outline))
+        return ChatMessage("user", question_block(question, reminder), cache_prefix=format_sources(refs, page_labels))
+    return ChatMessage("user", build_user_turn(question, refs, page_labels, outline, reminder))
 
 
 FOLLOWUP_MAX_TERMS = 4  # câu hỏi có ít từ có nghĩa hơn mức này được coi là câu hỏi tiếp nối

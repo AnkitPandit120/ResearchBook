@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   BookOpenCheck,
   Check,
+  Info,
   Loader2,
   MessageSquareText,
   PenLine,
@@ -44,13 +45,10 @@ const STYLES: { key: ChatStyle; label: string; hint: string; icon: typeof Messag
 ];
 
 const LENGTHS: { key: ChatLength; label: string; hint: string }[] = [
-  { key: "short", label: "Ngắn hơn", hint: "Khoảng 80–150 từ, đi thẳng vào ý chính." },
-  { key: "default", label: "Vừa", hint: "Hỏi nhanh ~60–150 từ; cần giải thích, liệt kê, so sánh ~250–600 từ." },
-  {
-    key: "long",
-    label: "Dài hơn",
-    hint: "Chi tiết ~700–1.500 từ, mỗi mục trong danh sách đều viết kỹ; AI đọc nhiều đoạn tài liệu hơn.",
-  },
+  { key: "short", label: "Ngắn hơn", hint: "Khoảng 80–150 từ, vào thẳng ý chính." },
+  { key: "default", label: "Vừa", hint: "Hỏi nhanh thì vài câu, cần giải thích thì khoảng 250–600 từ." },
+  { key: "long", label: "Dài hơn", hint: "Khoảng 700–1.500 từ, viết kỹ từng ý." },
+  { key: "adaptive", label: "Linh hoạt", hint: "AI tự chọn độ dài: hỏi nhanh thì trả lời gọn, cần phân tích thì viết đầy đủ." },
 ];
 
 const PLACEHOLDER =
@@ -223,7 +221,7 @@ function ChatConfigDialog({
                 className="block min-h-0 w-full flex-1 resize-none rounded-xl border border-line-strong/80 bg-raised px-3.5 py-2.5 text-[13.5px] leading-relaxed text-fg outline-none transition-colors placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
               />
               <div className="mt-1 flex shrink-0 items-center justify-between gap-3 text-[11px] text-fg-3">
-                <span className="truncate">Mô tả vai trò, người đọc, giọng văn và cách trình bày.</span>
+                <span className="min-w-0">Gợi ý: AI là ai, xưng hô ra sao, viết cho ai, trình bày thế nào.</span>
                 <WordCounter words={countWords(draft.custom_prompt)} />
               </div>
             </div>
@@ -233,7 +231,10 @@ function ChatConfigDialog({
         </div>
       </Section>
 
-      <Section title="Độ dài câu trả lời">
+      <Section
+        title="Độ dài câu trả lời"
+        info="Câu trả lời dài hay ngắn do mục này quyết định. Mức suy luận (cạnh nút gửi) chỉ giúp AI nghĩ kỹ hơn, không làm câu trả lời dài ra."
+      >
         <div role="radiogroup" aria-label="Độ dài câu trả lời" className="inline-flex gap-0.5 rounded-xl border border-line bg-subtle/75 p-0.5">
           {LENGTHS.map(({ key, label }) => {
             const on = draft.length === key;
@@ -253,16 +254,15 @@ function ChatConfigDialog({
             );
           })}
         </div>
-        <p className="mt-2 text-[12px] leading-relaxed text-fg-2">{LENGTHS.find((l) => l.key === draft.length)?.hint}</p>
-        <p className="mt-1 text-[11.5px] leading-relaxed text-fg-3">
-          Mức suy luận (cạnh nút gửi) chỉ là AI nghĩ kỹ đến đâu trước khi viết; câu trả lời dài hay ngắn do mục này quyết
-          định.
-        </p>
+        <p className="mt-2 text-[12.5px] leading-relaxed text-fg-2">{LENGTHS.find((l) => l.key === draft.length)?.hint}</p>
+        {draft.style === "custom" && draft.length !== "adaptive" && (
+          <p className="mt-1 text-[12px] leading-relaxed text-fg-3">
+            Muốn AI theo lời dặn độ dài trong chỉ dẫn của bạn? Chọn <b className="font-medium text-fg-2">Linh hoạt</b>.
+          </p>
+        )}
       </Section>
 
-      <p className="mt-5 text-[11.5px] leading-relaxed text-fg-3">
-        Thay đổi có hiệu lực từ câu hỏi tiếp theo; những câu trả lời đã có vẫn giữ nguyên.
-      </p>
+      <p className="mt-5 text-[12px] text-fg-3">Áp dụng từ câu hỏi tiếp theo.</p>
     </Dialog>
   );
 }
@@ -277,10 +277,17 @@ function WordCounter({ words }: { words: number }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, info, children }: { title: string; info?: string; children: ReactNode }) {
   return (
     <div className="mt-5">
-      <h3 className="mb-2 text-[12.5px] font-semibold text-fg">{title}</h3>
+      <h3 className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-fg">
+        {title}
+        {info && (
+          <span title={info} aria-label={info} role="img" className="inline-flex cursor-help text-fg-3 hover:text-fg-2">
+            <Info className="size-3.5" />
+          </span>
+        )}
+      </h3>
       {children}
     </div>
   );

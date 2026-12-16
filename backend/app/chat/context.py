@@ -76,7 +76,7 @@ def estimate(
         mode = "full"
     else:
         mode = "full" if source_tokens <= full_budget(window) else "search"
-    search_cap = (int(wide_top_k(window, retrieval_factor(length)) * TOKENS_PER_RESULT * (1 + NEIGHBOR_BUDGET_SHARE))
+    search_cap = (int(wide_top_k(window, retrieval_factor(length, question)) * TOKENS_PER_RESULT * (1 + NEIGHBOR_BUDGET_SHARE))
                   + OUTLINE_TOKENS)
     if window and window < 40_000:  # giống chat/service._retrieve
         search_cap = min(search_cap, max(int(window * 0.4), 1_000))

@@ -149,9 +149,9 @@ const STEPS: Step[] = [
     title: "Tuỳ chỉnh cách AI trả lời",
     body: (
       <>
-        Bấm biểu tượng thanh trượt trên khung Trò chuyện: chọn độ dài (<b>Ngắn hơn / Vừa / Dài hơn</b>) và kiểu trả lời —{" "}
+        Bấm biểu tượng thanh trượt trên khung Trò chuyện: chọn độ dài (<b>Ngắn hơn / Vừa / Dài hơn / Linh hoạt</b>, AI tự đo theo câu hỏi) và kiểu trả lời —{" "}
         <b>Mặc định</b>, <b>Hướng dẫn học tập</b> (giảng giải dễ hiểu, kèm câu hỏi ôn tập) hoặc <b>Tuỳ chỉnh</b> (bạn tự
-        viết vai trò, giọng văn cho AI).
+        viết vai trò, giọng văn cho AI; AI giữ đúng chỉ dẫn ở mọi câu trả lời).
       </>
     ),
     img: { src: "06-chat-style.jpg", alt: "Hộp thoại Tuỳ chỉnh cuộc trò chuyện", caption: "Mỗi notebook có cách trả lời riêng.", narrow: true },

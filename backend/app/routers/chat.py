@@ -13,7 +13,7 @@ from ..chat import context as context_estimator
 from ..chat.citation_check import refresh_citations
 from ..chat.prompts import SYSTEM_PROMPT
 from ..chat.service import ChatRequest, run_chat
-from ..chat.styles import style_block
+from ..chat.styles import style_block, style_reminder
 from ..config import settings
 from ..db import connect, get_db
 from ..services import budget
@@ -342,8 +342,10 @@ def chat(
 
 
 def _style_extra(nb: sqlite3.Row) -> str:
-    """Phần chỉ dẫn phong cách / độ dài sẽ thêm vào system prompt của notebook này."""
-    return style_block(nb["chat_style"], nb["chat_length"], nb["chat_custom_prompt"])
+    """Phần chỉ dẫn phong cách / độ dài thêm vào prompt của notebook này (cuối system prompt + lời nhắc
+    trước câu hỏi) - để ước lượng token cho đúng."""
+    return (style_block(nb["chat_style"], nb["chat_length"], nb["chat_custom_prompt"])
+            + style_reminder(nb["chat_style"], nb["chat_length"], nb["chat_custom_prompt"]))
 
 
 def _chat_config(row: sqlite3.Row) -> ChatConfig:

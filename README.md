@@ -191,8 +191,10 @@ Nguồn nhỏ (dưới ~100.000 token) được gửi **toàn bộ** cho AI nên
   | Ngắn hơn | ~80–150 từ | |
   | Vừa | hỏi nhanh ~60–150 từ; cần giải thích, liệt kê, so sánh ~250–600 từ | |
   | Dài hơn | ~700–1.500 từ, mỗi mục trong danh sách đều viết kỹ | AI đọc nhiều đoạn tài liệu hơn (×1,5); trần chữ đầu ra bằng mức tối đa của model |
+  | Linh hoạt | AI tự đo theo từng câu hỏi: hỏi nhanh 1–3 câu; vì sao / như thế nào ~150–400 từ; phân tích, so sánh, liệt kê viết đầy đủ | Câu hỏi rộng (liệt kê, so sánh, tổng hợp, vì sao…, gõ có dấu hay không dấu đều nhận) thì đọc nhiều đoạn hơn (×1,5); trần chữ đầu ra như Dài hơn |
 
-  Độ dài vẫn áp dụng khi dùng chỉ dẫn Tuỳ chỉnh.
+  Ba mức Ngắn hơn / Vừa / Dài hơn **ưu tiên hơn** câu nói về độ dài trong chỉ dẫn Tuỳ chỉnh (chỉ khi chính câu hỏi dặn rõ, ví dụ "trả lời 1 câu thôi", thì theo câu hỏi). **Linh hoạt** thì xét lần lượt: lời dặn trong câu hỏi → lời dặn trong chỉ dẫn Tuỳ chỉnh → độ khó của câu hỏi.
+- **Chỉ dẫn Tuỳ chỉnh** (vai trò, xưng hô, giọng văn, cách trình bày, điều nên / không nên làm) được ưu tiên hơn giọng văn mặc định và được giữ ở **mọi** câu trả lời. App nhắc lại chỉ dẫn ngay trước câu hỏi (nguyên văn nếu dưới 800 từ), vì giữa phần cài đặt và câu hỏi có thể là hàng chục nghìn token tài liệu. Chỉ các quy tắc cốt lõi là không đổi được: bám tài liệu, không bịa, có trích dẫn `[n]`, tách bạch hiểu biết chung.
 - **Bộ chọn model và mức suy luận** (Tức thì / Thấp / Vừa / Cao) nằm cạnh nút gửi. Mức suy luận chỉ là AI nghĩ kỹ đến đâu trước khi viết, không làm câu trả lời dài ra; muốn dài hơn thì chỉnh Độ dài. "Tức thì" = trả lời ngay, không (hoặc gần như không) suy luận. "Đặt làm mặc định cho notebook" lưu lựa chọn cho notebook đó.
 - Model có suy luận sẽ hiện khối "Đang suy nghĩ…" thu gọn được. Phần này chỉ để xem, không gửi lại cho AI.
 - App tự chọn cách gửi nguồn: nguồn nhỏ thì gửi toàn bộ; nguồn lớn thì chỉ gửi các đoạn liên quan nhất. Khi nguồn quá lớn so với model, app cảnh báo và gợi ý cách xử lý.

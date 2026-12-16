@@ -184,11 +184,14 @@ QUESTION_INTRO = (
 )
 
 
-def question_block(question: str) -> str:
-    return f"{QUESTION_INTRO}<question>\n{escape(question)}\n</question>"
+def question_block(question: str, reminder: str = "") -> str:
+    """Câu hỏi (đặt SAU tài liệu). reminder = lời nhắc cách trả lời đã thiết lập (styles.style_reminder),
+    đặt ngay trước câu hỏi - chỗ AI chú ý nhiều nhất."""
+    return f"{QUESTION_INTRO}{reminder}<question>\n{escape(question)}\n</question>"
 
 
 def build_user_turn(question: str, refs: Sequence[SourceRef],
-                    page_labels: dict[str, list[str]] | None = None, outline: str | None = None) -> str:
-    """Tin nhắn cuối cùng gửi cho AI: bản đồ nguồn (nếu có) + các đoạn nguồn + câu hỏi."""
-    return f"{format_sources(refs, page_labels, outline)}\n\n{question_block(question)}"
+                    page_labels: dict[str, list[str]] | None = None, outline: str | None = None,
+                    reminder: str = "") -> str:
+    """Tin nhắn cuối cùng gửi cho AI: bản đồ nguồn (nếu có) + các đoạn nguồn + (lời nhắc) + câu hỏi."""
+    return f"{format_sources(refs, page_labels, outline)}\n\n{question_block(question, reminder)}"

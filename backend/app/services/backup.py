@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from ..config import settings
-from ..chat.styles import clip_words
+from ..chat.styles import LENGTHS, clip_words
 from ..db import connect, new_id, now_iso
 from .vi_text import chunk_search_text
 
@@ -184,7 +184,7 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
     try:
         with conn:
             style = nb.get("chat_style") if nb.get("chat_style") in ("default", "learning", "custom") else "default"
-            length = nb.get("chat_length") if nb.get("chat_length") in ("short", "default", "long") else "default"
+            length = nb.get("chat_length") if nb.get("chat_length") in LENGTHS else "default"
             custom = nb.get("chat_custom_prompt")
             custom = clip_words(str(custom)) if custom else None
             if style == "custom" and not custom:

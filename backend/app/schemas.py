@@ -504,7 +504,7 @@ class ChatConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     style: str = Field(default="default", pattern="^(default|learning|custom)$")
-    length: str = Field(default="default", pattern="^(short|default|long)$")
+    length: str = Field(default="default", pattern="^(short|default|long|adaptive)$")
     # Tối đa 10.000 từ (kiểm tra ở validator); max_length chỉ chặn dữ liệu bất thường.
     custom_prompt: str = Field(default="", max_length=120_000)
 
