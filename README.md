@@ -103,7 +103,7 @@ Chỉ cần bấm đúp `start.bat`. Script chỉ cài lại thư viện hoặc 
 
 1. **Sao lưu thư mục `data`** (xem bên dưới) và file `backend\.env`.
 2. Chép đè mã nguồn mới, giữ nguyên `data\`, `backend\.env` và (nếu bạn đã sửa) `backend\models.json`.
-3. Nếu ResearchBook đang chạy: nút **Cập nhật bản mới** ở góc dưới bên trái (cạnh số phiên bản, ví dụ `v 1.7.5`) sáng lên. Bấm nút đó: bản cũ tắt, `start.bat` tự chạy lại bản mới và trang tự tải lại. Nếu chưa chạy: mở `start.bat` như bình thường.
+3. Nếu ResearchBook đang chạy: nút **Cập nhật bản mới** ở góc dưới bên trái (cạnh số phiên bản, ví dụ `v 1.8`) sáng lên. Bấm nút đó: bản cũ tắt, `start.bat` tự chạy lại bản mới và trang tự tải lại. Nếu chưa chạy: mở `start.bat` như bình thường.
    Thư viện, giao diện và cấu trúc database được cập nhật tự động. Khi không có gì mới, nút xám và không bấm được.
 
 ### Sao lưu và khôi phục
@@ -167,9 +167,9 @@ ResearchBook hoạt động theo kiến trúc **RAG** (tạo sinh tăng cường
 - Mỗi bộ **giữ phần đã đọc**: đổi A → B → A không phải đọc lại. Chỉ nguồn mới thêm hoặc tải lên lại mới phải đọc; xoá nguồn thì phần đọc của mọi bộ bị xoá theo. Trong lúc bộ mới đang đọc, AI tạm tìm bằng bộ đã đọc xong.
 - Đổi sang bộ trả phí: app báo số token còn phải đọc và chi phí ước tính rồi hỏi xác nhận. Chi phí được ghi vào trang Chi phí và tính vào ngân sách.
 - *Cài đặt → Đọc hiểu nguồn* còn chọn được bộ cho notebook tạo sau này (notebook đã có không đổi theo) và xoá dữ liệu đọc hiểu của bộ không còn dùng.
-- Khi cập nhật lên bản đổi cách mã hoá của một bộ (như bản thêm tiêu đề cho OpenAI và chia nhóm theo chương cho các bộ đọc theo ngữ cảnh), notebook đang dùng bộ đó tự đọc lại ở nền một lần; trong lúc đó vẫn tìm bằng bản cũ, đọc xong thì bản cũ tự được xoá.
+- Khi cập nhật lên bản đổi cách mã hoá của một bộ (như v1.8: thêm tên nguồn / chương cho OpenAI, chia nhóm theo chương cho các bộ đọc theo ngữ cảnh), notebook đang dùng bộ đó tự đọc lại ở nền một lần; trong lúc đó vẫn tìm bằng bản cũ, đọc xong thì bản cũ tự được xoá.
 
-**Xếp hạng lại kết quả tìm (rerank)** (*Cài đặt → Đọc hiểu nguồn*, mặc định tắt): với tài liệu dài, ~30 đoạn tìm được đầu tiên được một model xếp hạng lại (Voyage Rerank 3 / 3 Lite, Cohere Rerank 5 Pro / Fast, Jina Reranker v3.5; dùng chung key ở mục đọc hiểu) đọc cùng câu hỏi rồi đưa đoạn sát ý nhất lên đầu. Tốn khoảng $0.0005-0.001 mỗi câu hỏi (Voyage tặng 200 triệu token đầu). Lỗi hay mất mạng thì giữ thứ tự cũ, chat không bị ảnh hưởng. Đo trên một notebook 1.008 đoạn: đoạn đúng đứng đầu kết quả tăng từ 25% lên 100% với câu trích nguyên văn và từ 85% lên 100% với câu hỏi gọi tên chương / mục.
+**Xếp hạng lại kết quả tìm (rerank)** (từ v1.8, *Cài đặt → Đọc hiểu nguồn*, mặc định tắt): với tài liệu dài, ~30 đoạn tìm được đầu tiên được một model xếp hạng lại (Voyage Rerank 3 / 3 Lite, Cohere Rerank 5 Pro / Fast, Jina Reranker v3.5; dùng chung key ở mục đọc hiểu) đọc cùng câu hỏi rồi đưa đoạn sát ý nhất lên đầu. Tốn khoảng $0.0005-0.001 mỗi câu hỏi (Voyage tặng 200 triệu token đầu). Lỗi hay mất mạng thì giữ thứ tự cũ, chat không bị ảnh hưởng. Đo trên một notebook 1.008 đoạn: đoạn đúng đứng đầu kết quả tăng từ 25% lên 100% với câu trích nguyên văn và từ 85% lên 100% với câu hỏi gọi tên chương / mục.
 
 Nguồn nhỏ (dưới ~100.000 token) được gửi **toàn bộ** cho AI nên không cần tra cứu.
 
@@ -489,7 +489,8 @@ backend/
     ingest/             pdf, word, office (pptx/xlsx), text, url (chặn SSRF), ocr (AI đọc chữ)
     services/           chunker, ingestion (xử lý nền), vi_text, budget (nhật ký chi phí, ngân sách),
                         backup (sao lưu, xuất/nhập notebook)
-    retrieval/          retrieve(): FTS5 tiếng Việt + embedding (embedding.py), gửi toàn bộ / tìm kiếm, RRF
+    retrieval/          retrieve(): FTS5 tiếng Việt + embedding (embedding.py), gửi toàn bộ / tìm kiếm, RRF,
+                        đọc trọn chương / mục (focus.py), xếp hạng lại (rerank.py)
     providers/          gemini, openai, anthropic, openai_compat (deepseek, groq),
                         registry (models.json), reasoning, pricing
     chat/               prompts, citations, citation_check, followups, context (ước lượng), service (SSE)
