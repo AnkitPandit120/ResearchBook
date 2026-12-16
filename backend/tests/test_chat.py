@@ -180,7 +180,8 @@ def test_model_and_reasoning_selection(client, fake, nb):
     assert ev[0][1]["reasoning_level"] == "low"
 
     r, _ = chat(client, nid, model="khong-ton-tai")
-    assert r.status_code == 404 and "models.json" in r.json()["detail"]
+    detail = r.json()["detail"]
+    assert r.status_code == 404 and "Không tìm thấy model" in detail and "models.json" not in detail
     r, _ = chat(client, nid, reasoning_level="max")
     assert r.status_code == 422
 
@@ -285,9 +286,10 @@ def test_missing_key_and_no_models(client, nb, tmp_path):
     try:
         r, _ = chat(client, nid)
         assert r.status_code == 409
-        assert "API key" in r.json()["detail"] and "backend/.env" in r.json()["detail"]
+        detail = r.json()["detail"]
+        assert "API key" in detail and "Cài đặt" in detail and ".env" not in detail  # không lộ tệp cấu hình
         r, _ = chat(client, nid, model="openai:gpt-x")
-        assert r.status_code == 409 and "OPENAI_API_KEY" in r.json()["detail"]
+        assert r.status_code == 409 and "OpenAI" in r.json()["detail"]
         body = client.get("/api/models").json()
         assert body["models"] == [] and body["default_model"] is None
         assert {p["id"]: p["available"] for p in body["providers"]} == {

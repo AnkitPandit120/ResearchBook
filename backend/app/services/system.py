@@ -111,9 +111,9 @@ def frontend_outdated() -> bool:
 def update_reasons() -> list[str]:
     reasons = []
     if restart_needed():
-        reasons.append("Mã máy chủ đã có bản mới")
-    if frontend_outdated():
-        reasons.append("Giao diện có bản mới cần build lại")
+        reasons.append("Có bản ResearchBook mới")
+    if frontend_outdated() and not reasons:
+        reasons.append("Giao diện có bản mới")
     return reasons
 
 
@@ -161,13 +161,13 @@ def request(action: str) -> str:
         control = os.environ.get(CONTROL_ENV, "").strip()
         if action == "restart" and not control:
             raise ControlError(
-                "Chỉ cập nhật tự động được khi mở ResearchBook bằng start.bat. Hãy tắt máy chủ đang chạy rồi chạy "
-                "start.bat.")
+                "ResearchBook đang chạy theo cách không tự khởi động lại được. Hãy tắt rồi mở lại ResearchBook "
+                "để dùng bản mới.")
         if control:
             try:
                 Path(control).write_text(action, encoding="utf-8")
             except OSError as exc:
-                raise ControlError(f"Không gửi được lệnh cho start.bat: {exc}") from exc
+                raise ControlError("Không tắt / khởi động lại được ResearchBook. Hãy thử lại sau ít giây.") from exc
         _requested["action"] = action
     log.warning("Nhận lệnh %s từ giao diện", "tắt" if action == "shutdown" else "khởi động lại để cập nhật")
     timer = threading.Timer(STOP_DELAY, _stop_server)

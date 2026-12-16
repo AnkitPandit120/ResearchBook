@@ -82,7 +82,7 @@ export default function NotebookListPage() {
     <div className="min-h-full">
       <header className="sticky top-0 z-10 border-b border-line/85 bg-canvas/88 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-4 py-3 sm:px-6">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-8 shrink-0 rounded-lg" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-9 shrink-0" />
           <span className="font-serif text-[20px] font-medium tracking-tight text-fg max-sm:hidden">{vi.appName}</span>
 
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">

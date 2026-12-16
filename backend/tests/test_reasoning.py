@@ -291,7 +291,7 @@ def test_providers_without_key_are_hidden_not_crashing(tmp_path):
     assert reg.default_model().id == "openai:o-1" and reg.studio_default_model().id == "openai:o-1"
     with pytest.raises(ModelError) as ei:
         reg.resolve("gemini:g-1")
-    assert ei.value.code == "missing_key" and "GEMINI_API_KEY" in ei.value.message
+    assert ei.value.code == "missing_key" and "Google Gemini" in ei.value.message
     # Model đã lưu cho notebook nhưng nay thiếu key -> lặng lẽ về mặc định
     assert reg.resolve_or_default("gemini:g-1")[0].id == "openai:o-1"
 
@@ -301,7 +301,7 @@ def test_no_keys_at_all(tmp_path):
     assert reg.available_models() == [] and reg.default_model() is None and reg.studio_default_model() is None
     with pytest.raises(ModelError) as ei:
         reg.resolve(None)
-    assert ei.value.code == "no_models" and "backend/.env" in ei.value.message
+    assert ei.value.code == "no_models" and "Cài đặt" in ei.value.message and ".env" not in ei.value.message
 
 
 @pytest.mark.parametrize("cls", [OpenAIProvider, AnthropicProvider, GeminiProvider])
@@ -317,7 +317,8 @@ def test_missing_key_provider_returns_error_event_without_network(cls):
 
     events = asyncio.run(run())
     assert [e.type for e in events] == ["error"]
-    assert events[0].error.code == "missing_key" and cls.key_env in events[0].text
+    assert events[0].error.code == "missing_key" and "Cài đặt" in events[0].text
+    assert cls.key_env not in events[0].text  # không lộ tên biến cấu hình
 
     async def remote():
         return await p.list_remote_models()

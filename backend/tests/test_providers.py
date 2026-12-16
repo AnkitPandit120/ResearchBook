@@ -416,7 +416,8 @@ def test_missing_key_never_calls_network(cls):
     assert not p.available
     e = only_error(collect(p))
     assert e.error.code == "missing_key"
-    assert cls.key_env in e.text and "backend/.env" in e.text
+    # Hướng dẫn người dùng vào Cài đặt; không lộ tên biến / tệp cấu hình.
+    assert "Cài đặt" in e.text and cls.key_env not in e.text and ".env" not in e.text
 
 
 @pytest.mark.parametrize("cls", [AnthropicProvider, OpenAIProvider, GeminiProvider])
@@ -467,7 +468,7 @@ def test_registry_hides_providers_without_key(tmp_path):
     assert reg.resolve("o-1")[0].id == "openai:o-1"  # chỉ ghi tên model cũng được
     with pytest.raises(ModelError) as ei:
         reg.resolve("gemini:g-1")
-    assert ei.value.code == "missing_key" and "GEMINI_API_KEY" in ei.value.message
+    assert ei.value.code == "missing_key" and "Google Gemini" in ei.value.message
     with pytest.raises(ModelError) as ei:
         reg.resolve("khong-co")
     assert ei.value.code == "unknown_model"

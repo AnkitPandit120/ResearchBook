@@ -14,7 +14,7 @@ def test_health(client):
 
 
 def test_health_reports_restart_needed_when_code_changes(client, monkeypatch):
-    """Mã nguồn trên đĩa mới hơn bản đang chạy -> giao diện nhắc chạy lại start.bat."""
+    """Mã nguồn trên đĩa mới hơn bản đang chạy -> giao diện nhắc cập nhật."""
     from app.services import system
 
     monkeypatch.setattr(system, "_STARTED_STAMP", system.backend_stamp() - 1)

@@ -265,7 +265,7 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
         provider, model = parse(spec)  # type: ignore[misc]
         info = find(spec)
         if settings.embedding_provider == "off":
-            emb, why = None, "Tìm theo ý nghĩa đang tắt (EMBEDDING_PROVIDER=off trong backend/.env)."
+            emb, why = None, "Tìm theo ý nghĩa đang tắt trong cấu hình của ResearchBook."
         else:
             emb, why = availability(spec, env, off)
         vkey = vector_key(spec) or ""
@@ -303,7 +303,7 @@ def catalog_choices(env: Mapping[str, str] | None = None) -> list[dict[str, Any]
     out = []
     for m in CATALOG:
         if settings.embedding_provider == "off":
-            emb, why = None, "Tìm theo ý nghĩa đang tắt (EMBEDDING_PROVIDER=off trong backend/.env)."
+            emb, why = None, "Tìm theo ý nghĩa đang tắt trong cấu hình của ResearchBook."
         else:
             emb, why = availability(m.spec, env, off)
         out.append({"id": m.spec, "provider": m.provider, "label": m.label, "price_per_m": m.price_per_m,
@@ -368,7 +368,7 @@ def set_choice(conn: sqlite3.Connection, notebook_id: str, spec: str | None,
     spec = (spec or "").strip() or None
     if spec is not None:
         if settings.embedding_provider == "off":
-            raise ChoiceError("Tìm theo ý nghĩa đang tắt (EMBEDDING_PROVIDER=off trong backend/.env).")
+            raise ChoiceError("Tìm theo ý nghĩa đang tắt trong cấu hình của ResearchBook.")
         off = _disabled()
         if spec not in option_specs(chosen_spec(conn, notebook_id), default_spec(env, off)):
             raise ChoiceError("Không có bộ đọc hiểu này.")

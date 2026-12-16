@@ -28,10 +28,7 @@ export default function SettingsPage() {
   const from = (location.state as { from?: string } | null)?.from;
   const fromNotebook = !!from?.startsWith("/notebook/");
   const backLabel = fromNotebook ? "Quay lại notebook" : "Về danh sách notebook";
-  const goBack = () => {
-    if (from && location.key !== "default") navigate(-1);
-    else navigate("/");
-  };
+  const goBack = () => navigate(from?.startsWith("/") ? from : "/");
 
   useEffect(() => {
     document.title = "Cài đặt · ResearchBook";

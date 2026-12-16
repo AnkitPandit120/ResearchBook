@@ -49,7 +49,6 @@ PROVIDER_CLASSES: dict[str, type[LLMProvider]] = {
     "minimax": MiniMaxProvider,
     "meta": MetaProvider,
 }
-KEY_ENVS = ", ".join(cls.key_env for cls in PROVIDER_CLASSES.values())
 MAX_MODELS_PER_PROVIDER = 20
 SETTINGS_HINT = "Cài đặt (biểu tượng bánh răng) → AI & API key"
 
@@ -451,8 +450,7 @@ class ModelRegistry:
             if info is None:
                 raise ModelError(
                     "no_models",
-                    f"Chưa có model nào dùng được. Hãy thêm ít nhất một API key trong {SETTINGS_HINT} "
-                    f"(hoặc điền {KEY_ENVS} trong backend/.env).",
+                    f"Chưa có model nào dùng được. Hãy thêm ít nhất một API key trong {SETTINGS_HINT}.",
                 )
             return info, self.providers[info.provider]
         # Model đã bị ẩn trong Cài đặt vẫn dùng được nếu gọi thẳng (tin nhắn cũ, notebook đã lưu).
@@ -460,7 +458,7 @@ class ModelRegistry:
         if info is None:
             raise ModelError(
                 "unknown_model",
-                f'Không tìm thấy model "{model_id}" trong models.json hay model tuỳ chỉnh. Hãy chọn model khác.',
+                f'Không tìm thấy model "{model_id}". Hãy chọn model khác.',
             )
         provider = self.providers[info.provider]
         if not provider.available:

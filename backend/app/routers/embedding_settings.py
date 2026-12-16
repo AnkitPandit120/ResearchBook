@@ -89,8 +89,8 @@ def _own_provider(provider_id: str) -> EmbedProvider:
         raise HTTPException(409, f"Key của {p.label} dùng chung với phần trò chuyện: hãy nhập ở Cài đặt → "
                                  "AI & API key.")
     if keystore.is_system(p.key_env):
-        raise HTTPException(409, f"{p.key_env} đang được đặt bằng biến môi trường của Windows nên không sửa ở "
-                                 "đây được. Hãy xoá biến đó trong Windows trước.")
+        raise HTTPException(409, f"Key của {p.label} được đặt sẵn trong cài đặt của Windows nên không sửa ở "
+                                 "đây được.")
     return p
 
 
@@ -148,7 +148,7 @@ async def set_embedding_key(provider_id: str, body: KeyUpdate):
     try:
         keystore.write(p.key_env, key)
     except (keystore.KeyError_, OSError) as exc:
-        raise HTTPException(500, f"Không ghi được backend/.env: {exc}") from exc
+        raise HTTPException(500, "Không lưu được key trên máy này. Hãy thử lại.") from exc
     clear_errors()          # lỗi "key bị từ chối" cũ không còn đúng
     embed_in_background()   # sổ tay đang chọn hãng này đọc tiếp ngay
     if verified:
@@ -167,7 +167,7 @@ def delete_embedding_key(provider_id: str):
     try:
         keystore.write(p.key_env, None)
     except (keystore.KeyError_, OSError) as exc:
-        raise HTTPException(500, f"Không ghi được backend/.env: {exc}") from exc
+        raise HTTPException(500, "Không lưu được key trên máy này. Hãy thử lại.") from exc
     clear_errors()
     return EmbeddingKeyResult(ok=True, verified=False,
                               message=f"Đã xoá key của {p.label}. Sổ tay đang dùng {p.label} sẽ tạm dùng bộ mặc "

@@ -70,7 +70,7 @@ const STEPS: Step[] = [
     body: (
       <>
         Vào <b>Cài đặt → AI &amp; API key</b>, mở một nhà cung cấp (ví dụ Google Gemini có gói miễn phí), bấm{" "}
-        <b>Lấy key</b> để tạo key trên trang của hãng rồi dán vào ô và bấm <b>Lưu</b>. Thấy dấu{" "}
+        <b>Lấy key</b> để tạo key trên trang của hãng rồi dán vào ô và bấm <b>Lưu key</b>. Thấy dấu{" "}
         <span className="text-ok">✓ Đã có key</span> là xong. Dùng cổng API bên thứ 3? Bấm <b>Add OpenAI Compatible</b>{" "}
         hoặc <b>Add Anthropic Compatible</b>, nhập Tên, Base URL, API key rồi <b>Kiểm tra kết nối</b>.
       </>
@@ -186,7 +186,7 @@ const TIPS = [
   "Câu hỏi càng cụ thể, câu trả lời càng sát. Ví dụ: “So sánh trận Bạch Đằng 938 và 1288 về chiến thuật”.",
   "Tắt bớt nguồn không liên quan để AI tập trung và tốn ít token hơn.",
   "Truyện, sách dài nhiều chương: chọn bộ đọc hiểu “đọc theo ngữ cảnh” (Voyage Context 4) để AI tìm đúng đoạn hơn.",
-  "Câu trả lời chưa ưng ý? Bấm “Thử lại bằng model khác” hoặc đổi model ở góc dưới ô chat.",
+  "Câu trả lời chưa ưng ý? Đổi model ở góc dưới ô chat rồi hỏi lại. Gặp lỗi thì bấm tên một model khác ngay dưới thông báo lỗi.",
   "Muốn chuyển notebook sang máy khác: Tuỳ chỉnh → Xuất .zip, rồi nhập lại ở Cài đặt → Chi phí & sao lưu.",
 ];
 
@@ -199,9 +199,7 @@ export function AboutPanel() {
       <section className="rb-card overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="border-b border-line bg-linear-to-br from-accent-soft/70 via-surface to-surface px-5 py-6 sm:px-7 sm:py-8">
           <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl border border-accent/25 bg-accent-soft text-accent-text">
-              <BookOpen className="size-5" />
-            </span>
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-12 shrink-0" />
             <div>
               <h2 className="font-serif text-[24px] font-medium leading-tight tracking-tight text-fg">ResearchBook</h2>
               <p className="text-[13px] text-fg-3">Sổ tay nghiên cứu chạy trên máy tính của bạn</p>

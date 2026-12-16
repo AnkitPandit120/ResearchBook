@@ -120,7 +120,7 @@ def test_scanned_pdf_reports_vietnamese_error(client, notebook):
     src = wait_for_source(client, created["id"])
     assert src["status"] == "error"
     # Chưa có model đọc ảnh (test không có API key) -> báo rõ và hướng dẫn điền key.
-    assert "không có lớp chữ" in src["error"] and "GEMINI_API_KEY" in src["error"]
+    assert "không có lớp chữ" in src["error"] and "API key" in src["error"] and "_API_KEY" not in src["error"]
     assert client.get(f"/api/sources/{created['id']}/content").status_code == 409
 
 

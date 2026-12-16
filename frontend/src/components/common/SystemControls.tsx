@@ -8,9 +8,13 @@ import { askConfirm, toast } from "./ui";
 /**
  * Nút Tắt (chỉ ở thanh đầu trang danh sách notebook) và góc phiên bản + nút Cập nhật (góc dưới bên trái).
  *
- * - Tắt: dừng máy chủ và mọi tiến trình của start.bat (cửa sổ start.bat đóng lại), rồi đóng luôn trang web.
+ * - Tắt: dừng máy chủ và trình khởi chạy (start.bat), rồi đóng luôn tab (xem main.tsx: lịch sử của tab được
+ *   giữ ở một mục để trình duyệt cho phép trang tự đóng tab).
  * - Cập nhật: chỉ bấm được khi mã nguồn trên máy mới hơn bản đang chạy (vd. vừa chép bản
- *   ResearchBook mới vào thư mục). Bấm -> tắt bản cũ, start.bat chạy lại bản mới, trang tự tải lại.
+ *   ResearchBook mới vào thư mục). Bấm -> tắt bản cũ, trình khởi chạy chạy lại bản mới, trang tự tải lại.
+ *   useUpdateApp() dùng chung cho nút ở góc dưới trái và thẻ "Có bản ResearchBook mới" (AppGuards).
+ *
+ * Chữ hiện cho người dùng không nhắc tên tệp / lệnh (start.bat...): chỉ "tắt rồi mở lại ResearchBook".
  */
 
 export const SYSTEM_KEY = ["system"] as const;
@@ -62,7 +66,7 @@ export function SystemOverlay() {
         if (Date.now() - startedAt > 5 * 60_000) {
           setPhase({
             kind: "failed",
-            message: "Bản mới chưa chạy lên sau 5 phút. Hãy xem cửa sổ start.bat để biết lỗi, hoặc chạy lại start.bat.",
+            message: "Bản mới chưa chạy lên sau 5 phút. Hãy tắt rồi mở lại ResearchBook.",
           });
           return;
         }
@@ -96,7 +100,7 @@ export function SystemOverlay() {
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-fg-2">
           {phase.kind === "restart"
-            ? "Đang tắt bản cũ và chạy bản mới (lần đầu có thể mất 1-2 phút để cài thư viện / build giao diện). Trang sẽ tự tải lại."
+            ? "Đang chạy bản mới (lần đầu có thể mất 1–2 phút). Trang sẽ tự tải lại."
             : phase.message}
         </p>
         {phase.kind === "failed" && (
@@ -133,7 +137,7 @@ export function ShutdownButton() {
   const run = async () => {
     const ok = await askConfirm({
       title: "Tắt ResearchBook?",
-      message: "Máy chủ và cửa sổ start.bat dừng hẳn, trang này đóng lại. Câu trả lời hoặc tác vụ Studio đang chạy dở sẽ bị dừng.",
+      message: "ResearchBook dừng hẳn và trang này đóng lại. Câu trả lời hoặc tác vụ Studio đang chạy dở sẽ bị dừng.",
       confirmLabel: "Tắt",
       danger: true,
     });
@@ -153,7 +157,7 @@ export function ShutdownButton() {
       onClick={() => void run()}
       disabled={busy}
       aria-label="Tắt ResearchBook"
-      title="Tắt ResearchBook (dừng máy chủ, đóng cửa sổ start.bat và trang này)"
+      title="Tắt ResearchBook"
       className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-danger-line bg-danger-soft text-danger transition hover:border-danger hover:bg-danger hover:text-white disabled:cursor-wait disabled:opacity-60"
     >
       {busy ? <Loader2 className="size-4 animate-spin" /> : <Power className="size-4" strokeWidth={2.4} />}
@@ -163,7 +167,8 @@ export function ShutdownButton() {
 
 // ------------------------------------------------------------------ phiên bản + Cập nhật (góc dưới trái, chỉ ở trang danh sách notebook)
 
-export function VersionBadge() {
+/** Trạng thái cập nhật + hành động "Cập nhật ngay" (hỏi xác nhận, tắt bản cũ, chờ bản mới rồi tải lại). */
+export function useUpdateApp() {
   const qc = useQueryClient();
   const st = useSystemStatus();
   const [busy, setBusy] = useState(false);
@@ -189,7 +194,7 @@ export function VersionBadge() {
     if (!data || !canClick) return;
     const ok = await askConfirm({
       title: "Cập nhật ResearchBook?",
-      message: `${data.reasons.join(". ")}. ResearchBook sẽ tắt bản đang chạy rồi tự chạy lại bản mới (vài giây, lần đầu có thể 1-2 phút). Câu trả lời đang chạy dở sẽ bị dừng.`,
+      message: "ResearchBook sẽ tự khởi động lại với bản mới (vài giây, lần đầu có thể 1–2 phút). Câu trả lời đang chạy dở sẽ bị dừng.",
       confirmLabel: "Cập nhật ngay",
     });
     if (!ok) return;
@@ -204,11 +209,17 @@ export function VersionBadge() {
     }
   };
 
+  return { data, available, canClick, busy, update, recheck };
+}
+
+export function VersionBadge() {
+  const { data, available, canClick, busy, update, recheck } = useUpdateApp();
+
   if (!data) return null;
   const title = available
     ? data.can_restart
-      ? `Có bản cập nhật: ${data.reasons.join(", ")}. Bấm để cập nhật.`
-      : `${data.reasons.join(", ")}. Hãy mở ResearchBook bằng start.bat để cập nhật tự động.`
+      ? "Có bản ResearchBook mới. Bấm để cập nhật."
+      : "Có bản ResearchBook mới. Tắt rồi mở lại ResearchBook để dùng bản mới."
     : "Bạn đang dùng bản mới nhất";
 
   // Một viên thuốc gọn: [logo  ResearchBook  v 1.5 | trạng thái cập nhật].
@@ -223,7 +234,7 @@ export function VersionBadge() {
         }`}
       >
         <span className="flex items-center gap-1.5 pl-1 pr-1.5" title={`ResearchBook phiên bản ${data.version}`}>
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-6 shrink-0 rounded-md" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-6 shrink-0" />
           <span className="rounded-md bg-subtle px-1.5 py-px font-mono text-[11px] font-medium tabular-nums text-fg-2">
             v {data.version}
           </span>

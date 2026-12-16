@@ -39,8 +39,7 @@ def _cache_hint(model: ModelInfo, mode: str, source_tokens: int) -> str | None:
         save = 1 - price.cached_input / price.input
         return (f"Nguồn được gửi giống nhau mỗi câu hỏi nên hãng cache lại: từ câu thứ 2 (trong vài "
                 f"phút), phần nguồn rẻ hơn khoảng {save:.0%}. Ước tính ở đây chưa trừ phần giảm này.")
-    return ("Nguồn được gửi giống nhau mỗi câu hỏi; hãng có thể cache để giảm giá từ câu thứ 2 "
-            "(xem cached_input trong models.json).")
+    return "Nguồn được gửi giống nhau mỗi câu hỏi; hãng có thể giảm giá phần nguồn từ câu thứ 2."
 
 
 def _history_tokens(conn: sqlite3.Connection, notebook_id: str) -> int:

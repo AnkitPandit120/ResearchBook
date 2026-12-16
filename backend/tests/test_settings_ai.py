@@ -69,7 +69,7 @@ def test_keystore_rejects_bad_keys(bad):
 def test_keystore_refuses_system_env(monkeypatch, tmp_path):
     monkeypatch.setattr(keystore, "ENV_FILE", tmp_path / ".env")
     monkeypatch.setattr(keystore, "SYSTEM_ENV_NAMES", frozenset({"OPENAI_API_KEY"}))
-    with pytest.raises(keystore.KeyError_, match="biến môi trường"):
+    with pytest.raises(keystore.KeyError_, match="cài đặt của Windows"):
         keystore.write("OPENAI_API_KEY", "sk-proj-123456789")
     assert keystore.hint("sk-proj-ABCDWXYZ") == "…WXYZ" and keystore.hint("short") is None
 

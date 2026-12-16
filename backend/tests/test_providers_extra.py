@@ -408,12 +408,12 @@ def test_copilot_missing_token_or_sdk(monkeypatch):
     import app.providers.copilot as cp
 
     e = only_error(collect(CopilotProvider(""), info("copilot", "auto")))
-    assert e.error.code == "missing_key" and "GITHUB_TOKEN" in e.text
+    assert e.error.code == "missing_key" and "GitHub" in e.text and "GITHUB_TOKEN" not in e.text
     monkeypatch.setattr(cp, "sdk_installed", lambda: False)
     p = CopilotProvider("github_pat_x")
     assert not p.available
     e = only_error(collect(p, info("copilot", "auto")))
-    assert e.error.code == "runtime_missing" and "start.bat" in e.text
+    assert e.error.code == "runtime_missing" and "mở lại ResearchBook" in e.text and "start.bat" not in e.text
 
 
 def test_copilot_permission_error_at_start(monkeypatch):

@@ -68,8 +68,7 @@ def write(name: str, value: str | None) -> None:
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", name):
         raise KeyError_("Tên biến không hợp lệ.")
     if is_system(name):
-        raise KeyError_(f"{name} đang được đặt bằng biến môi trường của Windows nên không sửa ở đây được. "
-                        "Hãy xoá biến đó trong Windows (System Properties → Environment Variables) trước.")
+        raise KeyError_("Key này được đặt sẵn trong cài đặt của Windows nên không sửa ở đây được.")
     value = (value or "").strip()
     if value:
         value = validate(value)

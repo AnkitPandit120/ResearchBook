@@ -118,8 +118,7 @@ async def ocr_document(data: bytes, mime: str, *, notebook_id: str | None, page_
     from ..services import budget
 
     if not ocr_enabled():
-        raise IngestError("PDF không có lớp chữ (bản scan/ảnh) và chức năng đọc chữ bằng AI đang tắt "
-                          "(OCR=off trong backend/.env).")
+        raise IngestError("PDF không có lớp chữ (bản scan/ảnh) và chức năng đọc chữ bằng AI đang tắt.")
     registry = get_registry()
     is_pdf = mime == "application/pdf"
     candidates = [m for m in registry.vision_models()
@@ -131,8 +130,8 @@ async def ocr_document(data: bytes, mime: str, *, notebook_id: str | None, page_
         what = "PDF không có lớp chữ (bản scan/ảnh chụp)" if is_pdf else "Ảnh"
         raise IngestError(
             f"{what} nên cần AI đọc chữ, nhưng chưa có model nào đọc được "
-            f"{'PDF' if is_pdf else 'ảnh'}. Hãy điền GEMINI_API_KEY, ANTHROPIC_API_KEY hoặc "
-            "OPENAI_API_KEY (model có \"vision\": true trong models.json) rồi bấm \"Xử lý lại\".")
+            f"{'PDF' if is_pdf else 'ảnh'}. Hãy thêm API key của Gemini, Claude hoặc OpenAI ở Cài đặt → "
+            "AI & API key rồi bấm \"Xử lý lại\".")
     st = budget.status()
     if st.blocked_for(model.provider):
         raise IngestError(st.message_for(model.provider) or "Đã vượt ngân sách API.")
@@ -144,8 +143,8 @@ async def ocr_document(data: bytes, mime: str, *, notebook_id: str | None, page_
             total = page_count or 1
             if total > settings.ocr_max_pages:
                 raise IngestError(
-                    f"PDF scan có {total} trang, vượt giới hạn đọc chữ bằng AI ({settings.ocr_max_pages} trang, "
-                    "OCR_MAX_PAGES trong .env). Hãy tách file nhỏ hơn hoặc tăng giới hạn.")
+                    f"PDF scan có {total} trang, vượt giới hạn đọc chữ bằng AI ({settings.ocr_max_pages} trang). "
+                    "Hãy tách file thành các phần nhỏ hơn rồi thêm lại.")
             for start in range(0, total, PAGES_PER_CALL):
                 count = min(PAGES_PER_CALL, total - start)
                 part = await asyncio.to_thread(_split_pdf, data, start, count) if total > PAGES_PER_CALL else data

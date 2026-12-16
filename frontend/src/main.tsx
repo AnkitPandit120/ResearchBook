@@ -24,6 +24,13 @@ import "@fontsource-variable/lora/wght.css";
 import "@fontsource-variable/lora/wght-italic.css";
 import "./index.css";
 
+// Chuyển trang trong ResearchBook THAY mục lịch sử hiện tại thay vì thêm mục mới. Nhờ vậy tab mở ResearchBook
+// luôn chỉ có một mục lịch sử và nút Tắt đóng được tab: trình duyệt chỉ cho trang tự đóng tab khi tab chưa đi
+// qua trang nào khác (còn không thì chỉ để lại trang trống about:blank). Quay lại dùng các nút ← trong app.
+// Phải đặt TRƯỚC khi router chạy (router gọi window.history.pushState mỗi lần chuyển trang).
+const replaceHistory = window.history.replaceState.bind(window.history);
+window.history.pushState = (data: unknown, unused: string, url?: string | URL | null) => replaceHistory(data, unused, url);
+
 initTheme(); // đặt sáng/tối trước khi render để không bị nháy màu
 initFont(); // font chữ đã chọn (Tuỳ chỉnh → Font chữ)
 

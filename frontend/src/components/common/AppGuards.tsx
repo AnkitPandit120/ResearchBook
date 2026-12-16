@@ -1,6 +1,8 @@
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
-import { RefreshCw, RotateCw, WifiOff } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { Loader2, RefreshCw, RotateCw, WifiOff, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useUpdateApp } from "./SystemControls";
 import { Button } from "./ui";
 
 /**
@@ -25,8 +27,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
         <div className="rb-card max-w-md rounded-2xl border border-line bg-surface p-6 text-center" role="alert">
           <h1 className="font-serif text-xl font-medium tracking-tight">Giao diện gặp lỗi</h1>
           <p className="mt-2 text-sm leading-relaxed text-fg-2">
-            Dữ liệu của bạn vẫn an toàn trên máy. Hãy tải lại trang; nếu lỗi lặp lại, hãy xem mục "Lỗi đã biết"
-            trong README.
+            Dữ liệu của bạn vẫn an toàn trên máy. Hãy tải lại trang; nếu lỗi lặp lại, hãy tắt rồi mở lại
+            ResearchBook.
           </p>
           <pre className="mt-3 max-h-32 overflow-auto rounded-xl border border-line bg-subtle p-2.5 text-left font-mono text-[11px] text-fg-3">
             {this.state.error.message}
@@ -96,8 +98,11 @@ function reloadOnceFor(latest: string): boolean {
 }
 
 /**
- * Banner khi mất kết nối tới backend (cửa sổ start.bat bị đóng, máy ngủ...). Tự kiểm tra lại
- * mỗi 4 giây; kết nối lại thì tải lại dữ liệu.
+ * Thẻ thông báo ở GÓC DƯỚI BÊN PHẢI (không che thanh điều hướng ở đầu trang):
+ * - mất kết nối tới máy chủ (ResearchBook đã tắt, máy ngủ...): tự kiểm tra lại mỗi 4 giây, kết nối lại thì
+ *   tải lại dữ liệu;
+ * - có bản ResearchBook mới (máy chủ chưa khởi động lại): nút "Cập nhật ngay" ngay trên thẻ - không phải về
+ *   trang chính. Ở trang chính đã có nút cập nhật ở góc dưới bên trái nên không hiện thẻ này.
  *
  * Kèm kiểm tra GIAO DIỆN CŨ: tab mở từ trước khi cập nhật (hoặc trình duyệt lấy bản lưu sẵn) vẫn chạy
  * code cũ dù máy chủ đã có bản mới (vd. thiếu logo nhà cung cấp mới). Khi phát hiện: tab đang ẩn hoặc
@@ -168,46 +173,126 @@ export function ConnectionBanner() {
     };
   }, [down, qc]);
 
-  if (!down && !stale && uiStale) {
+  if (down) {
     return (
-      <div
-        role="status"
-        className="fixed inset-x-0 top-0 z-[80] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-accent/30 bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text shadow-sm"
+      <Notice
+        tone="danger"
+        icon={<WifiOff className="size-4" />}
+        title="Mất kết nối"
+        hint="Không kết nối được tới ResearchBook. Nếu bạn vừa tắt ResearchBook, hãy mở lại."
+        alert
       >
-        <span className="inline-flex items-center gap-2">
-          <RotateCw className="size-4 shrink-0" />
-          Giao diện ResearchBook vừa được cập nhật. Tải lại trang để dùng bản mới.
-        </span>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-2.5 text-xs font-semibold text-white transition hover:brightness-110"
-        >
-          <RefreshCw className="size-3.5" /> Tải lại trang
-        </button>
-      </div>
+        đang thử lại…
+      </Notice>
     );
   }
-  if (!down && stale) {
-    return (
-      <div
-        role="status"
-        className="fixed inset-x-0 top-0 z-[80] flex items-center justify-center gap-2 border-b border-warn-line bg-warn-soft px-4 py-2 text-sm font-medium text-warn shadow-sm"
-      >
-        <RotateCw className="size-4 shrink-0" />
-        Có bản ResearchBook mới. Về trang danh sách notebook, bấm <b className="mx-1 font-semibold">Cập nhật bản mới</b>
-        ở góc dưới bên trái (hoặc chạy lại start.bat) để dùng tính năng mới.
-      </div>
-    );
-  }
-  if (!down) return null;
+  if (stale) return <UpdateNotice />;
+  if (uiStale) return <ReloadNotice key={uiStale} />;
+  return null;
+}
+
+/** Máy chủ có bản mới: cập nhật ngay trên thẻ (trừ trang chính - ở đó đã có nút cập nhật góc dưới trái). */
+function UpdateNotice() {
+  const { pathname } = useLocation();
+  const { canClick, busy, update } = useUpdateApp();
+  const [hidden, setHidden] = useState(false);
+  if (hidden || pathname === "/") return null;
+  return (
+    <Notice
+      tone="accent"
+      icon={<RotateCw className="size-4" />}
+      title="Có bản mới"
+      hint={
+        canClick || busy
+          ? "Có bản ResearchBook mới (thêm tính năng, sửa lỗi). Bấm Cập nhật ngay, chỉ mất vài giây."
+          : "Có bản ResearchBook mới. Tắt rồi mở lại ResearchBook để dùng bản mới."
+      }
+      onClose={() => setHidden(true)}
+      action={
+        canClick || busy ? (
+          <Button variant="primary" size="sm" className="h-7 rounded-full" onClick={() => void update()} disabled={busy}>
+            {busy && <Loader2 className="size-3.5 animate-spin" />} Cập nhật ngay
+          </Button>
+        ) : null
+      }
+    >
+      {canClick || busy ? null : "mở lại để dùng"}
+    </Notice>
+  );
+}
+
+/** Tab này đang chạy giao diện cũ hơn bản máy chủ đang phục vụ. */
+function ReloadNotice() {
+  const [hidden, setHidden] = useState(false);
+  if (hidden) return null;
+  return (
+    <Notice
+      tone="accent"
+      icon={<RefreshCw className="size-4" />}
+      title="Giao diện có bản mới"
+      hint="Tải lại trang để dùng giao diện mới nhất."
+      onClose={() => setHidden(true)}
+      action={
+        <Button variant="primary" size="sm" className="h-7 rounded-full" onClick={() => window.location.reload()}>
+          Tải lại
+        </Button>
+      }
+    />
+  );
+}
+
+const TONES = {
+  accent: { box: "border-accent/40", icon: "bg-accent-soft text-accent-text" },
+  danger: { box: "border-danger-line", icon: "bg-danger-soft text-danger" },
+} as const;
+
+/**
+ * Viên thông báo nhỏ ở góc dưới bên phải (cùng kiểu viên phiên bản ở góc dưới bên trái): biểu tượng, một dòng
+ * chữ ngắn, nút hành động, nút ẩn (×). Không che thanh điều hướng, ô chat hay nút gửi.
+ */
+function Notice({
+  tone,
+  icon,
+  title,
+  hint,
+  children,
+  action,
+  onClose,
+  alert,
+}: {
+  tone: keyof typeof TONES;
+  icon: ReactNode;
+  title: string;
+  hint?: string;
+  children?: ReactNode;
+  action?: ReactNode;
+  onClose?: () => void;
+  alert?: boolean;
+}) {
+  const t = TONES[tone];
   return (
     <div
-      role="alert"
-      className="fixed inset-x-0 top-0 z-[80] flex items-center justify-center gap-2 border-b border-danger-line bg-danger-soft px-4 py-2 text-sm font-medium text-danger shadow-sm"
+      role={alert ? "alert" : "status"}
+      title={hint}
+      className={`rb-pop fixed bottom-3 right-3 z-[80] flex h-10 max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border bg-surface/95 py-1 pl-1.5 pr-1 shadow-[0_6px_20px_-8px_rgba(25,24,21,0.35)] backdrop-blur-md max-sm:bottom-2 max-sm:right-2 ${t.box}`}
     >
-      <WifiOff className="size-4 shrink-0" />
-      Mất kết nối tới máy chủ ResearchBook. Cửa sổ start.bat còn mở không? Đang thử kết nối lại…
+      <span className={`flex size-7 shrink-0 items-center justify-center rounded-full ${t.icon}`}>{icon}</span>
+      <span className="min-w-0 truncate text-[12.5px] leading-none">
+        <span className="font-semibold text-fg">{title}</span>
+        {children && <span className="text-fg-3 max-md:hidden"> · {children}</span>}
+      </span>
+      {action}
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Ẩn thông báo"
+          title="Ẩn thông báo"
+          className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-fg-3 transition hover:bg-subtle hover:text-fg"
+        >
+          <X className="size-3.5" />
+        </button>
+      )}
     </div>
   );
 }

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 MESSAGES: dict[str, str] = {
     "missing_key": (
         "Chưa có API key cho {provider}. Hãy thêm key trong Cài đặt (biểu tượng bánh răng) → AI & "
-        "API key (hoặc điền {key_env} trong backend/.env)."
+        "API key."
     ),
     "auth": (
         "API key của {provider} không hợp lệ, đã hết hạn hoặc đã bị thu hồi. Hãy nhập lại key trong "
@@ -44,7 +44,7 @@ MESSAGES: dict[str, str] = {
     ),
     "model_not_found": (
         "Model \"{model}\" không tồn tại hoặc tài khoản {provider} của bạn chưa được dùng model "
-        "này. Hãy chọn model khác trong Cài đặt → AI & API key (hoặc sửa models.json)."
+        "này. Hãy chọn model khác trong Cài đặt → AI & API key."
     ),
     "context_too_long": (
         "Nội dung gửi đi vượt quá giới hạn của model \"{model}\". Hãy tắt bớt nguồn hoặc chọn "
@@ -60,14 +60,14 @@ MESSAGES: dict[str, str] = {
         "quan\", hoặc chọn model của hãng khác."
     ),
     "runtime_missing": (
-        "Chưa cài thành phần GitHub Copilot. Hãy chạy lại start.bat (khi đã điền GITHUB_TOKEN) "
-        "để tự cài, rồi khởi động lại ResearchBook."
+        "Chưa cài thành phần GitHub Copilot. Hãy tắt rồi mở lại ResearchBook (sau khi đã thêm token "
+        "GitHub) để tự cài."
     ),
     "copilot_permission": (
         "Token GitHub chưa có quyền \"Copilot Requests\". Vào GitHub → Settings → Developer settings → "
         "Fine-grained tokens → bấm vào token → Edit → Permissions → Add permissions → chọn "
-        "\"Copilot Requests\" → Update. Không cần đổi GITHUB_TOKEN (nếu GitHub tạo token mới thì "
-        "dán lại vào backend/.env và khởi động lại)."
+        "\"Copilot Requests\" → Update. Không cần đổi token (nếu GitHub tạo token mới thì nhập lại "
+        "token mới trong Cài đặt)."
     ),
     "copilot_no_plan": (
         "Tài khoản GitHub này chưa bật GitHub Copilot (hoặc gói không cho dùng qua SDK). Hãy bật "
@@ -76,11 +76,11 @@ MESSAGES: dict[str, str] = {
     "runtime_failed": (
         "Không khởi động được thành phần GitHub Copilot trên máy này (runtime bị chặn hoặc thiếu "
         "thư viện hệ thống - có thể do phần mềm diệt virus hoặc Smart App Control của Windows). "
-        "Các hãng AI khác vẫn dùng bình thường. Xem mục \"GitHub Copilot\" trong README."
+        "Các hãng AI khác vẫn dùng bình thường."
     ),
     "bad_request": (
-        "{provider} từ chối yêu cầu vì tham số không hợp lệ. Có thể cấu hình của model "
-        "\"{model}\" trong models.json chưa đúng."
+        "{provider} từ chối yêu cầu vì tham số không hợp lệ. Model \"{model}\" có thể chưa hỗ trợ "
+        "cách gọi này - hãy thử model khác."
     ),
     "unknown": "Đã xảy ra lỗi khi gọi {provider}. Hãy thử lại sau.",
 }

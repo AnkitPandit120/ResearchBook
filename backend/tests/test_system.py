@@ -50,7 +50,7 @@ def test_status_reports_version_and_no_update(client, ctl):
 def test_update_detected_when_backend_code_is_newer(client, ctl, monkeypatch):
     monkeypatch.setattr(system, "_STARTED_STAMP", system.backend_stamp() - 1)
     body = client.get("/api/system?fresh=true").json()
-    assert body["update_available"] and "Mã máy chủ đã có bản mới" in body["reasons"]
+    assert body["update_available"] and "Có bản ResearchBook mới" in body["reasons"]
     # Banner cũ "cần chạy lại start.bat" vẫn dùng cùng nguồn.
     system._cache["value"] = None
     assert client.get("/api/health").json()["restart_needed"] is True
@@ -114,7 +114,7 @@ def test_without_start_bat_shutdown_works_but_update_explains(client, ctl, monke
     body = client.get("/api/system?fresh=true").json()
     assert body["mode"] == "manual" and not body["managed"] and body["update_available"]
     r = client.post("/api/system/update")
-    assert r.status_code == 409 and "start.bat" in r.json()["detail"]
+    assert r.status_code == 409 and "mở lại ResearchBook" in r.json()["detail"] and "start.bat" not in r.json()["detail"]
     assert client.post("/api/system/shutdown").status_code == 202
     assert _wait(lambda: stopped == [True]) and not control.exists()
 

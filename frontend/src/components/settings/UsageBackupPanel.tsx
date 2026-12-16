@@ -531,7 +531,7 @@ function UsageSection({
           </div>
           {unpriced > 0 && (
             <p className="mt-4 text-xs text-warn">
-              {unpriced} lần gọi dùng model chưa có giá (model tuỳ chỉnh hoặc thiếu "price" trong models.json) nên không được tính tiền ở đây.
+              {unpriced} lần gọi dùng model chưa có bảng giá (thường là model tuỳ chỉnh) nên không được tính tiền ở đây.
             </p>
           )}
         </>
@@ -792,7 +792,8 @@ function BackupSection() {
       </h2>
       <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
         Sao lưu toàn bộ dữ liệu (mọi notebook, nguồn, chat, ghi chú, file đã tải lên) thành một file .zip. Muốn chuyển
-        một notebook sang máy khác: mở notebook, bấm nút "Xuất .zip" ở góc trên bên phải, rồi nhập file .zip ở đây.
+        một notebook sang máy khác: mở notebook, bấm <b className="font-medium text-fg">Tuỳ chỉnh → Xuất .zip</b> (góc trên
+        bên phải), rồi nhập file .zip đó ở đây trên máy kia.
       </p>
       <div className="mt-4 flex flex-wrap gap-2.5">
         <Button variant="primary" onClick={backup} disabled={busy !== null}>
@@ -825,7 +826,9 @@ function BackupSection() {
             ))}
           </ul>
           <p className="mt-2.5 text-xs text-fg-3">
-            Thư mục: <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[11px] text-fg-2">{backups.data.folder}</code>. Khôi phục: xem mục "Sao lưu và khôi phục" trong README.
+            Bản sao lưu nằm ở <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[11px] text-fg-2">{backups.data.folder}</code>.
+            Muốn khôi phục: tắt ResearchBook, đổi tên thư mục dữ liệu cũ, giải nén bản sao lưu vào một thư mục dữ liệu mới
+            cùng tên, rồi mở lại ResearchBook.
           </p>
         </div>
       )}

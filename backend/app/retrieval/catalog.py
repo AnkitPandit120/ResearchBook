@@ -64,8 +64,8 @@ PROVIDERS: dict[str, EmbedProvider] = {p.id: p for p in (
     EmbedProvider("voyage", "Voyage AI", "VOYAGE_API_KEY", "https://api.voyageai.com/v1",
                   key_url="https://dashboard.voyageai.com/organization/api-keys",
                   note="200 triệu token đầu của mỗi model Voyage 4 được miễn phí. Chưa thêm phương thức thanh toán "
-                       "thì bị giới hạn tốc độ thấp (đọc chậm hơn, app tự chờ rồi đọc tiếp). Key tạo trong MongoDB "
-                       "Atlas cần đặt VOYAGE_BASE_URL=https://ai.mongodb.com/v1 trong backend/.env."),
+                       "thì bị giới hạn tốc độ thấp (đọc chậm hơn, app tự chờ rồi đọc tiếp). Dùng key tạo ở trang "
+                       "của Voyage AI (key tạo trong MongoDB Atlas không dùng được ở đây)."),
     EmbedProvider("cohere", "Cohere", "COHERE_API_KEY", "https://api.cohere.com",
                   key_url="https://dashboard.cohere.com/api-keys",
                   note="Key dùng thử (Trial) miễn phí nhưng giới hạn tốc độ và không dùng cho mục đích thương mại."),

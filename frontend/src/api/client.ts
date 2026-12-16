@@ -49,8 +49,7 @@ export class ApiError extends Error {
 }
 
 export const STALE_SERVER_MESSAGE =
-  "Máy chủ ResearchBook đang chạy bản cũ nên chưa có tính năng này. Hãy đóng cửa sổ start.bat, " +
-  "chạy lại start.bat rồi tải lại trang.";
+  "ResearchBook đang chạy bản cũ nên chưa có tính năng này. Hãy tắt rồi mở lại ResearchBook, sau đó tải lại trang.";
 
 /**
  * Giao diện mới gọi API mà máy chủ cũ (chưa khởi động lại sau khi cập nhật) chưa có: FastAPI trả lỗi
@@ -88,7 +87,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch {
-    throw new ApiError(0, "Không kết nối được tới máy chủ. Backend đã chạy chưa?");
+    throw new ApiError(0, "Không kết nối được tới ResearchBook. Hãy kiểm tra ResearchBook còn đang mở không.");
   }
   if (!res.ok) {
     let message = `Lỗi ${res.status}`;

@@ -10,7 +10,7 @@ import {
   SlidersHorizontal,
   TriangleAlert,
 } from "lucide-react";
-import { ApiError, api } from "../../api/client";
+import { ApiError, STALE_SERVER_MESSAGE, api } from "../../api/client";
 import { keys, useChatConfig } from "../../api/hooks";
 import type { ChatConfig, ChatLength, ChatStyle } from "../../api/types";
 import { Button, Dialog, toast } from "../common/ui";
@@ -97,7 +97,7 @@ export function ChatConfigButton({ notebookId, disabled }: { notebookId: string;
                 <div className="space-y-2">
                   <p>
                     {config.error instanceof ApiError && config.error.status === 404
-                      ? "Máy chủ ResearchBook đang chạy bản cũ nên chưa có tính năng này. Hãy đóng cửa sổ start.bat rồi chạy lại start.bat, sau đó tải lại trang."
+                      ? STALE_SERVER_MESSAGE
                       : `Không tải được cấu hình cuộc trò chuyện. ${config.error.message}`}
                   </p>
                   <Button size="sm" onClick={() => void config.refetch()} disabled={config.isFetching}>

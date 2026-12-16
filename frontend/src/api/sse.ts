@@ -19,7 +19,7 @@ export async function* postSSE<E extends AnyEvent = ChatEvent>(
     });
   } catch (e) {
     if ((e as Error).name === "AbortError") return;
-    throw new ApiError(0, "Không kết nối được tới máy chủ. Backend đã chạy chưa?");
+    throw new ApiError(0, "Không kết nối được tới ResearchBook. Hãy kiểm tra ResearchBook còn đang mở không.");
   }
   if (!res.ok || !res.body) {
     let message = `Lỗi ${res.status}`;
@@ -50,7 +50,7 @@ export async function* postSSE<E extends AnyEvent = ChatEvent>(
     }
   } catch (e) {
     if ((e as Error).name === "AbortError") return;
-    throw new ApiError(0, "Mất kết nối tới máy chủ giữa chừng.");
+    throw new ApiError(0, "Mất kết nối tới ResearchBook giữa chừng.");
   } finally {
     reader.releaseLock();
   }

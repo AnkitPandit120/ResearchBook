@@ -71,7 +71,7 @@ def create_full_backup() -> Path:
             z.writestr("README.txt", (
                 "Ban sao luu ResearchBook.\n"
                 "Khoi phuc: tat ResearchBook, doi ten thu muc data cu (de phong), giai nen file nay "
-                "vao thu muc data (researchbook.db va uploads/), roi chay lai start.bat.\n"
+                "vao thu muc data (researchbook.db va uploads/), roi mo lai ResearchBook.\n"
             ))
     finally:
         tmp_db.unlink(missing_ok=True)

@@ -354,7 +354,7 @@ function KeySection({ p }: { p: EmbeddingProviderSettings }) {
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <label htmlFor={`embed-key-${p.id}`} className="text-xs font-medium text-fg-2">
-          API key <span className="font-mono font-normal text-fg-3">({p.key_env})</span>
+          API key
         </label>
         {p.key_url && (
           <a
@@ -370,9 +370,8 @@ function KeySection({ p }: { p: EmbeddingProviderSettings }) {
 
       {p.from_system ? (
         <p className="rounded-xl border border-line bg-subtle/50 px-3 py-2.5 text-xs leading-relaxed text-fg-2">
-          Key đang được đặt bằng biến môi trường của Windows{p.key_hint ? ` (${p.key_hint})` : ""} nên không sửa ở đây
-          được. Muốn quản lý trên web, hãy xoá biến <code className="font-mono">{p.key_env}</code> trong Windows rồi khởi
-          động lại ResearchBook.
+          Key{p.key_hint ? ` ${p.key_hint}` : ""} được đặt sẵn trong cài đặt của Windows trên máy này nên không sửa
+          hay xoá ở đây được.
         </p>
       ) : (
         <form onSubmit={save} className="flex flex-col gap-2 sm:flex-row">

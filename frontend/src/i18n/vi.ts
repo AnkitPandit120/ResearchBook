@@ -56,7 +56,7 @@ export const vi = {
     refreshing: "Đang hỏi nhà cung cấp…",
     inRegistry: "Đã có",
     remoteNone: "Không có model nào.",
-    configErrors: "models.json có lỗi:",
+    configErrors: "Danh sách model có lỗi:",
     saveDefault: "Đặt làm mặc định cho notebook",
     savedDefault: "Mặc định của notebook",
   },
@@ -89,7 +89,7 @@ export const vi = {
     noteSaved: "Đã lưu vào ghi chú",
   },
   errors: {
-    loadFailed: "Không tải được dữ liệu. Backend đã chạy chưa?",
+    loadFailed: "Không tải được dữ liệu. Hãy kiểm tra ResearchBook còn đang mở không.",
     retry: "Thử lại",
     generic: "Đã xảy ra lỗi",
   },

@@ -52,8 +52,8 @@ KEY_URLS = {
 PROVIDER_NOTES = {
     "kimi": "Dùng key tạo ở platform.kimi.ai (bản quốc tế). Key của bản Trung Quốc (platform.kimi.com) không "
             "dùng được ở đây. Dòng Kimi K3 cần nạp tối thiểu 1 USD.",
-    "qwen": "Dùng key của vùng Singapore (Alibaba Cloud Model Studio quốc tế). Key vùng Bắc Kinh cần đặt "
-            "QWEN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1 trong backend/.env.",
+    "qwen": "Dùng key của vùng Singapore (Alibaba Cloud Model Studio quốc tế). Key vùng Bắc Kinh (Trung Quốc) "
+            "không dùng được ở đây.",
     "zai": "Dùng \"Standard API Key\" của z.ai. Key gói GLM Coding Plan chỉ dành cho công cụ lập trình, không "
            "dùng được ở đây.",
     "minimax": "Dùng key trả theo lượng dùng (pay-as-you-go) của platform.minimax.io. Key gói M Plan và key bản "
@@ -122,8 +122,8 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
     except keystore.KeyError_ as exc:
         raise HTTPException(422, str(exc)) from exc
     if keystore.is_system(provider.key_env):
-        raise HTTPException(409, f"{provider.key_env} đang được đặt bằng biến môi trường của Windows nên không "
-                                 "sửa ở đây được. Hãy xoá biến đó trong Windows trước.")
+        raise HTTPException(409, f"Key của {provider.label} được đặt sẵn trong cài đặt của Windows nên không sửa "
+                                 "ở đây được.")
 
     verified = False
     check = getattr(provider, "key_check_request", None)
@@ -151,7 +151,7 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
     try:
         keystore.write(provider.key_env, key)
     except (keystore.KeyError_, OSError) as exc:
-        raise HTTPException(500, f"Không ghi được backend/.env: {exc}") from exc
+        raise HTTPException(500, "Không lưu được key trên máy này. Hãy thử lại.") from exc
     await registry.set_key(provider_id, key)
     if provider_id in _EMBED_SHARED:
         _restart_embedding()
@@ -169,12 +169,12 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
 async def delete_key(provider_id: str, registry: ModelRegistry = Depends(get_registry)):
     provider = _provider_or_404(registry, provider_id)
     if keystore.is_system(provider.key_env):
-        raise HTTPException(409, f"{provider.key_env} đang được đặt bằng biến môi trường của Windows nên không "
-                                 "xoá ở đây được.")
+        raise HTTPException(409, f"Key của {provider.label} được đặt sẵn trong cài đặt của Windows nên không xoá "
+                                 "ở đây được.")
     try:
         keystore.write(provider.key_env, None)
     except (keystore.KeyError_, OSError) as exc:
-        raise HTTPException(500, f"Không ghi được backend/.env: {exc}") from exc
+        raise HTTPException(500, "Không lưu được key trên máy này. Hãy thử lại.") from exc
     await registry.set_key(provider_id, None)
     return KeyResult(ok=True, verified=False, message=f"Đã xoá key của {provider.label}.",
                      provider=_provider_out(registry, provider_id))

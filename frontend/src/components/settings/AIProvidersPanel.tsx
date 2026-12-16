@@ -342,7 +342,7 @@ function KeySection({ p }: { p: ProviderSettings }) {
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <label htmlFor={`key-${p.id}`} className="text-xs font-medium text-fg-2">
-          API key <span className="font-mono font-normal text-fg-3">({p.key_env})</span>
+          API key
         </label>
         {p.key_url && (
           <a
@@ -358,9 +358,8 @@ function KeySection({ p }: { p: ProviderSettings }) {
 
       {p.from_system ? (
         <p className="rounded-xl border border-line bg-subtle/50 px-3 py-2.5 text-xs leading-relaxed text-fg-2">
-          Key đang được đặt bằng biến môi trường của Windows{p.key_hint ? ` (${p.key_hint})` : ""} nên không sửa ở đây
-          được. Muốn quản lý trên web, hãy xoá biến <code className="font-mono">{p.key_env}</code> trong Windows rồi khởi
-          động lại ResearchBook.
+          Key{p.key_hint ? ` ${p.key_hint}` : ""} được đặt sẵn trong cài đặt của Windows trên máy này nên không sửa
+          hay xoá ở đây được.
         </p>
       ) : (
         <form onSubmit={save} className="flex flex-col gap-2 sm:flex-row">
@@ -616,13 +615,13 @@ function RestoreHidden({ p }: { p: ProviderSettings }) {
 const KIND_INFO: Record<CustomKind, { title: string; hint: string; urlExample: string; modelExample: string }> = {
   anthropic: {
     title: "Anthropic Compatible",
-    hint: "Cổng dùng chuẩn API của Claude (POST /v1/messages, header x-api-key).",
+    hint: "Cổng dùng chuẩn API của Claude (Anthropic).",
     urlExample: "https://api.example.com/anthropic",
     modelExample: "claude-sonnet-5-5",
   },
   openai: {
     title: "OpenAI Compatible",
-    hint: "Cổng dùng chuẩn API của OpenAI (POST /v1/chat/completions, header Bearer). Phần lớn cổng bên thứ 3 dùng chuẩn này.",
+    hint: "Cổng dùng chuẩn API của OpenAI. Phần lớn cổng bên thứ 3 dùng chuẩn này.",
     urlExample: "https://api.example.com/v1",
     modelExample: "gpt-4o-mini",
   },

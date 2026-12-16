@@ -103,7 +103,7 @@ Chỉ cần bấm đúp `start.bat`. Script chỉ cài lại thư viện hoặc 
 
 1. **Sao lưu thư mục `data`** (xem bên dưới) và file `backend\.env`.
 2. Chép đè mã nguồn mới, giữ nguyên `data\`, `backend\.env` và (nếu bạn đã sửa) `backend\models.json`.
-3. Nếu ResearchBook đang chạy: nút **Cập nhật bản mới** ở góc dưới bên trái (cạnh số phiên bản, ví dụ `v 1.7`) sáng lên. Bấm nút đó: bản cũ tắt, `start.bat` tự chạy lại bản mới và trang tự tải lại. Nếu chưa chạy: mở `start.bat` như bình thường.
+3. Nếu ResearchBook đang chạy: nút **Cập nhật bản mới** ở góc dưới bên trái (cạnh số phiên bản, ví dụ `v 1.7.5`) sáng lên. Bấm nút đó: bản cũ tắt, `start.bat` tự chạy lại bản mới và trang tự tải lại. Nếu chưa chạy: mở `start.bat` như bình thường.
    Thư viện, giao diện và cấu trúc database được cập nhật tự động. Khi không có gì mới, nút xám và không bấm được.
 
 ### Sao lưu và khôi phục
