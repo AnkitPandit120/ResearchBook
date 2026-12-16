@@ -120,11 +120,19 @@ function dirSize(dir) {
 
 // ------------------------------------------------------------------ uv + Python (lần chạy đầu)
 
+// Biến của Python / môi trường khác trên máy (vd. PYTHONHOME do một bản Python cũ đặt, venv / conda đang bật) không được
+// lọt vào Python riêng của ResearchBook: lọt vào là Python riêng chạy sai thư viện hoặc không khởi động được.
+const FOREIGN_ENV = new Set(["PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONUSERBASE", "VIRTUAL_ENV", "CONDA_PREFIX",
+  "CONDA_DEFAULT_ENV", "PIP_REQUIRE_VIRTUALENV"]);
+
 function uvEnv() {
+  const env = {};
+  for (const [k, v] of Object.entries(process.env)) if (!FOREIGN_ENV.has(k.toUpperCase())) env[k] = v;
   return {
-    ...process.env,
+    ...env,
+    PYTHONNOUSERSITE: "1",   // không nạp thư viện cài riêng cho người dùng của Python khác
     UV_PYTHON_INSTALL_DIR: path.join(HOME, "python"),
-    UV_PYTHON_PREFERENCE: "only-managed",
+    UV_PYTHON_PREFERENCE: "only-managed", // KHÔNG dùng Python có sẵn trên máy: luôn dùng bản riêng trong thư mục dữ liệu
     UV_NO_CACHE: "1", // không giữ bộ nhớ đệm: thư mục dữ liệu nhẹ nhất có thể
     UV_LINK_MODE: "copy",
     UV_NO_PROGRESS: "1",
