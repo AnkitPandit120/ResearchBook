@@ -237,7 +237,7 @@ class ModelRegistry:
         self._hidden: set[str] = set()
         self._disabled: set[str] = set()   # nhà cung cấp người dùng tắt tạm (vẫn giữ key)
         self._custom_provider_ids: set[str] = set()
-        self._selected: dict[str, str] = {}
+        self._selected: dict[str, list[str]] = {}   # hãng -> các model đã tick (bộ chọn của notebook)
         self._defaults: dict[str, str | None] = {}
         self._file_errors: list[str] = []
         self._custom_errors: list[str] = []
@@ -299,7 +299,10 @@ class ModelRegistry:
                     info = dataclasses.replace(info, supports_reasoning=False, reasoning_levels=(),
                                                default_reasoning=None, reasoning_map={})
                 custom.append(dataclasses.replace(info, custom=True, unchecked=bool(item.get("unchecked"))))
-        self._selected, self._custom, self._custom_errors = dict(selected), custom, errors
+        # Bản cũ / bản giả trong test có thể đưa một chuỗi thay vì danh sách.
+        self._selected = {k: ([v] if isinstance(v, str) else [x for x in v if isinstance(x, str)])
+                          for k, v in dict(selected).items()}
+        self._custom, self._custom_errors = custom, errors
         self._hidden = hidden
         self._disabled = disabled
 
@@ -358,28 +361,35 @@ class ModelRegistry:
         return [m for m in self.all_models() if self.is_available(m)]
 
     def selected_model_id(self, provider_id: str) -> str | None:
-        """Model đại diện người dùng đã chọn cho hãng (None = dùng model đầu tiên)."""
+        """Model đầu tiên người dùng đã tick cho hãng (None = chưa chọn: dùng model đầu tiên của danh mục)."""
         self._reload_if_changed()
-        return self._selected.get(provider_id)
+        ids = self._selected.get(provider_id)
+        return ids[0] if ids else None
+
+    def picked(self, provider_id: str, models: list[ModelInfo] | None = None) -> list[ModelInfo]:
+        """Các model đã tick của hãng, theo thứ tự danh mục. Chưa tick gì (hoặc model đã tick bị xoá) thì là
+        model đầu tiên của danh mục."""
+        self._reload_if_changed()
+        group = [m for m in (models if models is not None else self.all_models()) if m.provider == provider_id]
+        chosen = set(self._selected.get(provider_id, []))
+        return [m for m in group if m.id in chosen] or group[:1]
 
     def representative(self, provider_id: str, models: list[ModelInfo] | None = None) -> ModelInfo | None:
-        group = [m for m in (models if models is not None else self.all_models()) if m.provider == provider_id]
-        if not group:
-            return None
-        chosen = self._selected.get(provider_id)
-        return next((m for m in group if m.id == chosen), None) or group[0]
+        """Model đại diện của hãng = model đầu tiên trong các model đã tick."""
+        picked = self.picked(provider_id, models)
+        return picked[0] if picked else None
 
     def picker_models(self) -> list[ModelInfo]:
-        """Model hiện trong bộ chọn của notebook: mỗi hãng đã có key đúng một model đại diện."""
+        """Model hiện trong bộ chọn của notebook: các model người dùng đã tick của mỗi hãng có key."""
         available = self.available_models()
         if self.config is None:
             return available
         out: list[ModelInfo] = []
+        done: set[str] = set()
         for m in available:
-            if all(x.provider != m.provider for x in out):
-                rep = self.representative(m.provider, available)
-                if rep is not None:
-                    out.append(rep)
+            if m.provider not in done:
+                done.add(m.provider)
+                out.extend(self.picked(m.provider, available))
         return out
 
     def _find(self, key: str | None, models: list[ModelInfo]) -> ModelInfo | None:

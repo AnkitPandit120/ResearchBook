@@ -322,6 +322,8 @@ export interface ProviderSettings {
   note: string | null;
   key_url: string | null;
   selected_model: string | null;
+  /** Các model đã tick: hiện trong ô chọn model của notebook (model đầu tiên là đại diện). */
+  selected_models?: string[];
   models: ModelOption[];
 }
 

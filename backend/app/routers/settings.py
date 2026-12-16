@@ -27,6 +27,7 @@ from ..schemas import (
     KeyUpdate,
     ModelTestResult,
     ProviderSettingsOut,
+    PickedModelUpdate,
     SelectedModelUpdate,
 )
 from ..services import ai_config, budget, keystore
@@ -85,6 +86,7 @@ def _provider_out(registry: ModelRegistry, pid: str) -> ProviderSettingsOut:
         note=note,
         key_url=KEY_URLS.get(pid),
         selected_model=rep.id if rep else None,
+        selected_models=[m.id for m in registry.picked(pid, models)],
         models=[model_out(m, registry) for m in models],
     )
 
@@ -219,6 +221,24 @@ def select_model(provider_id: str, body: SelectedModelUpdate, registry: ModelReg
     return _provider_out(registry, provider_id)
 
 
+@router.put("/ai/{provider_id}/picked", response_model=ProviderSettingsOut)
+def pick_model(provider_id: str, body: PickedModelUpdate, registry: ModelRegistry = Depends(get_registry)):
+    """Tick / bỏ tick một model: các model đã tick đều hiện trong bộ chọn model của notebook."""
+    _provider_or_404(registry, provider_id)
+    models = registry.provider_models(provider_id)
+    if not any(m.id == body.model_id for m in models):
+        raise HTTPException(404, "Không có model này trong danh sách của nhà cung cấp.")
+    current = [m.id for m in registry.picked(provider_id, models)]
+    if body.picked:
+        new = current + [body.model_id]
+    else:
+        new = [x for x in current if x != body.model_id]
+        if not new:
+            raise HTTPException(409, "Cần giữ ít nhất một model cho nhà cung cấp này.")
+    ai_config.set_picked(provider_id, new)
+    return _provider_out(registry, provider_id)
+
+
 # ------------------------------------------------------------------ model tuỳ chỉnh
 
 
@@ -271,8 +291,9 @@ async def add_custom_model(provider_id: str, body: CustomModelCreate, registry: 
         ai_config.add_custom(item)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
-    if body.select:
-        ai_config.set_selected(provider_id, f"{provider_id}:{name}")
+    if body.select:  # thêm vào các model hiện trong notebook (giữ các model đã tick)
+        current = [m.id for m in registry.picked(provider_id)]
+        ai_config.set_picked(provider_id, current + [f"{provider_id}:{name}"])
     return _provider_out(registry, provider_id)
 
 

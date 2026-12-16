@@ -18,6 +18,7 @@ for _k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_AP
            "VOYAGE_API_KEY", "COHERE_API_KEY", "JINA_API_KEY"):
     os.environ[_k] = ""
 os.environ["EMBEDDING_PROVIDER"] = "off"
+os.environ["RESEARCHBOOK_NO_CLEANUP"] = "1"  # không dọn rác "sau cập nhật" trên môi trường thật khi chạy test
 # Key lưu từ trang Cài đặt ghi vào file .env tạm (KHÔNG BAO GIỜ đụng backend/.env thật).
 os.environ["ENV_FILE"] = os.path.join(_TMP, "test.env")
 os.environ["OCR"] = "auto"

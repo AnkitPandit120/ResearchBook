@@ -41,6 +41,10 @@ async def lifespan(app: FastAPI):
         addons.process_pending()
     except Exception:  # noqa: BLE001 - không được làm hỏng khởi động
         logging.getLogger("researchbook").exception("Không gỡ được mục đã hẹn")
+    # Vừa cập nhật lên phiên bản mới: dọn rác của bản cũ (chạy nền, mỗi phiên bản một lần).
+    from .services import cleanup
+
+    cleanup.start()
     ingestion.start()
     # Nhúng vector các đoạn còn thiếu (nếu có key embedding) - chạy nền, không chặn khởi động.
     from .retrieval.embedding import embed_in_background

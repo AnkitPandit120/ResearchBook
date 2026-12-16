@@ -157,6 +157,11 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ enabled }),
     }),
+  pickModel: (provider: string, modelId: string, picked: boolean) =>
+    request<ProviderSettings>(`/settings/ai/${encodeURIComponent(provider)}/picked`, {
+      method: "PUT",
+      body: JSON.stringify({ model_id: modelId, picked }),
+    }),
   selectModel: (provider: string, modelId: string | null) =>
     request<ProviderSettings>(`/settings/ai/${encodeURIComponent(provider)}/model`, {
       method: "PUT",

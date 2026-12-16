@@ -96,7 +96,7 @@ export function ModelPicker({
     >
       {(close) => (
         <div className={fullWidth ? "w-full" : "w-[18rem] max-w-[calc(100vw-2rem)]"}>
-          {/* Mỗi nhà cung cấp một model đại diện (đổi trong Cài đặt). */}
+          {/* Các model người dùng đã tick cho mỗi nhà cung cấp (đổi trong Cài đặt). */}
           {data.models.map((m) => {
             const active = m.id === value?.id;
             const meta = [

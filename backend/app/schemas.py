@@ -597,7 +597,8 @@ class ProviderSettingsOut(BaseModel):
     enabled: bool = True          # False = người dùng gạt TẮT TẠM (vẫn giữ key)
     note: str | None = None       # ghi chú thêm cho giao diện
     key_url: str | None = None    # trang lấy key
-    selected_model: str | None    # id model đại diện đang dùng
+    selected_model: str | None    # id model đại diện (model đầu tiên đã tick)
+    selected_models: list[str] = []  # các model đã tick: hiện trong bộ chọn model của notebook
     models: list[ModelOut]        # models.json (tối đa 20) + model tuỳ chỉnh
 
 
@@ -620,6 +621,15 @@ class KeyResult(BaseModel):
     verified: bool                # đã kiểm tra được với nhà cung cấp
     message: str
     provider: ProviderSettingsOut | None = None
+
+
+class PickedModelUpdate(BaseModel):
+    """Tick / bỏ tick một model để hiện / ẩn trong bộ chọn model của notebook."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model_id: str = Field(min_length=1, max_length=300)
+    picked: bool
 
 
 class SelectedModelUpdate(BaseModel):

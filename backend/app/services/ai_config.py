@@ -1,7 +1,8 @@
 """Cấu hình model do người dùng chọn trong trang Cài đặt (lưu trong database, bảng app_settings):
 
-- "provider_models": {provider: model_id} - model ĐẠI DIỆN của mỗi nhà cung cấp. Bộ chọn model
-  trong notebook chỉ hiện đúng model này (mỗi hãng một dòng cho gọn).
+- "provider_models": {provider: [model_id, ...]} - các model người dùng TICK chọn cho mỗi nhà cung cấp: bộ chọn
+  model trong notebook hiện đúng các model này (model đầu tiên theo thứ tự danh mục là model "đại diện"). Bản cũ
+  lưu một model dạng chuỗi - vẫn đọc được.
 - "custom_models": [{provider, model, label, ...}] - model tuỳ chỉnh (cùng định dạng một mục
   trong models.json), đã được kiểm tra tên với nhà cung cấp trước khi lưu.
 - "hidden_models": [model_id] - model có sẵn trong models.json mà người dùng đã bấm xoá.
@@ -69,11 +70,22 @@ def _set(conn: sqlite3.Connection, key: str, value: Any) -> None:
     )
 
 
-def load() -> tuple[dict[str, str], list[dict[str, Any]]]:
-    """(model đại diện theo nhà cung cấp, danh sách model tuỳ chỉnh)."""
+def _picked(selected: dict, provider: str) -> list[str]:
+    """Các model đã tick của một hãng (bản cũ lưu một chuỗi)."""
+    value = selected.get(provider)
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [x for x in value if isinstance(x, str)]
+    return []
+
+
+def load() -> tuple[dict[str, list[str]], list[dict[str, Any]]]:
+    """(các model đã tick theo nhà cung cấp, danh sách model tuỳ chỉnh)."""
     conn = connect()
     try:
-        selected = {str(k): str(v) for k, v in _get(conn, SELECTED, {}).items() if isinstance(v, str)}
+        raw = _get(conn, SELECTED, {})
+        selected = {str(k): ids for k in raw if (ids := _picked(raw, k))}
         custom = [c for c in _get(conn, CUSTOM, []) if isinstance(c, dict)]
         return selected, custom
     finally:
@@ -171,8 +183,8 @@ def set_hidden(model_id: str, hidden: bool) -> None:
                 _set(conn, HIDDEN, current)
                 provider = model_id.split(":", 1)[0]
                 selected = _get(conn, SELECTED, {})
-                if hidden and selected.get(provider) == model_id:
-                    selected.pop(provider)
+                if hidden and model_id in _picked(selected, provider):
+                    _store(selected, provider, [x for x in _picked(selected, provider) if x != model_id])
                     _set(conn, SELECTED, selected)
         finally:
             conn.close()
@@ -240,16 +252,26 @@ def delete_provider(provider_id: str) -> bool:
         return True
 
 
+def _store(selected: dict, provider: str, ids: list[str]) -> None:
+    if ids:
+        selected[provider] = list(dict.fromkeys(ids))
+    else:
+        selected.pop(provider, None)
+
+
 def set_selected(provider: str, model_id: str | None) -> None:
+    """Chỉ giữ ĐÚNG một model cho hãng (None = về mặc định: model đầu tiên của danh mục)."""
+    set_picked(provider, [model_id] if model_id else [])
+
+
+def set_picked(provider: str, model_ids: list[str]) -> None:
+    """Các model hiện trong bộ chọn của notebook cho hãng này ([] = về mặc định)."""
     with _lock:
         conn = connect()
         try:
             with conn:
                 selected = _get(conn, SELECTED, {})
-                if model_id:
-                    selected[provider] = model_id
-                else:
-                    selected.pop(provider, None)
+                _store(selected, provider, model_ids)
                 _set(conn, SELECTED, selected)
         finally:
             conn.close()
@@ -285,8 +307,9 @@ def remove_custom(provider: str, model: str) -> bool:
                     return False
                 _set(conn, CUSTOM, kept)
                 selected = _get(conn, SELECTED, {})
-                if selected.get(provider) == f"{provider}:{model}":
-                    selected.pop(provider)
+                mid = f"{provider}:{model}"
+                if mid in _picked(selected, provider):
+                    _store(selected, provider, [x for x in _picked(selected, provider) if x != mid])
                     _set(conn, SELECTED, selected)
         finally:
             conn.close()
@@ -300,7 +323,7 @@ class DbConfigStore:
     def version(self) -> int:
         return version()
 
-    def load(self) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    def load(self) -> tuple[dict[str, list[str]], list[dict[str, Any]]]:
         return load()
 
     def load_hidden(self) -> set[str]:
@@ -315,4 +338,4 @@ class DbConfigStore:
 
 __all__ = ["DbConfigStore", "MAX_CUSTOM_PER_PROVIDER", "add_custom", "delete_provider", "load", "load_disabled",
            "load_hidden", "load_providers", "remove_custom", "save_provider", "set_enabled", "set_hidden",
-           "set_selected", "unhide_provider", "version"]
+           "set_picked", "set_selected", "unhide_provider", "version"]

@@ -7,7 +7,9 @@ Thêm mục mới: khai báo trong ADDONS (tệp requirements riêng trong backe
 _data_dirs / _data_ready / _fetch_data).
 
 Cài: chạy nền (uv nếu có - bản cài bằng npm truyền RESEARCHBOOK_UV - không thì pip) vào CHÍNH môi trường Python đang
-chạy máy chủ, rồi tải phần dữ liệu (model). Giao diện hỏi tiến độ qua GET /api/addons.
+chạy máy chủ, rồi tải phần dữ liệu (model). Cài đúng các thư viện ghi trong tệp requirements (--no-deps): thư viện phụ
+mà chúng khai báo (vd. huggingface_hub của tokenizers, protobuf của onnxruntime) không dùng khi chạy, bỏ đi nhẹ hơn
+~25 MB. Sau đó cắt thư mục test và công cụ cho người phát triển trong thư viện (_prune, ~14 MB). Giao diện hỏi tiến độ qua GET /api/addons.
 
 Gỡ: xoá đúng các thư viện chỉ add-on đó cần (không đụng thư viện lõi hay của add-on khác đang cài) và phần dữ liệu đã
 tải. Thư viện đang được nạp trong máy chủ (Windows khoá file .dll) thì hẹn gỡ ở lần khởi động sau
@@ -50,13 +52,18 @@ class Addon:
     disk_mb: int                    # ước tính dung lượng chiếm trên máy
 
 
-# Dung lượng đo 12/2026 trên Windows 64-bit (Python 3.12): thư viện ~126 MB + model ~130 MB.
+# Dung lượng đo 12/2026 trên Windows 64-bit (Python 3.12): thư viện ~82 MB (sau khi cắt) + model ~130 MB.
 ADDONS: tuple[Addon, ...] = (
     Addon("local-embed", "Bộ đọc hiểu chạy trên máy",
           "AI hiểu nghĩa câu hỏi ngay trên máy: miễn phí, không cần API key, tài liệu không rời khỏi máy. Chưa cài thì "
           "vẫn tìm theo từ khoá, hoặc chọn bộ đọc hiểu của một hãng AI.",
-          "requirements-embed.txt", ("onnxruntime", "tokenizers", "numpy"), 180, 255),
+          "requirements-embed.txt", ("onnxruntime", "tokenizers", "numpy"), 160, 215),
 )
+
+# Phần không dùng khi chạy, cắt sau khi cài (đường dẫn trong site-packages). Thư mục tên "tests" của mọi thư viện
+# của add-on cũng bị cắt. KHÔNG cắt numpy/testing (là API công khai của numpy).
+PRUNE = ("onnxruntime/transformers", "onnxruntime/quantization", "onnxruntime/tools", "onnxruntime/datasets",
+         "numpy/f2py", "numpy/_core/include", "numpy/doc")
 
 
 def find(addon_id: str) -> Addon | None:
@@ -342,8 +349,9 @@ def install(addon_id: str) -> None:
     def work(report: Callable[[str, float | None], None]) -> None:
         if not _packages_ready(addon):
             report("Đang tải và cài thư viện", None)
-            _pip(["install", "-r", str(BACKEND_DIR / addon.requirements)])
+            _pip(["install", "--no-deps", "-r", str(BACKEND_DIR / addon.requirements)])
             importlib.invalidate_caches()
+            _prune(addon)
             if not _packages_ready(addon):
                 raise AddonError("Đã cài nhưng chưa dùng được. Hãy khởi động lại ResearchBook rồi thử lại.")
         if not _data_ready(addon):
@@ -378,6 +386,28 @@ def _remove(addon: Addon) -> None:
     for d in _data_dirs(addon):
         shutil.rmtree(d, ignore_errors=True)
     importlib.invalidate_caches()
+
+
+def _site_packages() -> Path:
+    import sysconfig
+
+    return Path(sysconfig.get_paths()["purelib"])
+
+
+def _prune(addon: Addon) -> int:
+    """Cắt thư mục test / công cụ cho người phát triển của các thư viện add-on (không dùng khi chạy). Trả về số byte."""
+    sp = _site_packages()
+    freed = 0
+    targets = [sp / x for x in PRUNE]
+    for mod in addon.modules:
+        root = sp / mod
+        if root.is_dir():
+            targets += [d for d in root.rglob("tests") if d.is_dir()]
+    for d in targets:
+        if d.is_dir():
+            freed += _dir_size(d)
+            shutil.rmtree(d, ignore_errors=True)
+    return freed
 
 
 def _after_change(addon: Addon) -> None:

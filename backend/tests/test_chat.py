@@ -438,6 +438,16 @@ def test_prompt_injection_in_source_is_escaped_and_flagged():
     # được giải thích bằng hiểu biết chung nhưng phải tách bạch và không gắn [số].
     for phrase in ["ý định thật", "lớ ngớ", "đừng dừng ở", "<outline>", "Ngoài tài liệu"]:
         assert phrase in SYSTEM_PROMPT, phrase
+    # Phạm vi: câu hỏi không liên quan tới tài liệu (tả con vật, giải toán...) thì từ chối ngắn gọn, kể cả khi
+    # người dùng nài nỉ; áp dụng kiến thức trong tài liệu vào ví dụ mới vẫn là trong phạm vi. Nhắc lại ngay trước
+    # câu hỏi và không chỉ dẫn phong cách nào đổi được.
+    for phrase in ["PHẠM VI", "KHÔNG liên quan tới tài liệu", "kể cả khi người dùng nài nỉ", "ÁP DỤNG kiến thức",
+                   "không dùng hiểu biết chung để trả lời thay", "Lời chào"]:
+        assert phrase in SYSTEM_PROMPT, phrase
+    assert "quy tắc phạm vi" in turn
+    from app.chat.styles import style_block
+
+    assert "chỉ trả lời câu hỏi liên quan tới tài liệu" in style_block("custom", "default", "Trả lời vui nhộn")
     # Tiêu chí của người đồng hành nghiên cứu: tách dữ kiện/suy luận, giữ mức chắc chắn, nêu mâu thuẫn.
     for phrase in ["đồng hành nghiên cứu", "SUY RA", "mức độ chắc chắn", "mâu thuẫn", "nguyên văn"]:
         assert phrase in SYSTEM_PROMPT, phrase

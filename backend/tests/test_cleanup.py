@@ -1,0 +1,105 @@
+"""Dọn rác của phiên bản cũ sau khi cập nhật (services/cleanup.py). KHÔNG gỡ / xoá thật trên môi trường thật."""
+
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+
+from app import __version__
+from app.services import addons, cleanup
+
+
+def test_orphan_packages_are_only_unneeded_ones(monkeypatch):
+    installed = {"fastapi", "pydantic", "httpx", "numpy", "onnxruntime", "tokenizers", "huggingface-hub", "hf-xet",
+                 "protobuf", "pip", "uv"}
+    monkeypatch.setattr(addons, "_installed_names", lambda: set(installed))
+    monkeypatch.setattr(addons, "_closure", lambda roots: {r for r in roots if r in installed} | {"pydantic"})
+    monkeypatch.setattr(addons, "_packages_ready", lambda a: a.id == "local-embed")
+    # Thư viện phụ của bộ đọc hiểu bản cũ: mồ côi. Thư viện lõi, của bộ cài đang cài, pip / uv: giữ.
+    assert cleanup.orphan_packages() == ["hf-xet", "huggingface-hub", "protobuf"]
+    # Bỏ bộ đọc hiểu: thư viện của nó cũng thành mồ côi.
+    monkeypatch.setattr(addons, "_packages_ready", lambda a: False)
+    assert "onnxruntime" in cleanup.orphan_packages() and "fastapi" not in cleanup.orphan_packages()
+
+
+def test_compact_database_only_when_much_free_space(tmp_path, monkeypatch):
+    db = tmp_path / "x.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE t (b BLOB)")
+    with conn:
+        conn.executemany("INSERT INTO t VALUES (?)", [(b"x" * 100_000,) for _ in range(40)])
+    with conn:
+        conn.execute("DELETE FROM t")
+    monkeypatch.setattr(cleanup, "VACUUM_MIN_FREE", 1024 * 1024)
+    size_before = db.stat().st_size
+    assert cleanup.compact_database(conn) > 3 * 1024 * 1024
+    assert db.stat().st_size < size_before / 4
+    assert cleanup.compact_database(conn) == 0  # không còn chỗ trống
+    conn.close()
+
+
+@pytest.fixture()
+def fake(monkeypatch, tmp_path):
+    calls: dict = {"pip": [], "prune": 0}
+    monkeypatch.delenv("RESEARCHBOOK_NO_CLEANUP", raising=False)
+    monkeypatch.setattr(cleanup, "_marker", lambda: tmp_path / "cleaned.txt")
+    monkeypatch.setattr(cleanup, "HOME_DIR", tmp_path)
+    monkeypatch.setattr(cleanup, "orphan_packages", lambda: ["huggingface-hub"])
+    monkeypatch.setattr(cleanup, "compact_database", lambda conn=None: 0)
+    monkeypatch.setattr(addons, "_pip", lambda args: calls["pip"].append(args))
+    monkeypatch.setattr(addons, "_dist_size", lambda n: 1)
+    monkeypatch.setattr(addons, "_packages_ready", lambda a: True)
+    monkeypatch.setattr(addons, "_prune", lambda a: calls.__setitem__("prune", calls["prune"] + 1) or 0)
+    stale = tmp_path / "copilot-runtime"
+    stale.mkdir()
+    (stale / "big.bin").write_bytes(b"0" * 10)
+    tmp = tmp_path / "tmp-abc"
+    tmp.mkdir()
+    return calls, stale, tmp
+
+
+def test_run_once_per_version(fake, tmp_path):
+    calls, stale, tmp = fake
+    cleanup.run_after_update()
+    assert calls["pip"] == [["uninstall", "huggingface-hub"]] and calls["prune"] == 1
+    assert not stale.exists() and not tmp.exists()
+    assert (tmp_path / "cleaned.txt").read_text(encoding="utf-8") == __version__
+    # Cùng phiên bản: không dọn lại.
+    cleanup.run_after_update()
+    assert len(calls["pip"]) == 1
+
+
+def test_disabled_by_env(fake, monkeypatch):
+    calls, stale, _ = fake
+    monkeypatch.setenv("RESEARCHBOOK_NO_CLEANUP", "1")
+    cleanup.run_after_update()
+    assert calls["pip"] == [] and stale.exists()
+
+
+def test_addon_install_skips_unused_dependencies(client, monkeypatch, tmp_path):
+    """Cài bộ đọc hiểu: chỉ đúng các thư viện trong tệp requirements (--no-deps), rồi cắt phần thừa."""
+    seen: list = []
+    monkeypatch.setattr(addons, "_state_dir", lambda: tmp_path)
+    state = {"ready": False}
+    monkeypatch.setattr(addons, "_packages_ready", lambda a: state["ready"])
+    monkeypatch.setattr(addons, "_data_ready", lambda a: True)
+    monkeypatch.setattr(addons, "_after_change", lambda a: None)
+
+    def pip(args):
+        seen.append(args)
+        state["ready"] = True
+
+    monkeypatch.setattr(addons, "_pip", pip)
+    pruned: list = []
+    monkeypatch.setattr(addons, "_prune", lambda a: pruned.append(a.id) or 0)
+    addons._jobs.clear()
+    client.post("/api/addons/local-embed/install")
+    import time
+
+    for _ in range(100):
+        if pruned:
+            break
+        time.sleep(0.02)
+    assert seen and seen[0][:2] == ["install", "--no-deps"] and pruned == ["local-embed"]
+    addons._jobs.clear()

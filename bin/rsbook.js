@@ -30,6 +30,7 @@ const PKG = JSON.parse(fs.readFileSync(path.join(PKG_DIR, "package.json"), "utf8
 const HOME = path.resolve(process.env.RESEARCHBOOK_HOME || path.join(os.homedir(), ".researchbook"));
 const MARKER = path.join(HOME, ".researchbook-home");
 const RUN_FILE = path.join(HOME, "run.json");
+const VERSION_FILE = path.join(HOME, ".version");
 const LOG_DIR = path.join(HOME, "logs");
 const LOG_FILE = path.join(LOG_DIR, "researchbook.log");
 const LAUNCHER = path.join(PKG_DIR, "scripts", "launcher.py");
@@ -298,6 +299,8 @@ function slimPython(py) {
   const lib = IS_WIN ? path.join(root, "Lib") : path.join(root, "lib", `python${PY_VERSION}`);
   const drop = [
     path.join(root, "tcl"),
+    path.join(root, "include"), // tệp tiêu đề và thư viện liên kết: chỉ dùng khi biên dịch, thư viện đều có bản dựng sẵn
+    path.join(root, "libs"),
     path.join(root, "lib", `tcl8.6`),
     path.join(root, "lib", `tk8.6`),
     ...["tkinter", "idlelib", "turtledemo", "ensurepip", "test"].map((n) => path.join(lib, n)),
@@ -555,6 +558,7 @@ async function start(opts) {
   if (!opts.restarted) banner();
   fs.mkdirSync(HOME, { recursive: true });
   if (!fs.existsSync(MARKER)) fs.writeFileSync(MARKER, "Thư mục dữ liệu của ResearchBook (rsbook uninstall xoá thư mục này).\n");
+  cleanAfterUpdate();
   const uv = await ensureUv();
   const py = ensurePython(uv);
 
@@ -585,6 +589,32 @@ async function start(opts) {
     }
     console.error(red(`ResearchBook đã dừng do lỗi (mã ${code}). Nhật ký: ${LOG_FILE}`));
     return code;
+  }
+}
+
+/**
+ * Vừa cập nhật lên phiên bản mới: xoá bytecode biên dịch sẵn của mã cũ (pycache - tự tạo lại) và thư mục tạm còn sót.
+ * Phần còn lại (thư viện không còn dùng, database...) do máy chủ tự dọn lúc khởi động (backend/app/services/cleanup.py).
+ */
+function cleanAfterUpdate() {
+  let prev = null;
+  try {
+    prev = fs.readFileSync(VERSION_FILE, "utf8").trim();
+  } catch {
+    /* lần đầu */
+  }
+  if (prev === PKG.version) return;
+  const stale = [path.join(HOME, "pycache")];
+  try {
+    for (const n of fs.readdirSync(HOME)) if (n.startsWith("tmp-")) stale.push(path.join(HOME, n));
+  } catch {
+    /* chưa có thư mục */
+  }
+  for (const p of stale) fs.rmSync(p, { recursive: true, force: true });
+  try {
+    fs.writeFileSync(VERSION_FILE, PKG.version);
+  } catch {
+    /* thử lại lần sau */
   }
 }
 
@@ -627,6 +657,12 @@ async function status() {
   console.log(`ResearchBook ${bold("v" + shortVersion(PKG.version))}`);
   console.log(info ? `  ${green("Đang chạy")} tại ${info.url}` : `  ${dim("Không chạy")}`);
   console.log(`  Dữ liệu: ${HOME} (${fs.existsSync(HOME) ? formatSize(dirSize(HOME)) : "chưa có"})`);
+  if (fs.existsSync(HOME)) {
+    const part = (...names) => names.reduce((s, n) => s + dirSize(path.join(HOME, n)), 0);
+    console.log(`    Python và thư viện: ${formatSize(part("python", "venv", "bin", "pycache"))}`);
+    console.log(`    Bộ cài thêm (mô hình): ${formatSize(part("models"))}`);
+    console.log(`    Sổ tay, tài liệu, sao lưu: ${formatSize(part("data"))}`);
+  }
   const latest = await latestVersion();
   if (latest && isNewer(latest, PKG.version)) console.log(`  ${yellow("Có bản mới " + shortVersion(latest))}: rsbook update`);
   return 0;

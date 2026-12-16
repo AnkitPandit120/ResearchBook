@@ -42,7 +42,7 @@ import { Button, Dialog, askConfirm, toast } from "../common/ui";
 
 export const AI_CONFIG_KEY = ["settings", "ai"] as const;
 
-/** Tab "AI & API key": nhập key trên web, chọn model đại diện, thêm model tuỳ chỉnh. */
+/** Tab "AI & API key": nhập key trên web, tick các model hiện trong notebook, thêm model tuỳ chỉnh. */
 export function AIProvidersPanel() {
   const config = useQuery({ queryKey: AI_CONFIG_KEY, queryFn: api.aiConfig });
   const [adding, setAdding] = useState<CustomKind | null>(null);
@@ -71,8 +71,8 @@ export function AIProvidersPanel() {
           <li className="flex items-start gap-2">
             <Sparkles className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
             <span>
-              Mỗi nhà cung cấp chọn <strong className="font-medium text-fg">một model</strong> để hiện trong ô chọn model
-              của notebook.
+              Tick <strong className="font-medium text-fg">một hoặc nhiều model</strong> của mỗi nhà cung cấp để hiện trong ô
+              chọn model của notebook.
             </span>
           </li>
           <li className="flex items-start gap-2">
@@ -173,7 +173,8 @@ function useApplyProvider() {
 
 function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number }) {
   const [open, setOpen] = useState(false);
-  const selected = p.models.find((m) => m.id === p.selected_model);
+  const pickedIds = p.selected_models?.length ? p.selected_models : p.selected_model ? [p.selected_model] : [];
+  const picked = p.models.filter((m) => pickedIds.includes(m.id));
   const enabled = p.enabled !== false;
   const status = !enabled && p.has_key
     ? { icon: CirclePause, text: "Đang tắt", cls: "text-fg-3" }
@@ -204,8 +205,10 @@ function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number
             {p.custom_kind && <Tag>{p.custom_kind === "anthropic" ? "Anthropic API" : "OpenAI API"}</Tag>}
           </span>
           <span className="mt-0.5 block truncate text-xs text-fg-3">
-            {p.has_key && selected
-              ? `Đại diện: ${selected.label}`
+            {p.has_key && picked.length
+              ? `Trong notebook: ${picked.slice(0, 2).map((m) => m.label).join(", ")}${
+                  picked.length > 2 ? ` và ${picked.length - 2} model khác` : ""
+                }`
               : p.custom_kind
                 ? "Chưa có model - mở ra để nhập model"
                 : `${p.models.length} model sẵn có`}
@@ -411,18 +414,23 @@ function KeySection({ p }: { p: ProviderSettings }) {
   );
 }
 
-// ------------------------------------------------------------------ model đại diện
+// ------------------------------------------------------------------ model hiện trong notebook (tick nhiều)
 
 function ModelSection({ p }: { p: ProviderSettings }) {
   const apply = useApplyProvider();
   const [pending, setPending] = useState<string | null>(null);
   const [test, setTest] = useState<{ running: boolean; ok?: boolean; text?: string }>({ running: false });
+  const pickedIds = p.selected_models?.length ? p.selected_models : p.selected_model ? [p.selected_model] : [];
 
-  const select = async (m: ModelOption) => {
-    if (m.id === p.selected_model) return;
+  const toggle = async (m: ModelOption) => {
+    const on = pickedIds.includes(m.id);
+    if (on && pickedIds.length === 1) {
+      toast("Cần giữ ít nhất một model. Tick model khác trước rồi bỏ model này.", "error");
+      return;
+    }
     setPending(m.id);
     try {
-      apply(await api.selectModel(p.id, m.id));
+      apply(await api.pickModel(p.id, m.id, !on));
       setTest({ running: false });
     } catch (err) {
       toast((err as Error).message, "error");
@@ -445,13 +453,15 @@ function ModelSection({ p }: { p: ProviderSettings }) {
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-fg-2">Model đại diện trong notebook</span>
+        <span className="text-xs font-medium text-fg-2">
+          Model hiện trong notebook <span className="font-normal text-fg-3">· tick được nhiều model</span>
+        </span>
         {p.available && (
           <button
             type="button"
             onClick={runTest}
             disabled={test.running}
-            title="Gửi một câu rất ngắn để chắc chắn key và model chạy được (tốn vài chục token)"
+            title="Gửi một câu rất ngắn tới model đầu tiên đã tick để chắc chắn key và model chạy được (tốn vài chục token)"
             className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-accent-text transition hover:bg-accent-soft disabled:opacity-60"
           >
             {test.running ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />} Chạy thử
@@ -459,9 +469,9 @@ function ModelSection({ p }: { p: ProviderSettings }) {
         )}
       </div>
 
-      <div role="radiogroup" aria-label={`Model đại diện của ${p.label}`} className="overflow-hidden rounded-xl border border-line">
+      <div role="group" aria-label={`Model của ${p.label} hiện trong notebook`} className="overflow-hidden rounded-xl border border-line">
         {p.models.map((m, i) => {
-          const active = m.id === p.selected_model;
+          const active = pickedIds.includes(m.id);
           return (
             <div
               key={m.id}
@@ -471,21 +481,22 @@ function ModelSection({ p }: { p: ProviderSettings }) {
             >
               <button
                 type="button"
-                role="radio"
+                role="checkbox"
                 aria-checked={active}
-                onClick={() => void select(m)}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2 text-left"
+                onClick={() => void toggle(m)}
+                disabled={pending !== null}
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2 text-left disabled:cursor-wait"
               >
                 <span
                   aria-hidden
-                  className={`flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px] transition ${
+                  className={`flex size-4 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] transition ${
                     active ? "border-accent bg-accent" : "border-line-strong"
                   }`}
                 >
                   {pending === m.id ? (
                     <Loader2 className="size-2.5 animate-spin text-accent-fg" />
                   ) : (
-                    active && <span className="size-1.5 rounded-full bg-accent-fg" />
+                    active && <Check className="size-3 text-accent-fg" strokeWidth={3} />
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -929,7 +940,7 @@ function CustomModelSection({ p, maxCustom }: { p: ProviderSettings; maxCustom: 
     try {
       const levels = isCustom ? [] : (LEVEL_PRESETS.find((x) => x.key === preset)?.levels ?? null);
       apply(await api.addCustomModel(p.id, { model: name.trim(), label: label.trim() || null, reasoning_levels: levels }));
-      toast(`Đã thêm "${name.trim()}" và đặt làm model đại diện`);
+      toast(`Đã thêm "${name.trim()}" vào các model hiện trong notebook`);
       setName("");
       setLabel("");
       setPreset("auto");

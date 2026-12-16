@@ -30,8 +30,8 @@ Lần đầu `rsbook` tự tải Python và thư viện (khoảng 30 giây – v
 | `rsbook uninstall` | Xoá **toàn bộ** dữ liệu (sổ tay, ghi chú, API key, bộ cài thêm) rồi gỡ chương trình. Hỏi xác nhận (gõ `XOA`) trước khi xoá |
 
 - **Dữ liệu** nằm trong `%USERPROFILE%\.researchbook` (đổi bằng biến môi trường `RESEARCHBOOK_HOME`): cấu hình và key (`.env`), sổ tay (`data\`), Python riêng, bộ cài thêm, nhật ký (`logs\`). Cập nhật hay gỡ chương trình bằng npm không đụng tới thư mục này; chỉ `rsbook uninstall` mới xoá.
-- **Bản mới**: khi có bản mới trên npm, góc dưới bên trái giao diện hiện **Cập nhật**. Bấm vào: ResearchBook tải bản mới, tự khởi động lại và trang tự tải lại; sổ tay và cài đặt giữ nguyên. Hoặc gõ `rsbook update`.
-- **Bộ cài** (Cài đặt → Bộ cài): các phần nặng, tuỳ chọn, mỗi mục ghi rõ dung lượng; cần thì bấm **Tải về**, không dùng nữa thì **Gỡ** để lấy lại chỗ trống. Hiện có **Bộ đọc hiểu chạy trên máy** (tải ~180 MB, chiếm ~255 MB): AI hiểu nghĩa câu hỏi ngay trên máy, miễn phí, tài liệu không rời khỏi máy. Chưa cài thì vẫn tìm theo từ khoá, hoặc chọn bộ đọc hiểu của một hãng AI.
+- **Bản mới**: khi có bản mới trên npm, góc dưới bên trái giao diện hiện **Cập nhật**. Bấm vào: ResearchBook tải bản mới, tự khởi động lại và trang tự tải lại; sổ tay và cài đặt giữ nguyên. Hoặc gõ `rsbook update`. Sau mỗi lần cập nhật, ResearchBook tự dọn rác của bản cũ (thư viện không còn dùng, phần thừa của bộ cài thêm, thư mục tạm) và nén cơ sở dữ liệu khi có nhiều chỗ trống, để dung lượng không phình dần.
+- **Bộ cài** (Cài đặt → Bộ cài): các phần nặng, tuỳ chọn, mỗi mục ghi rõ dung lượng; cần thì bấm **Tải về**, không dùng nữa thì **Gỡ** để lấy lại chỗ trống. Hiện có **Bộ đọc hiểu chạy trên máy** (tải ~160 MB, chiếm ~215 MB): AI hiểu nghĩa câu hỏi ngay trên máy, miễn phí, tài liệu không rời khỏi máy. Chưa cài thì vẫn tìm theo từ khoá, hoặc chọn bộ đọc hiểu của một hãng AI.
 - Chưa có key AI nào thì làm tiếp từ [Bước 3](#bước-3-lấy-ít-nhất-một-api-key) và [Bước 5](#bước-5-nhập-api-key-ngay-trên-web) bên dưới (key nhập ngay trên web).
 
 **Mục lục:** [Cài nhanh](#cài-nhanh) · [1. Cài đặt](#1-cài-đặt-trên-windows-từng-bước) · [2. Sử dụng](#2-sử-dụng) · [3. Chi phí API](#3-kiểm-soát-chi-phí-api) · [4. Cấu hình](#4-cấu-hình) · [5. Bảo mật](#5-bảo-mật) · [6. Xử lý sự cố](#6-xử-lý-sự-cố) · [7. Lỗi đã biết](#7-lỗi-đã-biết-và-giới-hạn) · [8. Việc nên làm tiếp](#8-việc-nên-làm-tiếp) · [9. Cho người phát triển](#9-dành-cho-người-phát-triển)
@@ -110,7 +110,7 @@ Không bắt buộc: các hãng dưới đây **chỉ dùng để AI đọc hi�
 
 1. Bấm biểu tượng **bánh răng** (góc trên bên phải) → tab **AI & API key**.
 2. Mở thẻ của hãng bạn có key, dán key vào ô rồi bấm **Lưu key**. ResearchBook hỏi hãng để kiểm tra key (không tốn token), báo ngay nếu key sai, rồi ghi key vào `backend\.env`. **Không cần khởi động lại.**
-3. Chọn **model đại diện** cho hãng đó. Bộ chọn model trong notebook chỉ hiện model đại diện của mỗi hãng cho gọn; muốn đổi thì quay lại đây. Nút **Chạy thử** gửi một câu rất ngắn (vài chục token) để chắc chắn key và model chạy được.
+3. **Tick các model** muốn dùng của hãng đó (một hoặc nhiều, ví dụ cả Claude Sonnet và Claude Opus). Bộ chọn model trong notebook chỉ hiện các model đã tick cho gọn; muốn đổi thì quay lại đây. Nút **Chạy thử** gửi một câu rất ngắn (vài chục token) tới model đầu tiên đã tick để chắc chắn key và model chạy được.
 
 Vẫn có thể điền key bằng tay: mở `backend\.env` bằng Notepad, điền sau dấu `=` (không thêm ngoặc kép hay dấu cách), lưu rồi khởi động lại.
 
@@ -365,7 +365,7 @@ Biến môi trường của Windows (nếu có) được ưu tiên hơn giá tr�
 
 ### `backend\models.json`
 
-Danh mục model của từng hãng (đã rà soát theo tài liệu chính thức ngày 17–18/11/2026): **tối đa 10 model mỗi hãng**, xếp theo mức nên dùng; model đầu tiên là model đại diện mặc định. Đổi model đại diện và thêm model ngoài danh sách (**model tuỳ chỉnh**, tối đa 10 mỗi hãng) ở Cài đặt → AI & API key: tên model được kiểm tra với hãng trước khi lưu nên gõ sai sẽ bị báo ngay. App tự đọc lại file khi thay đổi. Mỗi model (phần sau `//` chỉ là chú thích ở đây, không ghi vào file thật vì JSON không cho phép chú thích):
+Danh mục model của từng hãng (đã rà soát theo tài liệu chính thức ngày 17–18/11/2026): **tối đa 10 model mỗi hãng**, xếp theo mức nên dùng; model đầu tiên được tick sẵn khi chưa chọn gì. Tick các model hiện trong notebook và thêm model ngoài danh sách (**model tuỳ chỉnh**, tối đa 10 mỗi hãng) ở Cài đặt → AI & API key: tên model được kiểm tra với hãng trước khi lưu nên gõ sai sẽ bị báo ngay. App tự đọc lại file khi thay đổi. Mỗi model (phần sau `//` chỉ là chú thích ở đây, không ghi vào file thật vì JSON không cho phép chú thích):
 
 ```jsonc
 {

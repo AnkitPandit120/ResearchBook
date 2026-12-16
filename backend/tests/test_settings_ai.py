@@ -216,17 +216,19 @@ def test_custom_model_must_exist_at_provider(client, reg):
     r = client.post("/api/settings/ai/openrouter/custom-models", json={"model": "anthropic/claude-new"})
     assert r.status_code == 201, r.text
     p = r.json()
-    assert p["selected_model"] == "openrouter:anthropic/claude-new"
+    # Model vừa thêm được tick thêm (các model đang hiện trong notebook vẫn giữ).
+    assert p["selected_models"] == ["openrouter:openai/x", "openrouter:anthropic/claude-new"]
     added = next(m for m in p["models"] if m["custom"])
     assert added["label"] == "Claude New" and added["context_window"] == 500000
     assert added["reasoning_levels"] == ["low", "medium", "high"]  # suy luận bắt buộc -> không có "off"
     assert added["price"] == {"input": 3.0, "output": 15.0, "cached_input": 0.3} and added["vision"]
-    assert [m["id"] for m in client.get("/api/models").json()["models"]] == ["openrouter:anthropic/claude-new"]
-    # Trùng tên -> 409; xoá -> đại diện quay về model đầu tiên.
+    assert [m["id"] for m in client.get("/api/models").json()["models"]] == [
+        "openrouter:openai/x", "openrouter:anthropic/claude-new"]
+    # Trùng tên -> 409; xoá -> chỉ còn model đầu tiên.
     assert client.post("/api/settings/ai/openrouter/custom-models",
                        json={"model": "anthropic/claude-new"}).status_code == 409
     r = client.delete("/api/settings/ai/openrouter/custom-models/anthropic/claude-new")
-    assert r.status_code == 200 and r.json()["selected_model"] == "openrouter:openai/x"
+    assert r.status_code == 200 and r.json()["selected_models"] == ["openrouter:openai/x"]
     assert client.delete("/api/settings/ai/openrouter/custom-models/anthropic/claude-new").status_code == 404
 
 
@@ -450,3 +452,47 @@ def test_disabled_provider_not_used_for_embedding(monkeypatch):
     finally:
         ai_config.set_enabled("gemini", True)
         ai_config.set_enabled("openai", True)
+
+
+def test_pick_several_models_per_provider(client, reg):
+    """Tick nhiều model của một hãng: tất cả hiện trong bộ chọn model của notebook (theo thứ tự danh mục)."""
+    reg.providers["xai"].api_key = "xai-KEY123456789"
+    st = client.get("/api/settings/ai").json()
+    by = {p["id"]: p for p in st["providers"]}
+    assert by["xai"]["selected_models"] == ["xai:grok-a"]  # chưa chọn gì: model đầu tiên
+    r = client.put("/api/settings/ai/xai/picked", json={"model_id": "xai:grok-b", "picked": True})
+    assert r.status_code == 200 and r.json()["selected_models"] == ["xai:grok-a", "xai:grok-b"]
+    assert r.json()["selected_model"] == "xai:grok-a"  # đại diện = model đầu tiên đã tick
+    picker = [m["id"] for m in client.get("/api/models").json()["models"] if m["provider"] == "xai"]
+    assert picker == ["xai:grok-a", "xai:grok-b"]
+    # Bỏ tick model đầu: chỉ còn grok-b (và nó thành đại diện).
+    r = client.put("/api/settings/ai/xai/picked", json={"model_id": "xai:grok-a", "picked": False})
+    assert r.json()["selected_models"] == ["xai:grok-b"] and r.json()["selected_model"] == "xai:grok-b"
+    # Không bỏ được model cuối cùng; model không có -> 404.
+    r = client.put("/api/settings/ai/xai/picked", json={"model_id": "xai:grok-b", "picked": False})
+    assert r.status_code == 409 and "ít nhất một model" in r.json()["detail"]
+    assert client.put("/api/settings/ai/xai/picked", json={"model_id": "xai:khong-co", "picked": True}).status_code == 404
+    # Xoá (ẩn) một model đã tick: nó rời khỏi danh sách.
+    client.put("/api/settings/ai/xai/picked", json={"model_id": "xai:grok-a", "picked": True})
+    ai_config.set_hidden("xai:grok-a", True)
+    try:
+        assert client.get("/api/settings/ai").json()["providers"][0]["id"]  # vẫn đọc được
+        by = {p["id"]: p for p in client.get("/api/settings/ai").json()["providers"]}
+        assert by["xai"]["selected_models"] == ["xai:grok-b"]
+    finally:
+        ai_config.set_hidden("xai:grok-a", False)
+
+
+def test_old_single_model_setting_still_works(reg):
+    """Bản cũ lưu một chuỗi cho mỗi hãng: vẫn đọc được như danh sách một model."""
+    from app.db import connect
+
+    conn = connect()
+    try:
+        with conn:
+            ai_config._set(conn, ai_config.SELECTED, {"xai": "xai:grok-b"})
+    finally:
+        conn.close()
+    ai_config._bump()
+    assert [m.id for m in reg.picked("xai")] == ["xai:grok-b"]
+    assert ai_config.load()[0]["xai"] == ["xai:grok-b"]
