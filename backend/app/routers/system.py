@@ -32,8 +32,9 @@ def update():
     st = system.status(fresh=True)
     if not st["update_available"]:
         raise HTTPException(409, "Bạn đang dùng bản mới nhất, chưa có gì để cập nhật.")
+    action = "update" if st["update_kind"] == "npm" else "restart"  # bản npm: tải bản mới rồi chạy lại
     try:
-        message = system.request("restart")
+        message = system.request(action)
     except system.ControlError as exc:
         raise HTTPException(409, str(exc)) from exc
-    return SystemAction(action="restart", message=message, instance=system.INSTANCE)
+    return SystemAction(action=action, message=message, instance=system.INSTANCE)

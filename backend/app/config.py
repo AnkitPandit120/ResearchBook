@@ -12,10 +12,18 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 ROOT_DIR = BACKEND_DIR.parent
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
 
+# Bản cài bằng npm (lệnh rsbook): MỌI dữ liệu của người dùng (key, sổ tay, bộ cài thêm) nằm trong một thư mục riêng
+# (mặc định ~/.researchbook), không bao giờ trong thư mục chương trình - npm xoá thư mục đó mỗi lần cập nhật.
+# Chạy bằng start.bat (thư mục mã nguồn): không đặt biến này, dữ liệu ở backend/.env, data/, backend/.models.
+_home_raw = os.getenv("RESEARCHBOOK_HOME", "").strip()
+HOME_DIR: Path | None = Path(_home_raw).expanduser().resolve() if _home_raw else None
+# Model của bộ đọc hiểu chạy trên máy (cài thêm ở Cài đặt → Bộ cài).
+MODELS_DIR = HOME_DIR / "models" if HOME_DIR else BACKEND_DIR / ".models"
+
 def _env_file() -> Path:
     raw = os.getenv("ENV_FILE", "").strip()  # đổi được (test dùng file tạm, không đụng .env thật)
     if not raw:
-        return BACKEND_DIR / ".env"
+        return HOME_DIR / ".env" if HOME_DIR else BACKEND_DIR / ".env"
     path = Path(raw).expanduser()
     return path if path.is_absolute() else (BACKEND_DIR / path).resolve()
 
@@ -98,7 +106,7 @@ class Settings:
 
 def load_settings() -> Settings:
     data_dir_raw = os.getenv("DATA_DIR", "").strip()
-    data_dir = Path(data_dir_raw).expanduser() if data_dir_raw else ROOT_DIR / "data"
+    data_dir = Path(data_dir_raw).expanduser() if data_dir_raw else (HOME_DIR or ROOT_DIR) / "data"
     if not data_dir.is_absolute():
         data_dir = (ROOT_DIR / data_dir).resolve()
     return Settings(

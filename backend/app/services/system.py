@@ -12,12 +12,18 @@ Cách hoạt động (khi chạy bằng start.bat / dev.bat):
 "Có bản cập nhật" = mã nguồn trên ổ đĩa mới hơn bản đang chạy: mã backend (.py, migration, mẫu
 .md, requirements) hay launcher đã đổi sau lúc máy chủ khởi động, hoặc mã giao diện mới hơn bản
 build trong frontend/dist (cần build lại). Ví dụ: vừa chép đè bản ResearchBook mới vào thư mục.
+
+Bản cài bằng npm (lệnh rsbook, RESEARCHBOOK_MODE = "npm"): "có bản cập nhật" = trên npm có phiên bản mới hơn
+(hỏi registry ~6 giờ một lần, chạy nền, không làm chậm giao diện). Bấm "Cập nhật": máy chủ ghi "update" vào tệp
+lệnh rồi tự tắt; launcher thoát mã 76, rsbook cài bản mới bằng npm rồi chạy lại (dữ liệu ở ~/.researchbook
+không bị đụng tới).
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import re
 import signal
 import threading
 import time
@@ -34,7 +40,11 @@ APP_DIR = BACKEND_DIR / "app"
 FRONTEND_DIR = ROOT_DIR / "frontend"
 CONTROL_ENV = "RESEARCHBOOK_CONTROL"
 MODE_ENV = "RESEARCHBOOK_MODE"
-ACTIONS = ("shutdown", "restart")
+ACTIONS = ("shutdown", "restart", "update")
+NPM_PACKAGE = "researchbook"
+REGISTRY = "https://registry.npmjs.org"   # đổi được bằng RESEARCHBOOK_REGISTRY (máy dùng registry riêng)
+CHECK_SECONDS = 6 * 3600                  # hỏi npm có bản mới chừng này giây một lần
+CHECK_TIMEOUT = 8
 STOP_DELAY = 0.4  # giây: chờ phản hồi HTTP gửi xong rồi mới tắt
 CACHE_SECONDS = 5
 
@@ -108,7 +118,64 @@ def frontend_outdated() -> bool:
     return frontend_stamp() > built
 
 
-def update_reasons() -> list[str]:
+# ------------------------------------------------------------------ bản mới trên npm
+
+
+def version_tuple(v: str) -> tuple[int, ...]:
+    """"1.8" -> (1, 8, 0); "1.10.2-beta" -> (1, 10, 2)."""
+    nums = [int(x) for x in re.findall(r"\d+", (v or "").split("-")[0])[:3]]
+    return tuple(nums + [0] * (3 - len(nums)))
+
+
+def is_newer(candidate: str | None, current: str = __version__) -> bool:
+    return bool(candidate) and version_tuple(candidate) > version_tuple(current)  # type: ignore[arg-type]
+
+
+_latest: dict[str, Any] = {"at": None, "version": None, "checking": False}
+
+
+def _fetch_latest() -> None:
+    import httpx
+
+    base = (os.environ.get("RESEARCHBOOK_REGISTRY") or REGISTRY).rstrip("/")
+    version = None
+    try:
+        with httpx.Client(timeout=CHECK_TIMEOUT, follow_redirects=True) as client:
+            resp = client.get(f"{base}/{NPM_PACKAGE}/latest", headers={"Accept": "application/json"})
+        if resp.status_code == 200:
+            raw = resp.json().get("version")
+            version = raw if isinstance(raw, str) and re.fullmatch(r"\d+\.\d+(\.\d+)?([-+][\w.]+)?", raw) else None
+    except Exception as exc:  # noqa: BLE001 - mất mạng: thử lại lần sau, không báo lỗi
+        log.debug("Không kiểm tra được bản mới trên npm: %s", exc)
+    with _lock:
+        if version:
+            _latest["version"] = version
+        _latest["at"] = time.monotonic()
+        _latest["checking"] = False
+
+
+def latest_version(fresh: bool = False) -> str | None:
+    """Phiên bản mới nhất trên npm (chỉ bản cài bằng npm). fresh: hỏi ngay (người dùng vừa rê chuột / bấm cập
+    nhật); còn lại hỏi nền khi đã quá CHECK_SECONDS."""
+    if mode() != "npm":
+        return None
+    with _lock:
+        due = _latest["at"] is None or time.monotonic() - _latest["at"] > CHECK_SECONDS
+        start = (fresh or due) and not _latest["checking"]
+        if start:
+            _latest["checking"] = True
+    if start:
+        if fresh:
+            _fetch_latest()
+        else:
+            threading.Thread(target=_fetch_latest, daemon=True, name="update-check").start()
+    return _latest["version"]
+
+
+def update_reasons(fresh: bool = False) -> list[str]:
+    if mode() == "npm":
+        latest = latest_version(fresh)
+        return [f"Có bản {_short(latest)} mới"] if is_newer(latest) else []  # type: ignore[arg-type]
     reasons = []
     if restart_needed():
         reasons.append("Có bản ResearchBook mới")
@@ -117,11 +184,18 @@ def update_reasons() -> list[str]:
     return reasons
 
 
+def _short(v: str) -> str:
+    """"1.9.0" -> "1.9" (giống cách hiện phiên bản trên giao diện)."""
+    return re.sub(r"\.0$", "", v) if re.fullmatch(r"\d+\.\d+\.0", v) else v
+
+
 def status(fresh: bool = False) -> dict[str, Any]:
     now = time.monotonic()
     if fresh or _cache["value"] is None or now - _cache["at"] > CACHE_SECONDS:
-        reasons = update_reasons()
-        _cache["value"] = {"update_available": bool(reasons), "reasons": reasons}
+        reasons = update_reasons(fresh)
+        latest = _latest["version"] if mode() == "npm" else None
+        _cache["value"] = {"update_available": bool(reasons), "reasons": reasons,
+                           "latest_version": _short(latest) if latest else None}
         _cache["at"] = now
     return {
         "version": __version__,
@@ -131,6 +205,7 @@ def status(fresh: bool = False) -> dict[str, Any]:
         "managed": managed(),
         "can_restart": managed(),
         "busy": _requested["action"],
+        "update_kind": "npm" if mode() == "npm" else "restart",
         **_cache["value"],
     }
 
@@ -159,7 +234,9 @@ def request(action: str) -> str:
         if _requested["action"]:
             raise ControlError("ResearchBook đang tắt / khởi động lại, hãy đợi vài giây.")
         control = os.environ.get(CONTROL_ENV, "").strip()
-        if action == "restart" and not control:
+        if action == "update" and mode() != "npm":
+            raise ControlError("Bản này cập nhật bằng cách khởi động lại.")
+        if action in ("restart", "update") and not control:
             raise ControlError(
                 "ResearchBook đang chạy theo cách không tự khởi động lại được. Hãy tắt rồi mở lại ResearchBook "
                 "để dùng bản mới.")
@@ -169,17 +246,20 @@ def request(action: str) -> str:
             except OSError as exc:
                 raise ControlError("Không tắt / khởi động lại được ResearchBook. Hãy thử lại sau ít giây.") from exc
         _requested["action"] = action
-    log.warning("Nhận lệnh %s từ giao diện", "tắt" if action == "shutdown" else "khởi động lại để cập nhật")
+    log.warning("Nhận lệnh %s từ giao diện", {"shutdown": "tắt", "restart": "khởi động lại để cập nhật",
+                                              "update": "tải bản mới"}[action])
     timer = threading.Timer(STOP_DELAY, _stop_server)
     timer.daemon = True
     timer.start()
     if action == "restart":
         return "Đang khởi động lại để cập nhật ResearchBook…"
+    if action == "update":
+        return "Đang tải bản mới của ResearchBook…"
     return "Đang tắt ResearchBook…"
 
 
 def _stop_server() -> None:
-    """Tắt êm máy chủ: uvicorn đóng kết nối, chạy phần dọn dẹp (dừng xử lý nền, Copilot...)."""
+    """Tắt êm máy chủ: uvicorn đóng kết nối, chạy phần dọn dẹp (dừng xử lý nền...)."""
     if _server is not None:
         _server.should_exit = True
         return
@@ -191,7 +271,9 @@ def _stop_server() -> None:
 def _reset_for_tests() -> None:
     _requested["action"] = None
     _cache["value"] = None
+    _latest.update({"at": None, "version": None, "checking": False})
 
 
 __all__ = ["ACTIONS", "CONTROL_ENV", "ControlError", "INSTANCE", "MODE_ENV", "backend_stamp", "frontend_outdated",
-           "managed", "mode", "register_server", "request", "restart_needed", "status"]
+           "is_newer", "latest_version", "managed", "mode", "register_server", "request", "restart_needed", "status",
+           "version_tuple"]

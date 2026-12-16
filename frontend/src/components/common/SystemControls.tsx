@@ -194,7 +194,10 @@ export function useUpdateApp() {
     if (!data || !canClick) return;
     const ok = await askConfirm({
       title: "Cập nhật ResearchBook?",
-      message: "ResearchBook sẽ tự khởi động lại với bản mới (vài giây, lần đầu có thể 1–2 phút). Câu trả lời đang chạy dở sẽ bị dừng.",
+      message:
+        data.update_kind === "npm"
+          ? `ResearchBook sẽ tải bản ${data.latest_version ?? "mới"} rồi tự khởi động lại (thường dưới 1 phút). Sổ tay và cài đặt của bạn được giữ nguyên. Câu trả lời đang chạy dở sẽ bị dừng.`
+          : "ResearchBook sẽ tự khởi động lại với bản mới (vài giây, lần đầu có thể 1–2 phút). Câu trả lời đang chạy dở sẽ bị dừng.",
       confirmLabel: "Cập nhật ngay",
     });
     if (!ok) return;

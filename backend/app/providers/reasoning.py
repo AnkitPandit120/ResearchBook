@@ -28,9 +28,6 @@ Groq - Chat Completions: reasoning_effort (none | low | medium | high, tuỳ mod
     có "none"). Muốn thấy phần suy luận: gpt-oss dùng include_reasoning = true, model khác dùng
     reasoning_format = "parsed" -> options.groq_reasoning_format trong models.json.
 
-GitHub Copilot (Copilot SDK): reasoning_effort đặt khi tạo phiên (low | medium | high | xhigh).
-    Không có mức tắt; model "auto" không nhận mức suy luận.
-
 xAI (Grok) - Chat Completions: reasoning_effort (none | low | medium | high | xhigh). Chỉ grok-4.3
     nhận "none"; grok-4.5/4.6/4.7 không tắt được; grok-4.20-* không nhận tham số (models.json
     ghi supports_reasoning = false -> không gửi).
@@ -65,7 +62,6 @@ NATIVE_DEFAULTS: dict[str, dict[str, Any]] = {
     "gemini": {"off": "minimal", "low": "low", "medium": "medium", "high": "high"},
     "deepseek": {"off": "disabled", "low": "low", "medium": "high", "high": "max"},
     "groq": {"off": "none", "low": "low", "medium": "medium", "high": "high"},
-    "copilot": {"low": "low", "medium": "medium", "high": "high"},
     "xai": {"off": "none", "low": "low", "medium": "medium", "high": "high"},
     "openrouter": {"off": "none", "low": "low", "medium": "medium", "high": "high"},
     "kimi": {"low": "low", "medium": "high", "high": "max"},
@@ -76,7 +72,6 @@ NATIVE_DEFAULTS: dict[str, dict[str, Any]] = {
 }
 DEEPSEEK_EFFORTS = ("disabled", "none", "low", "high", "max")
 GROQ_EFFORTS = ("none", "default", "low", "medium", "high")
-COPILOT_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 XAI_EFFORTS = ("none", "low", "medium", "high", "xhigh")
 OPENROUTER_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 KIMI_EFFORTS = ("low", "high", "max")
@@ -130,7 +125,7 @@ def validate_native(provider: str, value: Any) -> str | None:
         if value in GEMINI_LEVELS:
             return None
         return "Gemini chỉ nhận: " + ", ".join(GEMINI_LEVELS) + " hoặc số thinkingBudget"
-    for name, allowed in (("deepseek", DEEPSEEK_EFFORTS), ("groq", GROQ_EFFORTS), ("copilot", COPILOT_EFFORTS),
+    for name, allowed in (("deepseek", DEEPSEEK_EFFORTS), ("groq", GROQ_EFFORTS),
                           ("xai", XAI_EFFORTS), ("openrouter", OPENROUTER_EFFORTS), ("kimi", KIMI_EFFORTS),
                           ("qwen", QWEN_EFFORTS), ("zai", ZAI_EFFORTS), ("minimax", MINIMAX_EFFORTS),
                           ("meta", META_EFFORTS)):
@@ -212,10 +207,6 @@ def _minimax(native: Any, show: bool):
         return {"thinking": {"type": "adaptive"}}, show, None
     return {"reasoning_effort": native}, show, None
 
-def _copilot(native: Any, show: bool):
-    # Áp dụng khi tạo phiên Copilot (không phải body HTTP) - provider đọc plan.native.
-    return {"reasoning_effort": native}, show, None
-
 
 def _openai(native: Any, show: bool):
     reasoning: dict[str, Any] = {"effort": native}
@@ -259,7 +250,7 @@ def _gemini(native: Any, show: bool):
 
 _BUILDERS = {
     "openai": _openai, "anthropic": _anthropic, "gemini": _gemini,
-    "deepseek": _deepseek, "groq": _groq, "copilot": _copilot, "xai": _xai, "openrouter": _openrouter,
+    "deepseek": _deepseek, "groq": _groq, "xai": _xai, "openrouter": _openrouter,
     "kimi": _effort_only, "qwen": _qwen, "zai": _zai, "minimax": _minimax, "meta": _effort_only,
 }
 

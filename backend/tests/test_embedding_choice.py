@@ -238,7 +238,7 @@ def test_embedding_options_and_choice_api(client, db, nid, fake_api, monkeypatch
     monkeypatch.setenv("OPENAI_API_KEY", "")
     opts = {o["id"]: o for o in client.get(f"/api/notebooks/{nid}/embeddings").json()}
     assert {"local", GEM, OAI, "openai:text-embedding-3-small"} <= set(opts)
-    assert opts["local"]["available"] is False and opts["local"]["reason"] == "Máy chưa cài bộ đọc hiểu chạy trên máy."
+    assert opts["local"]["available"] is False and opts["local"]["reason"] == "Chưa cài: tải về ở Cài đặt → Bộ cài."
     assert opts[OAI]["available"] is False and opts[OAI]["reason"] == "Chưa có API key của OpenAI."
     g = opts[GEM]
     assert g["available"] and g["selected"] and g["is_default"] and g["embedded"] == 0 and g["total"] > 0

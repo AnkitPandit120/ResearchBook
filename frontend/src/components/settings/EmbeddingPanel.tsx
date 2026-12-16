@@ -59,7 +59,7 @@ export function EmbeddingPanel() {
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
           Bộ đọc hiểu giúp AI tìm đúng đoạn liên quan theo <strong className="font-medium text-fg">ý nghĩa</strong>, kể cả khi
-          bạn hỏi bằng lời của mình. Mặc định dùng bộ chạy ngay trên máy: miễn phí, tài liệu không rời khỏi máy. Bộ của các
+          bạn hỏi bằng lời của mình. Bộ chạy ngay trên máy miễn phí, tài liệu không rời khỏi máy (tải ở tab Bộ cài). Bộ của các
           hãng AI hiểu nghĩa tốt hơn với tài liệu dài, chỉ tốn một ít phí khi đọc lần đầu.
         </p>
         <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-fg-2">

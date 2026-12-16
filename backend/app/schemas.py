@@ -116,16 +116,40 @@ class SystemStatus(BaseModel):
     version: str
     instance: str                   # đổi mỗi lần máy chủ khởi động (giao diện chờ bản mới chạy)
     started_at: float
-    mode: str                       # start | dev | manual
-    managed: bool                   # chạy bằng start.bat / dev.bat (tắt hẳn / khởi động lại được)
+    mode: str                       # start | dev | manual | npm (cài bằng npm, lệnh rsbook)
+    managed: bool                   # chạy bằng start.bat / dev.bat / rsbook (tắt hẳn / khởi động lại được)
     can_restart: bool
     busy: str | None = None         # đang tắt / khởi động lại
     update_available: bool
     reasons: list[str]
+    update_kind: str = "restart"    # restart: chạy lại mã đã có trên máy | npm: tải bản mới từ npm
+    latest_version: str | None = None  # bản mới nhất trên npm (bản cài bằng npm)
+
+
+class AddonStatus(BaseModel):
+    """Một mục ở Cài đặt → Bộ cài."""
+
+    id: str
+    title: str
+    summary: str
+    download_mb: int                # ước tính dung lượng tải về
+    disk_mb: int                    # ước tính dung lượng chiếm trên máy
+    installed: bool
+    size_mb: int | None = None      # đã cài: dung lượng thực đang chiếm
+    pending_removal: bool = False   # đang được dùng: gỡ khi khởi động lại
+    busy: str | None = None         # install | uninstall (đang chạy)
+    step: str | None = None
+    progress: float | None = None   # 0..1 khi biết
+    error: str | None = None
+
+
+class AddonAction(BaseModel):
+    message: str
+    addon: AddonStatus
 
 
 class SystemAction(BaseModel):
-    action: str                     # shutdown | restart
+    action: str                     # shutdown | restart | update
     message: str
     instance: str
 
@@ -569,9 +593,9 @@ class ProviderSettingsOut(BaseModel):
     has_key: bool
     key_hint: str | None          # 4 ký tự cuối, KHÔNG BAO GIỜ trả cả key
     from_system: bool             # key đặt bằng biến môi trường của Windows (không sửa ở đây được)
-    available: bool               # có key và (Copilot) đã cài SDK
+    available: bool               # đã có key
     enabled: bool = True          # False = người dùng gạt TẮT TẠM (vẫn giữ key)
-    note: str | None = None       # vd. Copilot chưa cài SDK
+    note: str | None = None       # ghi chú thêm cho giao diện
     key_url: str | None = None    # trang lấy key
     selected_model: str | None    # id model đại diện đang dùng
     models: list[ModelOut]        # models.json (tối đa 20) + model tuỳ chỉnh

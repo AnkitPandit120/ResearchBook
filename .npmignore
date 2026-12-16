@@ -1,0 +1,4 @@
+# Gói npm chỉ gồm các mục trong "files" của package.json; loại thêm tệp sinh ra khi chạy.
+__pycache__/
+*.py[cod]
+*.log

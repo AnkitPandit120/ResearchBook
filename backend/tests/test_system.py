@@ -171,3 +171,66 @@ def test_frontend_files_are_never_served_stale(client):
     if logo is not None:
         r = client.get(f"/logos/{logo.name}")
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+
+
+# ------------------------------------------------------------------ bản cài bằng npm (lệnh rsbook)
+
+
+def test_version_compare():
+    assert system.version_tuple("1.8") == (1, 8, 0) and system.version_tuple("1.10.2-beta.1") == (1, 10, 2)
+    assert system.is_newer("1.8.1", "1.8") and system.is_newer("1.10.0", "1.9.9")
+    assert not system.is_newer("1.8.0", "1.8") and not system.is_newer(None, "1.8")
+
+
+@pytest.fixture()
+def npm_ctl(ctl, monkeypatch):
+    """Như ctl nhưng chạy bằng rsbook; registry npm giả (không gọi mạng)."""
+    monkeypatch.setenv(system.MODE_ENV, "npm")
+    calls: list[int] = []
+    latest = {"version": None}
+
+    def fake_fetch():
+        calls.append(1)
+        with system._lock:
+            if latest["version"]:
+                system._latest["version"] = latest["version"]
+            system._latest["at"] = time.monotonic()
+            system._latest["checking"] = False
+
+    monkeypatch.setattr(system, "_fetch_latest", fake_fetch)
+    return ctl, latest, calls
+
+
+def test_npm_mode_reports_newer_version_and_updates(client, npm_ctl):
+    (control, stopped), latest, calls = npm_ctl
+    body = client.get("/api/system?fresh=true").json()
+    assert body["mode"] == "npm" and body["update_kind"] == "npm" and body["update_available"] is False
+    assert client.post("/api/system/update").status_code == 409  # chưa có bản mới
+
+    major, minor = (int(x) for x in __version__.split(".")[:2])
+    latest["version"] = f"{major}.{minor + 1}.0"
+    body = client.get("/api/system?fresh=true").json()
+    assert body["update_available"] and body["reasons"] == [f"Có bản {major}.{minor + 1} mới"]
+    assert body["latest_version"] == f"{major}.{minor + 1}"
+    r = client.post("/api/system/update")
+    assert r.status_code == 202 and r.json()["action"] == "update"
+    assert control.read_text(encoding="utf-8") == "update"  # launcher thoát mã 76, rsbook cài bản mới
+    assert _wait(lambda: stopped == [True])
+
+
+def test_npm_check_is_cached_and_runs_in_background(npm_ctl, monkeypatch):
+    _, latest, calls = npm_ctl
+    latest["version"] = "99.0.0"
+    assert system.latest_version() is None or True   # lần đầu: hỏi nền
+    assert _wait(lambda: system._latest["version"] == "99.0.0")
+    n = len(calls)
+    system.latest_version()
+    system.latest_version()
+    assert len(calls) == n  # trong CHECK_SECONDS không hỏi lại
+    monkeypatch.setenv(system.MODE_ENV, "start")
+    assert system.latest_version(fresh=True) is None  # bản chạy từ mã nguồn: không hỏi npm
+
+
+def test_update_action_only_in_npm_mode(ctl):
+    with pytest.raises(system.ControlError):
+        system.request("update")

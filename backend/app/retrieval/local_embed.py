@@ -7,7 +7,8 @@ nhất - kể cả khi không trùng từ nào ("kinh đô" vẫn tìm ra "thủ
 - Model: multilingual-e5-small (intfloat, giấy phép MIT), bản ONNX lượng tử hoá int8 của Xenova
   (~113 MB) + tokenizer (~16 MB). Hiểu tốt tiếng Việt và ~100 ngôn ngữ; vector 384 chiều.
 - Chạy bằng onnxruntime (CPU) + tokenizers + numpy (requirements-embed.txt, start.bat tự cài).
-- Tải về MỘT LẦN từ Hugging Face (đúng phiên bản đã ghim, kiểm tra SHA-256) vào backend/.models/.
+- Tải về MỘT LẦN từ Hugging Face (đúng phiên bản đã ghim, kiểm tra SHA-256) vào backend/.models/ (bản cài bằng
+  npm: ~/.researchbook/models/).
   Chưa cài thư viện / chưa tải xong / không có mạng: chat vẫn chạy bằng tìm theo từ khoá.
 - Quy ước của e5: đoạn tài liệu có tiền tố "passage: ", câu hỏi có tiền tố "query: "; vector =
   trung bình các token (mean pooling) rồi chuẩn hoá độ dài 1.
@@ -42,7 +43,7 @@ from typing import Any
 
 import httpx
 
-from ..config import BACKEND_DIR
+from ..config import MODELS_DIR
 
 log = logging.getLogger("researchbook.embedding.local")
 
@@ -87,7 +88,7 @@ class LocalEmbedError(RuntimeError):
 
 def model_dir() -> Path:
     raw = os.getenv("LOCAL_EMBED_DIR", "").strip()
-    return Path(raw).expanduser() if raw else BACKEND_DIR / ".models" / MODEL_NAME
+    return Path(raw).expanduser() if raw else MODELS_DIR / MODEL_NAME
 
 
 _packages: bool | None = None

@@ -91,7 +91,7 @@ def availability(spec: str, env: Mapping[str, str] | None = None,
     if spec == LOCAL:
         if local_embed.packages_available():
             return LocalEmbedder(), None
-        return None, "Máy chưa cài bộ đọc hiểu chạy trên máy."
+        return None, "Chưa cài: tải về ở Cài đặt → Bộ cài."
     parsed = parse(spec)
     if parsed is None:
         return None, "Không có bộ đọc hiểu này."

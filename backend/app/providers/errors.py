@@ -59,25 +59,6 @@ MESSAGES: dict[str, str] = {
         "(gói miễn phí thường rất thấp). Hãy tắt bớt nguồn, chuyển sang chế độ \"chỉ đoạn liên "
         "quan\", hoặc chọn model của hãng khác."
     ),
-    "runtime_missing": (
-        "Chưa cài thành phần GitHub Copilot. Hãy tắt rồi mở lại ResearchBook (sau khi đã thêm token "
-        "GitHub) để tự cài."
-    ),
-    "copilot_permission": (
-        "Token GitHub chưa có quyền \"Copilot Requests\". Vào GitHub → Settings → Developer settings → "
-        "Fine-grained tokens → bấm vào token → Edit → Permissions → Add permissions → chọn "
-        "\"Copilot Requests\" → Update. Không cần đổi token (nếu GitHub tạo token mới thì nhập lại "
-        "token mới trong Cài đặt)."
-    ),
-    "copilot_no_plan": (
-        "Tài khoản GitHub này chưa bật GitHub Copilot (hoặc gói không cho dùng qua SDK). Hãy bật "
-        "Copilot Free/Student tại https://github.com/settings/copilot rồi thử lại."
-    ),
-    "runtime_failed": (
-        "Không khởi động được thành phần GitHub Copilot trên máy này (runtime bị chặn hoặc thiếu "
-        "thư viện hệ thống - có thể do phần mềm diệt virus hoặc Smart App Control của Windows). "
-        "Các hãng AI khác vẫn dùng bình thường."
-    ),
     "bad_request": (
         "{provider} từ chối yêu cầu vì tham số không hợp lệ. Model \"{model}\" có thể chưa hỗ trợ "
         "cách gọi này - hãy thử model khác."

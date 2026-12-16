@@ -412,7 +412,7 @@ class ModelRegistry:
     async def set_key(self, provider_id: str, key: str | None) -> None:
         """Đổi API key lúc đang chạy (trang Cài đặt) - không cần khởi động lại."""
         provider = self.providers[provider_id]
-        await provider.aclose()  # Copilot: dừng runtime đang dùng token cũ
+        await provider.aclose()  # đóng kết nối đang dùng key cũ
         provider.api_key = (key or "").strip()
 
     def vision_models(self) -> list[ModelInfo]:

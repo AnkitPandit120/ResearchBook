@@ -49,7 +49,7 @@ const FEATURES = [
   {
     icon: BrainCircuit,
     title: "Hiểu theo ý nghĩa, không chỉ từ khoá",
-    text: "Hỏi bằng lời của mình, AI vẫn tìm ra đúng đoạn liên quan. Mặc định AI đọc hiểu nguồn ngay trên máy, miễn phí.",
+    text: "Hỏi bằng lời của mình, AI vẫn tìm ra đúng đoạn liên quan. Có bộ đọc hiểu chạy ngay trên máy, miễn phí (tải ở Bộ cài).",
   },
   {
     icon: Repeat,
@@ -118,8 +118,8 @@ const STEPS: Step[] = [
     body: (
       <>
         Thêm nguồn xong, dòng cuối cột Nguồn hiện <b>AI đang đọc hiểu nguồn…</b> rồi <b>AI đã đọc hiểu xong nguồn</b>: từ
-        đó bạn hỏi bằng lời của mình, AI vẫn tìm đúng đoạn. Mặc định dùng bộ đọc hiểu chạy ngay trên máy (miễn phí). Tài liệu
-        dài? Bấm vào dòng đó để chọn bộ của <b>Gemini</b>, <b>OpenAI</b>, <b>Voyage AI</b>, <b>Cohere</b>, <b>Jina AI</b>{" "}
+        đó bạn hỏi bằng lời của mình, AI vẫn tìm đúng đoạn. Muốn AI đọc hiểu ngay trên máy (miễn phí): tải{" "}
+        <b>Bộ đọc hiểu chạy trên máy</b> ở <b>Cài đặt → Bộ cài</b>. Tài liệu dài? Bấm vào dòng đó để chọn bộ của <b>Gemini</b>, <b>OpenAI</b>, <b>Voyage AI</b>, <b>Cohere</b>, <b>Jina AI</b>{" "}
         hoặc <b>OpenRouter</b>; bộ <b>đọc theo ngữ cảnh</b> hợp với tài liệu dài nhiều chương, nhiều mục. Mỗi bộ giữ phần đã đọc nên đổi
         qua lại không tốn thêm, chỉ nguồn mới thêm mới phải đọc. Key của Voyage AI, Cohere, Jina AI nhập ở{" "}
         <b>Cài đặt → Đọc hiểu nguồn</b>; có key rồi thì bật thêm <b>Xếp hạng lại kết quả tìm</b> ở cùng trang để AI chọn

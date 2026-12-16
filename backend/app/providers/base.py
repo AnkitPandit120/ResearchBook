@@ -80,7 +80,6 @@ class Usage:
     thinking_tokens: int | None = None      # đã tính trong output_tokens (nếu hãng có báo)
     cached_input_tokens: int | None = None  # đọc từ cache, đã tính trong input_tokens
     cache_write_tokens: int | None = None   # ghi vào cache, đã tính trong input_tokens
-    credits: float | None = None            # GitHub Copilot: số AI credit đã dùng (nếu có)
     cost_usd: float | None = None           # chi phí thật do hãng báo (OpenRouter, xAI), USD
 
     def as_dict(self) -> dict[str, int | float]:
@@ -91,8 +90,6 @@ class Usage:
             d["cached_input_tokens"] = self.cached_input_tokens
         if self.cache_write_tokens:
             d["cache_write_tokens"] = self.cache_write_tokens
-        if self.credits is not None:
-            d["credits"] = round(self.credits, 6)
         if self.cost_usd is not None:
             d["cost_usd"] = round(self.cost_usd, 9)
         return d

@@ -5,13 +5,42 @@
 - Không cần Docker, Postgres, Redis, không chạy model AI trên máy. Dữ liệu nằm trong một file SQLite.
 - AI được gọi qua API của Google Gemini, OpenAI, Anthropic, DeepSeek, xAI (Grok), OpenRouter, Groq. Dán API key ngay trên web (**Cài đặt** → AI & API key); key chỉ nằm trong `backend\.env` trên máy bạn và **không bao giờ được gửi xuống trình duyệt**.
 - Có ngân sách chi tiêu ngày/tháng, trang thống kê chi phí, đếm token chính xác, prompt caching, tìm kiếm theo ý nghĩa, sao lưu một nút bấm.
-- Chạy bằng một lệnh: `start.bat`.
+- Cài bằng một lệnh `npm i -g researchbook`, mở bằng lệnh `rsbook` (bản cài lõi ~150 MB; phần nặng như bộ đọc hiểu chạy trên máy tải thêm khi cần).
 
-**Mục lục:** [1. Cài đặt](#1-cài-đặt-trên-windows-từng-bước) · [2. Sử dụng](#2-sử-dụng) · [3. Chi phí API](#3-kiểm-soát-chi-phí-api) · [4. Cấu hình](#4-cấu-hình) · [5. Bảo mật](#5-bảo-mật) · [6. Xử lý sự cố](#6-xử-lý-sự-cố) · [7. Lỗi đã biết](#7-lỗi-đã-biết-và-giới-hạn) · [8. Việc nên làm tiếp](#8-việc-nên-làm-tiếp) · [9. Cho người phát triển](#9-dành-cho-người-phát-triển)
+## Cài nhanh
+
+Cần **Node.js 18 trở lên** (tải bản LTS tại https://nodejs.org). Không cần cài Python: ResearchBook tự tải bản Python riêng ở lần chạy đầu.
+
+Mở **PowerShell** hoặc **Terminal** rồi gõ:
+
+```powershell
+npm i -g researchbook
+rsbook
+```
+
+Lần đầu `rsbook` tự tải Python và thư viện (khoảng 30 giây – vài phút tuỳ mạng), rồi mở ResearchBook trên trình duyệt tại `http://127.0.0.1:8000`. Trong cửa sổ Terminal có menu: mở trình duyệt, xem nhật ký, tắt (dùng phím ↑/↓ và Enter, hoặc Ctrl+C để tắt).
+
+| Lệnh | Tác dụng |
+|---|---|
+| `rsbook` | Chạy ResearchBook và mở trình duyệt (đang chạy rồi thì chỉ mở trình duyệt) |
+| `rsbook --no-browser` / `rsbook --port 8080` | Không tự mở trình duyệt / chạy ở cổng khác |
+| `rsbook stop` | Tắt ResearchBook đang chạy ở cửa sổ khác |
+| `rsbook status` | Đang chạy không, phiên bản, dung lượng dữ liệu, có bản mới không |
+| `rsbook update` | Cập nhật lên bản mới nhất |
+| `rsbook uninstall` | Xoá **toàn bộ** dữ liệu (sổ tay, ghi chú, API key, bộ cài thêm) rồi gỡ chương trình. Hỏi xác nhận (gõ `XOA`) trước khi xoá |
+
+- **Dữ liệu** nằm trong `%USERPROFILE%\.researchbook` (đổi bằng biến môi trường `RESEARCHBOOK_HOME`): cấu hình và key (`.env`), sổ tay (`data\`), Python riêng, bộ cài thêm, nhật ký (`logs\`). Cập nhật hay gỡ chương trình bằng npm không đụng tới thư mục này; chỉ `rsbook uninstall` mới xoá.
+- **Bản mới**: khi có bản mới trên npm, góc dưới bên trái giao diện hiện **Cập nhật**. Bấm vào: ResearchBook tải bản mới, tự khởi động lại và trang tự tải lại; sổ tay và cài đặt giữ nguyên. Hoặc gõ `rsbook update`.
+- **Bộ cài** (Cài đặt → Bộ cài): các phần nặng, tuỳ chọn, mỗi mục ghi rõ dung lượng; cần thì bấm **Tải về**, không dùng nữa thì **Gỡ** để lấy lại chỗ trống. Hiện có **Bộ đọc hiểu chạy trên máy** (tải ~180 MB, chiếm ~255 MB): AI hiểu nghĩa câu hỏi ngay trên máy, miễn phí, tài liệu không rời khỏi máy. Chưa cài thì vẫn tìm theo từ khoá, hoặc chọn bộ đọc hiểu của một hãng AI.
+- Chưa có key AI nào thì làm tiếp từ [Bước 3](#bước-3-lấy-ít-nhất-một-api-key) và [Bước 5](#bước-5-nhập-api-key-ngay-trên-web) bên dưới (key nhập ngay trên web).
+
+**Mục lục:** [Cài nhanh](#cài-nhanh) · [1. Cài đặt](#1-cài-đặt-trên-windows-từng-bước) · [2. Sử dụng](#2-sử-dụng) · [3. Chi phí API](#3-kiểm-soát-chi-phí-api) · [4. Cấu hình](#4-cấu-hình) · [5. Bảo mật](#5-bảo-mật) · [6. Xử lý sự cố](#6-xử-lý-sự-cố) · [7. Lỗi đã biết](#7-lỗi-đã-biết-và-giới-hạn) · [8. Việc nên làm tiếp](#8-việc-nên-làm-tiếp) · [9. Cho người phát triển](#9-dành-cho-người-phát-triển)
 
 ---
 
 ## 1. Cài đặt trên Windows (từng bước)
+
+> Phần này là cách chạy **từ thư mục mã nguồn** bằng `start.bat` (dành cho người phát triển, hoặc máy không dùng npm). Người dùng thường chỉ cần [Cài nhanh](#cài-nhanh) ở trên; riêng Bước 3 và Bước 5 (lấy và nhập API key) áp dụng cho cả hai cách.
 
 ### Bước 1. Cài Python 3.10 trở lên
 
@@ -72,7 +101,7 @@ Không bắt buộc: các hãng dưới đây **chỉ dùng để AI đọc hi�
 2. Bấm đúp **`start.bat`** (hoặc mở cmd trong thư mục đó và gõ `start.bat`).
 3. Lần đầu script tự làm (mất khoảng 2–5 phút tuỳ mạng):
    1. Tạo `backend\.env` từ `backend\.env.example`.
-   2. Tạo môi trường Python riêng `backend\.venv` và cài thư viện (không cài gì vào Python chung của máy).
+   2. Tạo môi trường Python riêng `backend\.venv` và cài thư viện lõi (không cài gì vào Python chung của máy). Bộ đọc hiểu chạy trên máy là phần tuỳ chọn: tải ở **Cài đặt → Bộ cài**.
    3. Chạy `npm ci` và build giao diện vào `frontend\dist`.
    4. Khởi động server và mở trình duyệt tại **http://127.0.0.1:8000**.
 4. Lúc này app chạy được nhưng chưa có model AI nào (chưa có key). Giao diện sẽ nhắc điều này dưới ô chat.
@@ -119,7 +148,8 @@ Chỉ cần bấm đúp `start.bat`. Script chỉ cài lại thư viện hoặc 
 
 ### Gỡ cài đặt
 
-Xoá thư mục dự án. ResearchBook không ghi gì vào registry hay thư mục hệ thống.
+- Cài bằng npm: gõ `rsbook uninstall` (xoá toàn bộ dữ liệu trong `%USERPROFILE%\.researchbook` rồi gỡ chương trình).
+- Chạy từ mã nguồn: xoá thư mục dự án. ResearchBook không ghi gì vào registry hay thư mục hệ thống.
 
 ---
 
@@ -476,7 +506,9 @@ Xếp theo thứ tự đề xuất:
 ### Cấu trúc
 
 ```
-start.bat, dev.bat      khởi động (logic trong scripts/launcher.py)
+start.bat, dev.bat      khởi động từ mã nguồn (logic trong scripts/launcher.py)
+bin/rsbook.js           lệnh rsbook của bản cài bằng npm (tải uv + Python, menu, stop/status/update/uninstall)
+package.json            gói npm "researchbook" (scripts/prepack.js chạy trước khi đóng gói)
 scripts/chat.py         thử chat từ dòng lệnh
 backend/
   .env.example          mẫu cấu hình
@@ -503,6 +535,17 @@ frontend/src/
   lib/                  theme, models, cost
   i18n/vi.ts            chuỗi giao diện tiếng Việt
 ```
+
+### Phát hành bản mới lên npm
+
+Người dùng cài bằng `npm i -g researchbook` (lệnh `rsbook`, mã trong `bin/rsbook.js`). Gói npm chỉ gồm các mục trong `"files"` của `package.json`: mã backend, `scripts/launcher.py`, giao diện đã build (`frontend/dist`). Không bao giờ có `.env`, `data\`, `.venv` trong gói. Gói npm là **công khai**: ai cũng tải và đọc được mã trong gói.
+
+1. Đổi phiên bản ở **hai** chỗ cho khớp: `backend/app/__init__.py` (`__version__ = "1.9"`) và `package.json` (`"version": "1.9.0"`).
+2. Thử trên máy trước khi phát hành: ở thư mục gốc gõ `npm i -g .` rồi `rsbook`. Lệnh này tạo liên kết tới thư mục mã nguồn (chạy thẳng mã đang có, nhớ build giao diện trước), dữ liệu thử nằm ở `%USERPROFILE%\.researchbook`. Thử xong gõ `rsbook uninstall`: xoá dữ liệu thử và liên kết, thư mục mã nguồn giữ nguyên. Muốn thử đúng y gói sẽ phát hành thì dùng `npm pack` rồi `npm i -g .\researchbook-1.9.0.tgz`.
+3. Phát hành: `npm login` (một lần), rồi `npm publish` ở thư mục gốc. Trước khi đóng gói, `scripts/prepack.js` tự kiểm tra hai phiên bản khớp, build lại giao diện và dọn `__pycache__`.
+4. Máy người dùng hỏi npm ~6 giờ một lần (hoặc ngay khi rê chuột vào số phiên bản ở góc dưới trái): thấy bản mới thì hiện nút **Cập nhật bản mới**; bấm là `rsbook` tự cài bản mới bằng npm rồi chạy lại. Dữ liệu ở `~/.researchbook` không bị đụng tới; migration database tự chạy khi khởi động.
+
+Thử luồng cập nhật mà không phát hành thật: đặt `RESEARCHBOOK_REGISTRY` (registry trả `{"version": ...}` ở `/researchbook/latest`) và `RESEARCHBOOK_UPDATE_SPEC` (đường dẫn tệp `.tgz` bản mới).
 
 ### Kiểm thử
 

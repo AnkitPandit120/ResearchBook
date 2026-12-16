@@ -6,16 +6,22 @@ Chỉ dùng thư viện chuẩn của Python, chạy được trước khi có v
   py -3 scripts/launcher.py --dev      # chế độ phát triển: uvicorn --reload + vite dev
   Tuỳ chọn thêm: --no-browser  --rebuild  --setup-only
 
+Bản cài bằng npm (lệnh rsbook, bin/rsbook.js): chạy với --home <thư mục dữ liệu> (mặc định ~/.researchbook).
+Khi đó môi trường Python, .env, dữ liệu, model... đều nằm trong thư mục đó; giao diện dùng bản build sẵn
+(frontend/dist); thư viện cài bằng uv (RESEARCHBOOK_UV) nếu có; cổng bận thì tự dùng cổng kế tiếp.
+
 Nút "Tắt" / "Cập nhật" trên giao diện: máy chủ ghi "shutdown" / "restart" vào tệp lệnh
 (RESEARCHBOOK_CONTROL) rồi tự tắt. Launcher dừng mọi tiến trình con rồi:
   shutdown -> thoát mã 0 (start.bat kết thúc, cửa sổ đóng);
   restart  -> thoát mã RESTART_CODE (75): start.bat chạy lại launcher, cài / build bản mới nếu cần.
+  update   -> thoát mã UPDATE_CODE (76): (bản npm) rsbook cài bản mới từ npm rồi chạy lại.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import socket
@@ -31,12 +37,31 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "backend"
 FRONTEND = ROOT / "frontend"
-VENV = BACKEND / ".venv"
 IS_WIN = os.name == "nt"
-VENV_PY = VENV / ("Scripts/python.exe" if IS_WIN else "bin/python")
 DEV_PORT = 5173
-RESTART_CODE = 75           # start.bat / dev.bat: mã này = chạy lại launcher (nút "Cập nhật")
-CONTROL_ACTIONS = ("shutdown", "restart")
+RESTART_CODE = 75           # start.bat / dev.bat / rsbook: mã này = chạy lại launcher (nút "Cập nhật")
+UPDATE_CODE = 76            # rsbook: cài bản mới từ npm rồi chạy lại
+CONTROL_ACTIONS = ("shutdown", "restart", "update")
+PORT_TRIES = 20             # bản npm: cổng bận thì thử thêm chừng này cổng kế tiếp
+
+# Thư mục dữ liệu của bản cài npm (None = chạy từ thư mục mã nguồn). Đặt trong configure().
+HOME: Path | None = None
+VENV = BACKEND / ".venv"
+VENV_PY = VENV / ("Scripts/python.exe" if IS_WIN else "bin/python")
+ENV_PATH = BACKEND / ".env"
+UV: str | None = None       # đường dẫn uv (cài thư viện nhanh hơn pip); rsbook truyền qua RESEARCHBOOK_UV
+
+
+def configure(home: str | None) -> None:
+    global HOME, VENV, VENV_PY, ENV_PATH, UV
+    if home:
+        HOME = Path(home).expanduser().resolve()
+        HOME.mkdir(parents=True, exist_ok=True)
+        VENV = HOME / "venv"
+        ENV_PATH = HOME / ".env"
+    VENV_PY = VENV / ("Scripts/python.exe" if IS_WIN else "bin/python")
+    uv = (os.environ.get("RESEARCHBOOK_UV") or "").strip()
+    UV = uv if uv and Path(uv).is_file() else None
 
 for stream in (sys.stdout, sys.stderr):
     try:
@@ -74,7 +99,7 @@ def sha256_of(*files: Path) -> str:
 
 def read_env() -> dict[str, str]:
     env: dict[str, str] = {}
-    path = BACKEND / ".env"
+    path = ENV_PATH
     if path.is_file():
         for line in path.read_text(encoding="utf-8-sig").splitlines():
             line = line.strip()
@@ -88,10 +113,11 @@ def read_env() -> dict[str, str]:
 
 
 def ensure_env_file() -> None:
-    env, example = BACKEND / ".env", BACKEND / ".env.example"
+    env, example = ENV_PATH, BACKEND / ".env.example"
     if not env.exists() and example.exists():
         shutil.copyfile(example, env)
-        say("Đã tạo backend/.env từ .env.example - hãy điền API key vào đó.")
+        if HOME is None:
+            say("Đã tạo backend/.env từ .env.example - hãy điền API key vào đó.")
         return
     if env.exists() and example.exists():
         add_missing_env_keys(env, example)
@@ -120,43 +146,28 @@ def add_missing_env_keys(env: Path, example: Path) -> None:
     sep = "" if current.endswith("\n") else "\n"
     with env.open("a", encoding="utf-8") as f:
         f.write(sep + "\n# ===== Thêm tự động khi cập nhật ResearchBook =====\n" + "\n".join(blocks) + "\n")
-    say("Đã thêm cấu hình mới vào backend/.env: " + ", ".join(added))
+    say(f"Đã thêm cấu hình mới vào {'tệp cấu hình' if HOME else 'backend/.env'}: " + ", ".join(added))
 
 
 def ensure_venv() -> None:
+    """Môi trường Python riêng + thư viện LÕI (requirements.txt). Phần nặng tuỳ chọn (bộ đọc hiểu chạy trên máy) cài
+    ở Cài đặt → Bộ cài (backend/app/services/addons.py)."""
     if not VENV_PY.exists():
-        run([sys.executable, "-m", "venv", str(VENV)], ROOT, "Tạo môi trường Python (.venv)")
+        if UV:
+            run([UV, "venv", str(VENV), "--python", sys.executable, "--quiet"], ROOT, "Tạo môi trường Python")
+        else:
+            run([sys.executable, "-m", "venv", str(VENV)], ROOT, "Tạo môi trường Python (.venv)")
     req = BACKEND / "requirements.txt"
     marker = VENV / ".requirements.sha256"
     digest = sha256_of(req)
     if not marker.exists() or marker.read_text().strip() != digest:
-        run(
-            [str(VENV_PY), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(req)],
-            BACKEND,
-            "Cài thư viện Python",
-        )
+        if UV:
+            cmd = [UV, "pip", "install", "--python", str(VENV_PY), "-r", str(req)]
+        else:
+            cmd = [str(VENV_PY), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(req)]
+        run(cmd, BACKEND, "Cài thư viện Python")
         marker.write_text(digest)
 
-
-def ensure_local_embed() -> None:
-    """Tìm theo ý nghĩa chạy trên máy (onnxruntime + tokenizers + numpy, ~40 MB). Tuỳ chọn: lỗi thì
-    vẫn chạy (chỉ tìm theo từ khoá). Bỏ qua khi EMBEDDING_PROVIDER là off / gemini / openai."""
-    choice = (os.environ.get("EMBEDDING_PROVIDER") or read_env().get("EMBEDDING_PROVIDER") or "auto").strip().lower()
-    if choice not in ("auto", "local", ""):
-        return
-    req = BACKEND / "requirements-embed.txt"
-    marker = VENV / ".embed.sha256"
-    digest = sha256_of(req)
-    if not req.is_file() or (marker.exists() and marker.read_text().strip() == digest):
-        return
-    say("Cài thành phần tìm kiếm theo ý nghĩa chạy trên máy (~40 MB, chỉ lần đầu)...")
-    try:
-        subprocess.run([str(VENV_PY), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(req)],
-                       cwd=BACKEND, check=True)
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        say("CẢNH BÁO: chưa cài được thành phần tìm theo ý nghĩa (kiểm tra mạng). Vẫn tìm theo từ khoá bình thường.")
-        return
-    marker.write_text(digest)
 
 # ---------------------------------------------------------------- frontend
 
@@ -197,6 +208,25 @@ def frontend_needs_build() -> bool:
 
 
 # ---------------------------------------------------------------- run
+
+
+def write_run_info(port: int, url: str, control: Path) -> None:
+    """Bản npm: ghi thông tin phiên đang chạy để `rsbook stop` / `rsbook status` ở cửa sổ khác tìm thấy."""
+    if HOME is None:
+        return
+    info = {"pid": os.getpid(), "port": port, "url": url, "control": str(control)}
+    try:
+        (HOME / "run.json").write_text(json.dumps(info), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def clear_run_info() -> None:
+    if HOME is not None:
+        try:
+            (HOME / "run.json").unlink()
+        except OSError:
+            pass
 
 
 def port_free(host: str, port: int) -> bool:
@@ -249,19 +279,25 @@ def main() -> None:
     ap.add_argument("--no-browser", action="store_true", help="không tự mở trình duyệt")
     ap.add_argument("--rebuild", action="store_true", help="luôn build lại frontend")
     ap.add_argument("--setup-only", action="store_true", help="chỉ cài đặt/build rồi thoát")
+    ap.add_argument("--home", help="thư mục dữ liệu (bản cài bằng npm)")
     ap.add_argument("--restarted", action="store_true", help=argparse.SUPPRESS)  # chạy lại sau "Cập nhật"
     args = ap.parse_args()
 
     if sys.version_info < (3, 10):
         fail(f"Cần Python 3.10 trở lên (đang dùng {sys.version.split()[0]}).")
+    configure(args.home or os.environ.get("RESEARCHBOOK_HOME"))
+    if HOME is not None and args.dev:
+        fail("Chế độ phát triển chỉ chạy từ thư mục mã nguồn (dev.bat).")
 
     ensure_env_file()
     ensure_venv()
-    ensure_local_embed()
 
-    npm = find_npm()
+    npm = None if HOME is not None else find_npm()  # bản npm: luôn dùng giao diện build sẵn
     dist_ok = (FRONTEND / "dist" / "index.html").exists()
-    if npm:
+    if HOME is not None:
+        if not dist_ok:
+            fail("Thiếu giao diện đã build (frontend/dist). Hãy cài lại: npm i -g researchbook")
+    elif npm:
         ensure_node_modules(npm)
         if not args.dev and (args.rebuild or frontend_needs_build()):
             run([npm, "run", "build"], FRONTEND, "Build giao diện (frontend)")
@@ -283,9 +319,12 @@ def main() -> None:
         deadline = time.time() + 15
         while not port_free(host, port) and time.time() < deadline:
             time.sleep(0.3)
+    if not port_free(host, port) and HOME is not None:
+        # Bản npm: dùng cổng trống kế tiếp (rsbook đã kiểm tra trước rằng ResearchBook chưa chạy ở cửa sổ khác).
+        port = next((p for p in range(port + 1, port + PORT_TRIES + 1) if port_free(host, p)), port)
     if not port_free(host, port):
         fail(f"Cổng {port} đang được dùng (có thể ResearchBook đang chạy ở cửa sổ khác). "
-             f"Đóng chương trình đó hoặc đổi PORT trong backend/.env.")
+             f"Đóng chương trình đó hoặc đổi PORT trong {'tệp cấu hình' if HOME else 'backend/.env'}.")
     if args.dev and not port_free("127.0.0.1", DEV_PORT):
         fail(f"Cổng {DEV_PORT} (Vite) đang được dùng.")
 
@@ -294,7 +333,12 @@ def main() -> None:
     os.close(fd)
     control = Path(control_name)
     child_env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8",
-                 "RESEARCHBOOK_CONTROL": str(control), "RESEARCHBOOK_MODE": "dev" if args.dev else "start"}
+                 "RESEARCHBOOK_CONTROL": str(control),
+                 "RESEARCHBOOK_MODE": "npm" if HOME is not None else ("dev" if args.dev else "start")}
+    if HOME is not None:
+        child_env["RESEARCHBOOK_HOME"] = str(HOME)
+        child_env["PORT"] = str(port)
+        child_env["PYTHONPYCACHEPREFIX"] = str(HOME / "pycache")  # không ghi gì vào thư mục chương trình
     backend_cmd = [str(VENV_PY), "-m", "app"] + (["--reload"] if args.dev else [])
     procs = [subprocess.Popen(backend_cmd, cwd=BACKEND, env=child_env)]
     if args.dev:
@@ -304,6 +348,7 @@ def main() -> None:
     api = f"http://{browse_host}:{port}"
     url = f"http://127.0.0.1:{DEV_PORT}" if args.dev else api
     say(f"Đang khởi động tại {url}  (nhấn Ctrl+C để dừng)")
+    write_run_info(port, url, control)
     # Sau "Cập nhật", tab cũ của trình duyệt tự tải lại khi bản mới chạy: không mở thêm tab.
     if not args.no_browser and not args.restarted:
         open_when_ready(f"{api}/api/health", url)
@@ -347,10 +392,14 @@ def main() -> None:
             control.unlink()
         except OSError:
             pass
+        clear_run_info()
     codes = [p.returncode for p in procs]
     if action == "restart":
         say("Đang khởi động bản mới...")
         sys.exit(RESTART_CODE)
+    if action == "update":
+        say("Đang tải bản mới...")
+        sys.exit(UPDATE_CODE)
     if action == "shutdown":
         say("Đã tắt ResearchBook. Hẹn gặp lại!")
         return

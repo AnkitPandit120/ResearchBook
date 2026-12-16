@@ -449,7 +449,6 @@ function UsageSection({
   const hourly = !!data.hours;
   const total = data.by_day.reduce((s, d) => s + (d.cost_usd ?? 0), 0);
   const calls = data.by_day.reduce((s, d) => s + d.calls, 0);
-  const credits = data.by_day.reduce((s, d) => s + (d.credits ?? 0), 0);
   const unpriced = data.by_model.reduce((s, m) => s + (m.unpriced_calls ?? 0), 0);
   const period = hourly ? "24 giờ qua" : `${data.days} ngày qua`;
   return (
@@ -482,14 +481,13 @@ function UsageSection({
         </div>
       </div>
       <div className={`transition-opacity duration-150 ${loading ? "opacity-60" : ""}`}>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Stat label="Tổng (USD)" value={formatUsd(total) || "$0"} />
         <Stat label="Số lần gọi AI" value={numberFmt.format(calls)} />
         <Stat
           label={hourly ? "Trung bình / giờ" : "Trung bình / ngày"}
           value={formatUsd(total / Math.max(hourly ? data.hours! : data.days, 1)) || "$0"}
         />
-        <Stat label="Copilot (AI credits)" value={credits ? credits.toFixed(2) : "—"} />
       </div>
       {calls === 0 ? (
         <p className="mt-5 rounded-xl border border-dashed border-line bg-subtle/25 py-8 text-center text-sm text-fg-3">
@@ -518,7 +516,7 @@ function UsageSection({
                     n.title ?? ""
                   ),
                   numberFmt.format(n.calls),
-                  formatUsd(n.cost_usd) || (n.credits ? `${n.credits.toFixed(2)} cr` : "—"),
+                  formatUsd(n.cost_usd) || "—",
                 ])}
                 titles={data.by_notebook.map((n) =>
                   n.deleted
@@ -623,7 +621,7 @@ type ModelUsage = UsageSummary["by_model"][number];
 /**
  * "Theo model": mỗi dòng có logo hãng, tên model dễ đọc + tên nhà cung cấp, chi phí bên phải,
  * số lần gọi / token ở dòng dưới và thanh tỉ lệ so với model tốn nhất. Xếp theo chi phí giảm dần;
- * model chưa có giá (hoặc tính bằng AI credits của Copilot) ở cuối.
+ * model chưa có giá ở cuối.
  */
 function ModelUsageList({ rows }: { rows: ModelUsage[] }) {
   const sorted = [...rows].sort((a, b) => (b.cost_usd ?? -1) - (a.cost_usd ?? -1) || b.calls - a.calls);
@@ -637,7 +635,7 @@ function ModelUsageList({ rows }: { rows: ModelUsage[] }) {
         <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line">
           {sorted.map((m) => {
             const priced = m.cost_usd != null;
-            const cost = priced ? formatUsd(m.cost_usd) : m.credits ? `${m.credits.toFixed(2)} credits` : "Chưa có giá";
+            const cost = priced ? formatUsd(m.cost_usd) : "Chưa có giá";
             const share = priced && maxCost > 0 ? (m.cost_usd ?? 0) / maxCost : 0;
             const inTok = m.input_tokens ?? 0;
             const outTok = m.output_tokens ?? 0;

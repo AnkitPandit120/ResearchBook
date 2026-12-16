@@ -56,7 +56,7 @@ HISTORY_MAX_CHARS_PER_MESSAGE = 8000
 RETRY_OTHER_MODEL_CODES = frozenset({
     "quota", "rate_limit", "overloaded", "server", "timeout", "model_not_found",
     "permission", "auth", "missing_key", "context_too_long", "refused", "interrupted", "connection",
-    "too_large_for_plan", "runtime_missing", "runtime_failed", "copilot_permission", "copilot_no_plan",
+    "too_large_for_plan",
 })
 MAX_THINKING_CHARS = 200_000
 

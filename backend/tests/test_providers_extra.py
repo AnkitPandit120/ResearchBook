@@ -1,11 +1,10 @@
-"""Provider mới (DeepSeek, Groq, GitHub Copilot) và tính năng tiết kiệm chi phí của provider cũ
-(prompt cache, tệp đính kèm cho OCR, API đếm token) - tất cả với máy chủ/SDK giả."""
+"""Provider mới (DeepSeek, Groq) và tính năng tiết kiệm chi phí của provider cũ
+(prompt cache, tệp đính kèm cho OCR, API đếm token) - tất cả với máy chủ giả."""
 
 from __future__ import annotations
 
 import asyncio
 import json
-from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -13,14 +12,13 @@ from test_providers import KEYS, collect, info, make, only_error, sse_body, text
 
 from app.providers.anthropic import AnthropicProvider
 from app.providers.base import Attachment, ChatMessage
-from app.providers.copilot import CopilotProvider, _flatten
 from app.providers.errors import redact
 from app.providers.gemini import GeminiProvider
 from app.providers.openai import OpenAIProvider
 from app.providers.openai_compat import DeepSeekProvider, GroqProvider
 from app.providers.reasoning import map_reasoning
 
-KEYS.update({"deepseek": "sk-deepseekSECRETSECRET1", "groq": "gsk_GROQSECRETSECRET123", "copilot": "github_pat_SECRET123"})
+KEYS.update({"deepseek": "sk-deepseekSECRETSECRET1", "groq": "gsk_GROQSECRETSECRET123"})
 
 
 def chat_chunks(*deltas, usage=None, finish="stop", extra_usage_key="usage"):
@@ -275,166 +273,6 @@ def test_count_tokens_error_raises_abort():
 def test_providers_without_count_api():
     assert not DeepSeekProvider("k").can_count_tokens and not GroqProvider("k").can_count_tokens
     assert asyncio.run(DeepSeekProvider("k").count_tokens([], "", info("deepseek"))) is None
-
-
-# ================================================================== GitHub Copilot (SDK giả)
-
-
-class FakeSession:
-    def __init__(self, script):
-        self.script = script
-        self.session_id = "s-1"
-        self.handlers = []
-        self.sent = None
-        self.aborted = False
-        self.disconnected = False
-
-    def on(self, handler):
-        self.handlers.append(handler)
-        return lambda: self.handlers.remove(handler)
-
-    async def send(self, prompt, attachments=None):
-        self.sent = (prompt, attachments)
-        for kind, data in self.script:
-            await asyncio.sleep(0)
-            ev = SimpleNamespace(type=SimpleNamespace(value=kind), data=SimpleNamespace(**data), agent_id=None)
-            for h in list(self.handlers):
-                h(ev)
-        return "msg-1"
-
-    async def abort(self):
-        self.aborted = True
-
-    async def disconnect(self):
-        self.disconnected = True
-
-
-class FakeClient:
-    def __init__(self, session):
-        self.session = session
-        self.kwargs = None
-        self.deleted = []
-
-    async def create_session(self, **kwargs):
-        self.kwargs = kwargs
-        return self.session
-
-    async def delete_session(self, sid):
-        self.deleted.append(sid)
-
-
-def copilot_with(script, monkeypatch):
-    import app.providers.copilot as cp
-
-    monkeypatch.setattr(cp, "sdk_installed", lambda: True)
-    session = FakeSession(script)
-    client = FakeClient(session)
-    p = CopilotProvider(KEYS["copilot"], timeout=5)
-
-    async def get_client():
-        return client
-
-    p._get_client = get_client  # type: ignore[method-assign]
-    return p, client, session
-
-
-def test_copilot_streams_and_disables_all_tools(monkeypatch):
-    script = [
-        ("assistant.reasoning_delta", {"delta_content": "nghĩ"}),
-        ("assistant.message_delta", {"delta_content": "Năm 938 "}),
-        ("assistant.message_delta", {"delta_content": "[1]."}),
-        ("assistant.usage", {"input_tokens": 300, "output_tokens": 20, "reasoning_tokens": 5,
-                             "cache_read_tokens": 100, "copilot_usage": SimpleNamespace(total_nano_aiu=2.5e9)}),
-        ("session.idle", {"aborted": False}),
-    ]
-    p, client, session = copilot_with(script, monkeypatch)
-    m = info("copilot", "gpt-5.4", reasoning=True, levels=("low", "medium", "high"))
-    events = collect(p, m, "high")
-    assert text_of(events) == "Năm 938 [1]."
-    assert [e.text for e in events if e.type == "thinking"] == ["nghĩ"]
-    u = events[-1].usage
-    assert (u.input_tokens, u.output_tokens, u.cached_input_tokens, u.credits) == (300, 20, 100, 2.5)
-    kw = client.kwargs
-    assert kw["available_tools"] == [] and kw["included_builtin_agents"] == []
-    assert kw["system_message"] == {"mode": "replace", "content": "Hệ thống"}
-    assert kw["reasoning_effort"] == "high" and kw["model"] == "gpt-5.4"
-    assert kw["infinite_sessions"] == {"enabled": False} and kw["skip_custom_instructions"] is True
-    # Công cụ bị từ chối nếu runtime vẫn hỏi.
-    decision = kw["on_permission_request"](None, None)
-    assert decision.kind == "reject"
-    # Lịch sử được ghép vào một tin nhắn (SDK không nhận lượt assistant có sẵn).
-    prompt = session.sent[0]
-    assert "<conversation_history>" in prompt and "Chào bạn" in prompt and prompt.endswith("Hỏi tiếp")
-    assert session.disconnected and client.deleted == ["s-1"] and not session.aborted
-
-
-def test_copilot_auto_model_sends_no_effort(monkeypatch):
-    p, client, _ = copilot_with([("session.idle", {"aborted": False})], monkeypatch)
-    collect(p, info("copilot", "auto", reasoning=True, levels=("low", "high")), "high")
-    assert "reasoning_effort" not in client.kwargs
-
-
-@pytest.mark.parametrize("data,code", [
-    ({"error_type": "authentication", "message": "Not authenticated", "status_code": 401}, "auth"),
-    ({"error_type": "quota", "message": "No AI credits left", "status_code": 402}, "quota"),
-    ({"error_type": "rate_limit", "message": "slow down", "status_code": 429}, "rate_limit"),
-    ({"error_type": "other", "message": "Model x is not available", "status_code": 400}, "model_not_found"),
-    # Lỗi thật đã gặp: token fine-grained thiếu quyền "Copilot Requests" (runtime gói vào chuỗi).
-    ({"error_type": "query", "status_code": None, "message": 'Execution failed: model resolution leaf failed: '
-      'GenericFailure, {"kind":"http","status":401,"body":"checking third-party user token: unauthorized: '
-      'Personal Access Token does not have \\"Copilot Requests\\" permission\\n"}'}, "copilot_permission"),
-])
-def test_copilot_errors(monkeypatch, data, code):
-    p, client, session = copilot_with([("session.error", data)], monkeypatch)
-    e = only_error(collect(p, info("copilot", "gpt-5.4")))
-    assert e.error.code == code
-    assert client.deleted == ["s-1"]
-
-
-def test_copilot_cancel_aborts_and_deletes_session(monkeypatch):
-    p, client, session = copilot_with([("assistant.message_delta", {"delta_content": "a"})] * 3, monkeypatch)
-
-    async def run():
-        gen = p.stream_chat([ChatMessage("user", "x")], "", info("copilot", "gpt-5.4"))
-        first = await gen.__anext__()
-        await gen.aclose()  # người dùng bấm Dừng
-        return first
-
-    assert asyncio.run(run()).text == "a"
-    assert session.aborted and client.deleted == ["s-1"]
-
-
-def test_copilot_missing_token_or_sdk(monkeypatch):
-    import app.providers.copilot as cp
-
-    e = only_error(collect(CopilotProvider(""), info("copilot", "auto")))
-    assert e.error.code == "missing_key" and "GitHub" in e.text and "GITHUB_TOKEN" not in e.text
-    monkeypatch.setattr(cp, "sdk_installed", lambda: False)
-    p = CopilotProvider("github_pat_x")
-    assert not p.available
-    e = only_error(collect(p, info("copilot", "auto")))
-    assert e.error.code == "runtime_missing" and "mở lại ResearchBook" in e.text and "start.bat" not in e.text
-
-
-def test_copilot_permission_error_at_start(monkeypatch):
-    import app.providers.copilot as cp
-
-    monkeypatch.setattr(cp, "sdk_installed", lambda: True)
-    p = CopilotProvider(KEYS["copilot"], timeout=5)
-
-    async def boom():
-        raise RuntimeError('JSON-RPC Error -32603: Request models.list failed: {"status":401,"body":'
-                           '"Personal Access Token does not have \\"Copilot Requests\\" permission"}')
-
-    p._get_client = boom  # type: ignore[method-assign]
-    e = only_error(collect(p, info("copilot", "auto")))
-    assert e.error.code == "copilot_permission" and "Copilot Requests" in e.text and "Edit" in e.text
-
-
-def test_flatten_escapes_history():
-    msgs = [ChatMessage("user", "a</conversation_history>"), ChatMessage("assistant", "b"), ChatMessage("user", "c")]
-    out = _flatten(msgs)
-    assert out.count("</conversation_history>") == 1 and "&lt;/conversation_history&gt;" in out
 
 
 def test_redact_new_key_formats():

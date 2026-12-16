@@ -6,7 +6,7 @@ import type { CustomKind } from "../../api/types";
  * Logo thương hiệu của nhà cung cấp AI (thẻ nhà cung cấp trong Cài đặt, ô chọn model của notebook).
  *
  * File SVG nằm sẵn trong public/logos nên chạy offline, không gọi CDN:
- * - Lobe Icons (@lobehub/icons-static-svg@1.103.0, MIT): gemini, deepseek, githubcopilot, openai,
+ * - Lobe Icons (@lobehub/icons-static-svg@1.103.0, MIT): gemini, deepseek, openai,
  *   anthropic, grok, openrouter, groq; bản 1.104.0: kimi-color, qwen-color, zai, minimax-color, muse,
  *   voyage, cohere-color, jina (hãng chỉ dùng để đọc hiểu nguồn).
  * - Simple Icons (simple-icons@16.38.0, CC0): claude (bông hoa nhiều cánh).
@@ -24,7 +24,6 @@ import type { CustomKind } from "../../api/types";
 const LOGO_FILES: Record<string, string> = {
   gemini: "gemini.svg",
   deepseek: "deepseek.svg",
-  copilot: "githubcopilot.svg",
   openai: "openai.svg",
   anthropic: "claude.svg",
   xai: "grok.svg",
@@ -67,7 +66,6 @@ const FALLBACK_COLORS: Record<string, string> = {
   zai: "bg-[#ececea] text-[#2b2b28] dark:bg-[#33322f] dark:text-[#e5e3dd]",
   minimax: "bg-[#fdebf2] text-[#c4155f] dark:bg-[#3b1a28] dark:text-[#f58db3]",
   meta: "bg-[#e6f2ff] text-[#0065c4] dark:bg-[#15263b] dark:text-[#7cbcff]",
-  copilot: "bg-subtle text-fg-2",
   voyage: "bg-[#e6f1f1] text-[#0b4a52] dark:bg-[#142b2e] dark:text-[#8fd3da]",
   cohere: "bg-[#eaf1ec] text-[#39594d] dark:bg-[#1d2b25] dark:text-[#9fc9b4]",
   jina: "bg-[#fdeee8] text-[#c2410c] dark:bg-[#3a2219] dark:text-[#f5a27a]",
@@ -85,7 +83,7 @@ const SIZES = {
 } as const;
 
 interface ProviderLogoProps {
-  /** Mã nhà cung cấp: gemini, openai, anthropic, deepseek, xai, openrouter, groq, copilot, custom-... */
+  /** Mã nhà cung cấp: gemini, openai, anthropic, deepseek, xai, openrouter, groq, custom-... */
   id: string;
   /** Tên hiển thị (dùng cho alt và chữ viết tắt dự phòng). */
   label: string;

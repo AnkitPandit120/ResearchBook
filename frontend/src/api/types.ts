@@ -53,17 +53,42 @@ export interface SystemStatus {
   /** Đổi mỗi lần máy chủ khởi động: sau "Cập nhật", giao diện chờ giá trị này đổi rồi tải lại trang. */
   instance: string;
   started_at: number;
-  mode: "start" | "dev" | "manual";
-  /** Chạy bằng start.bat / dev.bat: tắt hẳn và khởi động lại được. */
+  mode: "start" | "dev" | "manual" | "npm";
+  /** Chạy bằng start.bat / dev.bat / lệnh rsbook: tắt hẳn và khởi động lại được. */
   managed: boolean;
   can_restart: boolean;
-  busy: "shutdown" | "restart" | null;
+  busy: "shutdown" | "restart" | "update" | null;
   update_available: boolean;
   reasons: string[];
+  /** restart: chạy lại mã đã có trên máy; npm: tải bản mới từ npm rồi chạy lại. */
+  update_kind: "restart" | "npm";
+  /** Bản mới nhất trên npm (bản cài bằng lệnh rsbook). */
+  latest_version: string | null;
+}
+
+/** Một mục ở Cài đặt → Bộ cài. */
+export interface AddonStatus {
+  id: string;
+  title: string;
+  summary: string;
+  download_mb: number;
+  disk_mb: number;
+  installed: boolean;
+  size_mb: number | null;
+  pending_removal: boolean;
+  busy: "install" | "uninstall" | null;
+  step: string | null;
+  progress: number | null;
+  error: string | null;
+}
+
+export interface AddonAction {
+  message: string;
+  addon: AddonStatus;
 }
 
 export interface SystemAction {
-  action: "shutdown" | "restart";
+  action: "shutdown" | "restart" | "update";
   message: string;
   instance: string;
 }
@@ -460,7 +485,6 @@ export interface UsageRow {
   output_tokens?: number;
   cached_tokens?: number;
   cost_usd: number | null;
-  credits?: number | null;
 }
 
 export interface UsageSummary {
@@ -514,7 +538,6 @@ export interface Usage {
   cached_input_tokens?: number;
   cache_write_tokens?: number;
   cost_usd?: number;
-  credits?: number;
   [key: string]: unknown;
 }
 

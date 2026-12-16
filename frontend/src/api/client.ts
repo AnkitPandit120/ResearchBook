@@ -1,4 +1,6 @@
 import type {
+  AddonAction,
+  AddonStatus,
   AIConfig,
   AISettings,
   ChatConfig,
@@ -111,6 +113,10 @@ export const api = {
   systemStatus: (fresh = false) => request<SystemStatus>(`/system${fresh ? "?fresh=true" : ""}`),
   shutdownApp: () => request<SystemAction>("/system/shutdown", { method: "POST" }),
   updateApp: () => request<SystemAction>("/system/update", { method: "POST" }),
+  addons: () => request<AddonStatus[]>("/addons"),
+  installAddon: (id: string) => request<AddonAction>(`/addons/${encodeURIComponent(id)}/install`, { method: "POST" }),
+  uninstallAddon: (id: string) =>
+    request<AddonAction>(`/addons/${encodeURIComponent(id)}/uninstall`, { method: "POST" }),
 
   listNotebooks: () => request<Notebook[]>("/notebooks"),
   getNotebook: (id: string) => request<Notebook>(`/notebooks/${encodeURIComponent(id)}`),

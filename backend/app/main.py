@@ -5,6 +5,8 @@ Chạy: (trong thư mục backend)  py -m uvicorn app.main:app --port 8000
 
 from __future__ import annotations
 
+import logging
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -19,6 +21,7 @@ from .config import FRONTEND_DIST, settings
 from .db import connect, migrate
 from .routers import backup, chat, embedding_settings, notebooks, notes, retrieval, sources, studio
 from .routers import settings as settings_router
+from .routers import addons as addons_router
 from .routers import system as system_router
 from .schemas import Health
 from .security import LocalOnlyMiddleware
@@ -31,6 +34,13 @@ async def lifespan(app: FastAPI):
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     settings.uploads_dir.mkdir(parents=True, exist_ok=True)
     migrate()
+    # Gỡ các mục ở Cài đặt → Bộ cài đã hẹn gỡ (lúc đó thư viện đang được dùng) - trước khi có gì nạp chúng.
+    from .services import addons
+
+    try:
+        addons.process_pending()
+    except Exception:  # noqa: BLE001 - không được làm hỏng khởi động
+        logging.getLogger("researchbook").exception("Không gỡ được mục đã hẹn")
     ingestion.start()
     # Nhúng vector các đoạn còn thiếu (nếu có key embedding) - chạy nền, không chặn khởi động.
     from .retrieval.embedding import embed_in_background
@@ -43,7 +53,7 @@ async def lifespan(app: FastAPI):
         from .providers.registry import _registry
 
         if _registry is not None:
-            await _registry.aclose()  # dừng runtime Copilot (nếu đã khởi động)
+            await _registry.aclose()  # đóng kết nối của các nhà cung cấp AI
 
 
 class UTF8JSONResponse(JSONResponse):
@@ -122,6 +132,7 @@ app.include_router(backup.router, prefix="/api")
 app.include_router(embedding_settings.router, prefix="/api")
 app.include_router(settings_router.router, prefix="/api")
 app.include_router(system_router.router, prefix="/api")
+app.include_router(addons_router.router, prefix="/api")
 
 
 # ----- Phục vụ frontend đã build (frontend/dist) -----
