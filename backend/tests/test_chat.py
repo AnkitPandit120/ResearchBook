@@ -293,7 +293,7 @@ def test_missing_key_and_no_models(client, nb, tmp_path):
         assert {p["id"]: p["available"] for p in body["providers"]} == {
             "gemini": False, "openai": False, "anthropic": False, "deepseek": False, "xai": False,
             "openrouter": False, "groq": False, "kimi": False, "qwen": False, "zai": False, "minimax": False,
-            "meta": False, "copilot": False}
+            "meta": False}
     finally:
         app.dependency_overrides.pop(get_registry, None)
 

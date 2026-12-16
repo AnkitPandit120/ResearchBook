@@ -3,7 +3,7 @@
 Ứng dụng kiểu NotebookLM chạy ngay trên máy Windows của bạn: tạo notebook, thêm tài liệu làm nguồn (PDF kể cả bản scan, Word, PowerPoint, Excel, ảnh, TXT/MD, văn bản dán, trang web), hỏi đáp với AI có trích dẫn bấm được, và dùng Studio để tạo tóm tắt, FAQ, mục lục chủ đề, dòng thời gian, hướng dẫn học.
 
 - Không cần Docker, Postgres, Redis, không chạy model AI trên máy. Dữ liệu nằm trong một file SQLite.
-- AI được gọi qua API của Google Gemini, OpenAI, Anthropic, DeepSeek, xAI (Grok), OpenRouter, Groq hoặc GitHub Copilot (thử nghiệm). Dán API key ngay trên web (**Cài đặt** → AI & API key); key chỉ nằm trong `backend\.env` trên máy bạn và **không bao giờ được gửi xuống trình duyệt**.
+- AI được gọi qua API của Google Gemini, OpenAI, Anthropic, DeepSeek, xAI (Grok), OpenRouter, Groq. Dán API key ngay trên web (**Cài đặt** → AI & API key); key chỉ nằm trong `backend\.env` trên máy bạn và **không bao giờ được gửi xuống trình duyệt**.
 - Có ngân sách chi tiêu ngày/tháng, trang thống kê chi phí, đếm token chính xác, prompt caching, tìm kiếm theo ý nghĩa, sao lưu một nút bấm.
 - Chạy bằng một lệnh: `start.bat`.
 
@@ -55,7 +55,6 @@ Chỉ cần **một** hãng; có nhiều key thì chọn được nhiều model 
 | Z.ai (GLM) | https://z.ai/manage-apikey/apikey-list | `ZAI_API_KEY` | Dùng "Standard API Key" (key GLM Coding Plan không dùng được) |
 | MiniMax | https://platform.minimax.io/user-center/basic-information/interface-key | `MINIMAX_API_KEY` | Key trả theo lượng dùng; MiniMax M3.1 Flash rất rẻ |
 | Meta (Muse) | https://dev.meta.ai/ | `META_API_KEY` | Meta Model API; cần phương thức thanh toán, chưa mở ở một số nước; không hiện nội dung suy luận |
-| GitHub Copilot (thử nghiệm) | GitHub → Settings → Developer settings → **Fine-grained tokens** | `GITHUB_TOKEN` | Xem mục [GitHub Copilot](#github-copilot-thử-nghiệm) |
 
 > Nên đặt **giới hạn chi tiêu (spending limit / budget)** ngay trong trang quản lý của hãng. Đây là chốt chặn chắc chắn nhất; con số chi phí hiện trong ResearchBook chỉ là ước tính.
 
@@ -79,22 +78,6 @@ Chỉ cần **một** hãng; có nhiều key thì chọn được nhiều model 
 Vẫn có thể điền key bằng tay: mở `backend\.env` bằng Notepad, điền sau dấu `=` (không thêm ngoặc kép hay dấu cách), lưu rồi khởi động lại.
 
 > Không chia sẻ file `.env` và không đưa nó lên GitHub. Trang Cài đặt chỉ hiện 4 ký tự cuối của key. Key đặt bằng biến môi trường của Windows được ưu tiên và không sửa trên web được (trang Cài đặt ghi rõ "Đặt từ Windows").
-
-### GitHub Copilot (thử nghiệm)
-
-**GitHub Models** (API dùng Personal Access Token để gọi model, từng có trong gói GitHub Education) đã bị GitHub **khai tử hoàn toàn từ 30/07/2026**. Cách còn lại để dùng tài khoản GitHub là **GitHub Copilot SDK**; ResearchBook hỗ trợ cách này ở dạng thử nghiệm:
-
-1. GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. *Resource owner*: tài khoản cá nhân của bạn. Tab **Account permissions** → **Copilot Requests** → *Read-only*. Token **classic** (`ghp_...`) không dùng được.
-3. Dán token (`github_pat_...`) vào `GITHUB_TOKEN=` trong `backend\.env`, rồi chạy lại `start.bat`. Lần đầu script tự cài `github-copilot-sdk` và tải runtime của Copilot (~100 MB vào `backend\.venv\copilot-runtime`).
-4. Kiểm tra (không cần mở app): `backend\.venv\Scripts\python scripts\copilot_check.py`. Script kiểm từng bước (token, đăng nhập, quyền Copilot, danh sách model, gửi thử một câu) và nói rõ bước nào hỏng.
-
-Lưu ý:
-
-- Gói **Copilot Free / Copilot Student** chỉ dùng được model **"auto"** (Copilot tự chọn model). Gói trả phí: bấm ⟳ ở nhóm "GitHub Copilot" trong bộ chọn model để xem model tài khoản dùng được, rồi thêm vào `models.json`.
-- Chi phí tính bằng **AI credits** của gói Copilot (hiện dưới mỗi câu trả lời và trên trang Chi phí), không theo USD.
-- An toàn: runtime Copilot vốn là một "agent" có thể chạy lệnh, đọc file. ResearchBook **tắt toàn bộ công cụ**, từ chối mọi yêu cầu cấp quyền, dùng một thư mục làm việc rỗng riêng và xoá phiên ngay sau mỗi câu trả lời.
-- Nếu phần mềm diệt virus hoặc Smart App Control chặn runtime, app báo "Không khởi động được thành phần GitHub Copilot"; các hãng khác vẫn dùng bình thường.
 
 ### Bước 6. Những lần sau
 
@@ -128,7 +111,7 @@ Chỉ cần bấm đúp `start.bat`. Script chỉ cài lại thư viện hoặc 
 
 ### Gỡ cài đặt
 
-Xoá thư mục dự án. ResearchBook không ghi gì vào registry hay thư mục hệ thống (runtime GitHub Copilot cũng nằm trong thư mục dự án).
+Xoá thư mục dự án. ResearchBook không ghi gì vào registry hay thư mục hệ thống.
 
 ---
 
@@ -269,7 +252,7 @@ Bấm nút giao diện ở góc trên bên phải, chọn **Sáng**, **Tối** h
 | Dưới ô chat, **trước khi gửi** | `~12.300 token · $0.0094–$0.12`: số token sẽ gửi (nguồn + lịch sử + câu hỏi) và khoảng chi phí, từ câu trả lời ngắn (~1.000 token) đến dài tối đa (`max_output_tokens`). Rê chuột để xem giải thích. Nhãn **cache** nghĩa là phần nguồn được hãng cache, rẻ hơn từ câu hỏi thứ 2 |
 | Nút "đếm chính xác" | Hỏi API đếm token **miễn phí** của hãng (Claude, GPT, Gemini) cho đúng câu đang gõ. Từ `EXACT_COUNT_MIN_TOKENS` (20.000) token trở lên app tự đếm chính xác |
 | Cạnh đó: `phiên ≈ $0.05` | Tổng chi phí ước tính của các lượt chat và Studio trong **tab trình duyệt này** |
-| Dưới mỗi câu trả lời | Số token vào / ra / suy luận / đọc từ cache / ghi cache **do hãng báo về** và chi phí `≈ $…` tính theo giá. Với GitHub Copilot: số AI credits |
+| Dưới mỗi câu trả lời | Số token vào / ra / suy luận / đọc từ cache / ghi cache **do hãng báo về** và chi phí `≈ $…` tính theo giá |
 | Thẻ kết quả Studio | Tổng token và chi phí của mọi lần gọi (chia phần rồi gộp có thể gọi AI nhiều lần) |
 
 **Giá lấy từ đâu?** Trường `price` của từng model trong `backend\models.json` (USD cho 1 triệu token):
@@ -305,7 +288,6 @@ Giá ghi sẵn lấy từ trang giá của các hãng **tháng 11/2026**. Hãng 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY` | trống | Key của từng hãng (nhập trên web ở Cài đặt → AI & API key, hoặc sửa tay). Trống thì model hãng đó bị ẩn, app vẫn chạy |
-| `GITHUB_TOKEN` | trống | Fine-grained token có quyền "Copilot Requests" (GitHub Copilot, thử nghiệm) |
 | `BUDGET_DAILY_USD`, `BUDGET_MONTHLY_USD` | 0 | Ngân sách ước tính (USD); 0 = không giới hạn. Chỉ dùng khi chưa đặt hạn mức trên web (Cài đặt → Chi phí & sao lưu) |
 | `BUDGET_ACTION` | `block` | `block` = dừng gọi AI khi vượt; `warn` = chỉ cảnh báo |
 | `PROMPT_CACHE` | 1 | Đánh dấu cache phần nguồn (Claude, GPT-5.6+) |
@@ -314,7 +296,7 @@ Giá ghi sẵn lấy từ trang giá của các hãng **tháng 11/2026**. Hãng 
 | `OCR`, `OCR_MAX_PAGES` | `auto`, 100 | Đọc chữ PDF scan / ảnh bằng AI; `off` để tắt |
 | `MAX_IMAGE_MB` | 10 | Dung lượng tối đa mỗi ảnh |
 | `HOST`, `PORT` | `127.0.0.1`, `8000` | Địa chỉ server. Giữ `127.0.0.1` nếu chỉ dùng trên máy này |
-| `DATA_DIR` | `data` ở gốc dự án | Nơi lưu `researchbook.db`, `uploads\`, `backups\` và dữ liệu Copilot |
+| `DATA_DIR` | `data` ở gốc dự án | Nơi lưu `researchbook.db`, `uploads\`, `backups\` |
 | `MAX_UPLOAD_MB` | 50 | Dung lượng tối đa mỗi file |
 | `MAX_FILES_PER_UPLOAD` | 10 | Số file tối đa mỗi lần tải |
 | `INGEST_WORKERS` | 2 | Số nguồn xử lý song song (máy yếu để 1) |
@@ -334,7 +316,7 @@ Danh mục model của từng hãng (đã rà soát theo tài liệu chính th�
 
 ```jsonc
 {
-  "provider": "gemini",              // gemini | openai | anthropic | deepseek | xai | openrouter | groq | copilot
+  "provider": "gemini",              // gemini | openai | anthropic | deepseek | xai | openrouter | groq
   "model": "gemini-4-hydrogen",      // tên model của hãng (OpenRouter: "hãng/tên")
   "label": "Gemini 4 Hydrogen",      // tên hiển thị
   "context_window": 1048576,
@@ -369,7 +351,6 @@ Cách mức suy luận được chuyển thành tham số của từng hãng:
 | Groq | `reasoning_effort: "none"` (chỉ Qwen; gpt-oss không tắt được) | `reasoning_effort: low/medium/high` |
 | xAI (Grok) | `reasoning_effort: "none"` (chỉ Grok 4.3) | `reasoning_effort: low/medium/high`; Grok 4.20 (không suy luận) không gửi tham số |
 | OpenRouter | `reasoning: {effort: "none"}` | `reasoning: {effort: low/medium/high}` |
-| GitHub Copilot | không có | `reasoning_effort` khi tạo phiên (model "auto" không nhận) |
 
 Model không cho tắt suy luận (Claude Opus 5.5 / Fable 5.2, GPT-6.2 Sol / Astra, Gemini 4.x, Gemini 3.8 Flash, Grok 4.7, GPT-OSS) không có mức "Tức thì". Model không hỗ trợ suy luận thì bộ chọn mức bị ẩn.
 
@@ -409,9 +390,6 @@ ResearchBook là ứng dụng **một người dùng, chạy trên máy cá nhâ
 | PDF scan / ảnh báo "cần AI đọc chữ" | Điền key Gemini, Claude hoặc OpenAI (model có `"vision": true`) rồi bấm "Xử lý lại" ở menu của nguồn. Hoặc chạy OCR bằng phần mềm khác rồi tải lại |
 | "Đã vượt ngân sách API" | Cài đặt → Chi phí & sao lưu: tăng hạn mức, chuyển sang "Chỉ cảnh báo" hoặc tắt công tắc giới hạn |
 | Groq báo "lớn hơn giới hạn token mỗi phút" | Gói miễn phí của Groq chỉ cho 8.000 token/phút. Tắt bớt nguồn, chọn "Chỉ đoạn liên quan", hoặc dùng hãng khác |
-| "Không khởi động được thành phần GitHub Copilot" | Runtime Copilot bị chặn (diệt virus, Smart App Control). Thêm ngoại lệ cho `backend\.venv\copilot-runtime`, hoặc xoá thư mục đó rồi chạy lại `start.bat` để tải lại |
-| Copilot báo "API key không hợp lệ" | Phải là **fine-grained** token (`github_pat_...`), tài khoản có gói Copilot |
-| Copilot báo "chưa có quyền Copilot Requests" | Token đúng loại nhưng thiếu quyền: GitHub → Fine-grained tokens → bấm token → **Edit** → *Permissions* → **Add permissions** → **Copilot Requests** → *Update*. Chạy `scripts\copilot_check.py` để kiểm tra lại |
 | Trang web báo lỗi 403 / không lấy được nội dung | Trang chặn công cụ tự động (vd. Wikipedia) hoặc cần JavaScript. Sao chép nội dung và dùng "Dán văn bản" |
 | Giao diện cũ sau khi cập nhật | `start.bat --rebuild`, rồi `Ctrl+F5` trong trình duyệt |
 | Muốn xem tài liệu API | http://127.0.0.1:8000/docs |
@@ -426,26 +404,23 @@ Nhật ký lỗi hiện trong cửa sổ `start.bat`. Khi báo lỗi, hãy chụ
 **Chưa kiểm chứng với API thật**
 
 - **DeepSeek, Groq, embedding (Gemini/OpenAI), đếm token chính xác, prompt caching và OCR** được viết theo tài liệu chính thức (11/2026). Chúng mới được kiểm thử bằng server giả lập, chưa gọi API thật. Nếu gặp lỗi lạ, chạy `backend\.venv\Scripts\python scripts\chat.py "câu hỏi" --model <id>` và gửi lại lỗi in ra.
-- **GitHub Copilot**: runtime thật đã khởi động được và kết nối tới GitHub (token giả bị từ chối đúng như mong đợi, báo lỗi tiếng Việt), nhưng **chưa thử với token thật** nên chưa thấy câu trả lời thật, số AI credits và danh sách model của gói Student.
 - Tên model và giá trong `models.json` lấy theo thời điểm viết; hãng có thể đổi tên hoặc ngừng model. Lưu ý: giá Gemini 3.8 Flash **tăng gấp đôi từ 01/01/2027**, nhớ cập nhật `price`.
 - Mới thử trên Chrome/Edge; chưa thử kỹ Firefox. Chưa thử trên máy rất yếu (RAM ≤ 4 GB) với nguồn rất lớn.
 
 **Độ chính xác của chi phí**
 
-- Không có API đếm token (DeepSeek, Groq, Copilot) thì số token trước khi gửi chỉ là ước lượng theo số ký tự, có thể lệch ±20–30% với tiếng Việt. Số token sau khi trả lời là số hãng báo về.
+- Không có API đếm token (DeepSeek, Groq) thì số token trước khi gửi chỉ là ước lượng theo số ký tự, có thể lệch ±20–30% với tiếng Việt. Số token sau khi trả lời là số hãng báo về.
 - Ngân sách tính theo **giá ghi trong `models.json`**, không phải hoá đơn thật: chưa tính thuế, giảm giá giờ thấp điểm của DeepSeek, hay giá cache ghi theo thời hạn 1 giờ/12 giờ. Model chưa có giá thì không được tính vào ngân sách.
 - Ngân sách được kiểm tra **trước** mỗi lượt gọi, nên lượt cuối cùng có thể vượt hạn mức một chút (một câu trả lời).
-- GitHub Copilot tính bằng AI credits, không quy ra USD và không tính vào ngân sách USD.
 - Nếu dùng embedding qua API (Gemini/OpenAI), mỗi câu hỏi được nhúng một lần (rất rẻ, ~$0.000002) và được ghi vào nhật ký chi phí. Embedding chạy trên máy thì miễn phí, không ghi chi phí.
 
 **Chức năng**
 
-- OCR do AI làm nên có thể đọc sai chữ viết tay, bản scan mờ/nghiêng; nên đối chiếu chỗ quan trọng với bản gốc. PDF scan chỉ gửi được cho Gemini, Claude, GPT; DeepSeek/Groq/Copilot chỉ đọc được ảnh.
+- OCR do AI làm nên có thể đọc sai chữ viết tay, bản scan mờ/nghiêng; nên đối chiếu chỗ quan trọng với bản gốc. PDF scan chỉ gửi được cho Gemini, Claude, GPT; DeepSeek/Groq chỉ đọc được ảnh.
 - Tìm theo ý nghĩa mặc định chạy trên máy (miễn phí, không cần key). Đổi `EMBEDDING_PROVIDER`/`EMBEDDING_MODEL`, hoặc khi cập nhật lên bản đổi cách mã hoá (như bản chia khúc 256 token), thì toàn bộ đoạn được mã hoá lại ở nền (nếu dùng API Gemini/OpenAI thì tốn thêm một ít phí).
 - Không hỗ trợ `.doc`, `.ppt`, `.xls` cũ, ảnh `.heic`, audio/video, EPUB. PowerPoint/Excel chỉ đọc chữ, không đọc ảnh/biểu đồ/công thức.
 - Trang web cần JavaScript để hiện nội dung, trang cần đăng nhập, hoặc trang chặn bot sẽ không lấy được.
 - Câu trả lời không có trích dẫn hoặc trích dẫn chưa sát vẫn có thể xảy ra (do AI); app chỉ bảo đảm chip `[n]` trỏ đúng đoạn đã gửi.
-- Copilot: không truyền được lượt trả lời cũ dưới dạng hội thoại thật nên lịch sử được ghép thành văn bản; mỗi câu hỏi khởi động một phiên mới (chậm hơn vài giây so với hãng khác).
 - Khôi phục bản sao lưu toàn bộ phải làm bằng tay (giải nén vào `data`), không làm trong app để tránh ghi đè dữ liệu đang mở.
 - Chưa có đăng nhập/nhiều người dùng; không đồng bộ giữa các máy.
 - Không đổi được độ rộng các cột; chưa có tìm kiếm trong ghi chú, chưa sắp xếp/kéo thả nguồn; xoá là xoá hẳn, không có thùng rác.
@@ -460,7 +435,6 @@ Nhật ký lỗi hiện trong cửa sổ `start.bat`. Khi báo lỗi, hãy chụ
 Xếp theo thứ tự đề xuất:
 
 1. **Chạy thử với key thật** cho phần mới: 1 câu hỏi với DeepSeek và Groq; 1 PDF scan và 1 ảnh (OCR); hỏi một câu dùng từ đồng nghĩa (embedding); bấm "đếm chính xác". Đối chiếu chi phí trên trang Chi phí với trang thống kê của hãng.
-2. **GitHub Copilot**: thử trên máy không bị chặn runtime, kiểm tra model nào gói Student dùng được và số AI credits mỗi câu hỏi; cân nhắc giữ một phiên cho cả cuộc hội thoại để nhanh hơn.
 3. Ngân sách: thêm giới hạn theo từng notebook, và lấy chi phí thật từ API quản trị của hãng (Anthropic/OpenAI có Usage API) thay vì ước tính.
 4. Giao diện: kéo đổi độ rộng cột, tìm kiếm trong ghi chú và nguồn, thùng rác, phím tắt.
 5. Khôi phục bản sao lưu ngay trong app (có xác nhận và tự sao lưu bản hiện tại trước).
@@ -473,7 +447,7 @@ Xếp theo thứ tự đề xuất:
 
 ### Công nghệ
 
-- **Backend**: FastAPI + uvicorn, SQLite (WAL, FTS5), gọi AI bằng `httpx` (không dùng SDK của hãng, trừ GitHub Copilot phải dùng `github-copilot-sdk`, cài tuỳ chọn), stream bằng SSE. Thư viện: `pypdf`, `python-docx` (+ `lxml` cho PPTX/XLSX), `trafilatura`, `charset-normalizer`.
+- **Backend**: FastAPI + uvicorn, SQLite (WAL, FTS5), gọi AI bằng `httpx` (không dùng SDK của hãng), stream bằng SSE. Thư viện: `pypdf`, `python-docx` (+ `lxml` cho PPTX/XLSX), `trafilatura`, `charset-normalizer`.
 - **Frontend**: React 19 + Vite + TypeScript + Tailwind, React Query, `react-markdown` + `remark-gfm`, `markmap-view` (vẽ sơ đồ tư duy, MIT, chạy offline); hộp thoại, menu, thông báo đều tự viết.
 
 ### Cấu trúc
@@ -493,7 +467,7 @@ backend/
     services/           chunker, ingestion (xử lý nền), vi_text, budget (nhật ký chi phí, ngân sách),
                         backup (sao lưu, xuất/nhập notebook)
     retrieval/          retrieve(): FTS5 tiếng Việt + embedding (embedding.py), gửi toàn bộ / tìm kiếm, RRF
-    providers/          gemini, openai, anthropic, openai_compat (deepseek, groq), copilot,
+    providers/          gemini, openai, anthropic, openai_compat (deepseek, groq),
                         registry (models.json), reasoning, pricing
     chat/               prompts, citations, citation_check, followups, context (ước lượng), service (SSE)
     studio/             prompts (5 tác vụ), service (chia phần rồi gộp), export (Markdown)

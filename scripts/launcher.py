@@ -158,31 +158,6 @@ def ensure_local_embed() -> None:
         return
     marker.write_text(digest)
 
-def ensure_copilot() -> None:
-    """GitHub Copilot là tuỳ chọn: chỉ cài SDK (+ tải runtime ~100 MB) khi .env có GITHUB_TOKEN."""
-    token = (os.environ.get("GITHUB_TOKEN") or read_env().get("GITHUB_TOKEN") or "").strip()
-    if not token:
-        return
-    req = BACKEND / "requirements-copilot.txt"
-    marker = VENV / ".copilot.sha256"
-    # "+venv-runtime": bản cũ tải runtime vào %LOCALAPPDATA% (không chạy được với Python Store) -> tải lại.
-    digest = sha256_of(req) + "+venv-runtime"
-    if marker.exists() and marker.read_text().strip() == digest:
-        return
-    say("Phát hiện GITHUB_TOKEN: cài GitHub Copilot SDK và tải runtime (~100 MB, chỉ lần đầu)...")
-    try:
-        subprocess.run([str(VENV_PY), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(req)],
-                       cwd=BACKEND, check=True)
-        # Tải runtime vào backend/.venv/copilot-runtime (xem app/providers/copilot.py: runtime_dir).
-        subprocess.run([str(VENV_PY), "-c", "from app.providers.copilot import ensure_runtime; print(ensure_runtime())"],
-                       cwd=BACKEND, check=True)
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        # Không chặn khởi động: các hãng khác vẫn dùng được; lần sau chạy start.bat sẽ thử lại.
-        say("CẢNH BÁO: chưa cài được GitHub Copilot (kiểm tra mạng). Các hãng AI khác vẫn dùng bình thường.")
-        return
-    marker.write_text(digest)
-
-
 # ---------------------------------------------------------------- frontend
 
 
@@ -283,7 +258,6 @@ def main() -> None:
     ensure_env_file()
     ensure_venv()
     ensure_local_embed()
-    ensure_copilot()
 
     npm = find_npm()
     dist_ok = (FRONTEND / "dist" / "index.html").exists()

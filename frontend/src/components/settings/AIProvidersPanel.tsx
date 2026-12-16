@@ -1122,7 +1122,6 @@ const PLACEHOLDER: Record<string, string> = {
   zai: "glm-5.3",
   minimax: "MiniMax-M3.1-Flash",
   meta: "muse-spark-1.3",
-  copilot: "auto",
 };
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {

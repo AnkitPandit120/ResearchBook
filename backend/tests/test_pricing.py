@@ -44,11 +44,8 @@ def test_bundled_models_have_prices():
 
     reg = ModelRegistry(build_providers({}), settings.models_file)
     assert reg.errors == []
-    # Mọi model trả bằng USD đều có giá; GitHub Copilot tính bằng AI credits nên không có giá USD.
     for m in reg.all_models():
-        if m.provider == "copilot":
-            assert m.price is None
-        elif m.model.endswith(":free"):  # biến thể miễn phí của OpenRouter
+        if m.model.endswith(":free"):  # biến thể miễn phí của OpenRouter
             assert m.price is not None and m.price.input == 0 and m.price.output == 0, m.id
         else:
             assert m.price is not None and m.price.input > 0, m.id

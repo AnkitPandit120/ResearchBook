@@ -84,8 +84,8 @@ def test_bundled_models_for_new_providers():
         by.setdefault(m.provider, []).append(m)
     assert reg.errors == []
     first = {p: by[p][0].model for p in NEW}
-    assert first == {"kimi": "kimi-k3.1-pro", "qwen": "qwen3.7-plus", "zai": "glm-5.3",
-                     "minimax": "MiniMax-M3.1-Flash", "meta": "muse-spark-1.3"}
+    assert first == {"kimi": "kimi-k3.1-pro", "qwen": "qwen4-max", "zai": "glm-5.4",
+                     "minimax": "MiniMax-M3.1-Flash", "meta": "muse-ember-1.1"}
     for pid in NEW:
         assert any(m.cheap for m in by[pid]) or pid == "kimi", pid  # Kimi không có model rẻ
         for m in by[pid]:

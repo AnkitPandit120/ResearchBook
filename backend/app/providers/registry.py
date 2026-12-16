@@ -24,7 +24,6 @@ from typing import Any, Protocol
 from ..config import settings
 from .anthropic import AnthropicProvider
 from .base import LLMProvider
-from .copilot import CopilotProvider
 from .errors import friendly_message
 from .gemini import GeminiProvider
 from .model_info import LEVELS, ModelInfo, nearest_level
@@ -49,7 +48,6 @@ PROVIDER_CLASSES: dict[str, type[LLMProvider]] = {
     "zai": ZaiProvider,
     "minimax": MiniMaxProvider,
     "meta": MetaProvider,
-    "copilot": CopilotProvider,
 }
 KEY_ENVS = ", ".join(cls.key_env for cls in PROVIDER_CLASSES.values())
 MAX_MODELS_PER_PROVIDER = 20

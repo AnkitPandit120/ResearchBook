@@ -40,7 +40,7 @@ const FEATURES = [
   {
     icon: Sparkles,
     title: "Nhiều hãng AI, một chỗ",
-    text: "Gemini, OpenAI, Claude, DeepSeek, Grok, Kimi, Qwen, GLM, MiniMax, Meta Muse, OpenRouter, Groq, Copilot hoặc cổng API bên thứ 3.",
+    text: "Gemini, OpenAI, Claude, DeepSeek, Grok, Kimi, Qwen, GLM, MiniMax, Meta Muse, OpenRouter, Groq hoặc cổng API bên thứ 3.",
   },
 ];
 

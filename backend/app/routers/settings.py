@@ -47,7 +47,6 @@ KEY_URLS = {
     "zai": "https://z.ai/manage-apikey/apikey-list",
     "minimax": "https://platform.minimax.io/user-center/basic-information/interface-key",
     "meta": "https://dev.meta.ai/",
-    "copilot": "https://github.com/settings/personal-access-tokens",
 }
 # Lưu ý hiện dưới tên hãng (vùng / loại key dễ nhầm).
 PROVIDER_NOTES = {
@@ -70,8 +69,6 @@ def _provider_out(registry: ModelRegistry, pid: str) -> ProviderSettingsOut:
     models = registry.provider_models(pid)
     rep = registry.representative(pid, models)
     note = PROVIDER_NOTES.get(pid)
-    if pid == "copilot" and p.api_key and not p.available:
-        note = "Đã có token nhưng chưa cài GitHub Copilot SDK: chạy lại start.bat để tự cài, rồi khởi động lại."
     custom_kind = getattr(p, "kind", None) if getattr(p, "custom", False) else None
     return ProviderSettingsOut(
         id=pid,
@@ -160,8 +157,6 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
         _restart_embedding()
     if verified:
         message = f"Đã lưu key của {provider.label} (đã kiểm tra: key hợp lệ)."
-    elif provider_id == "copilot":
-        message = "Đã lưu token GitHub. Bấm \"Chạy thử\" để kiểm tra (Copilot không có cách kiểm tra miễn phí)."
     elif not body.verify:
         message = f"Đã lưu key của {provider.label} (chưa kiểm tra). Bấm \"Chạy thử\" để kiểm tra."
     else:
@@ -289,8 +284,6 @@ def _custom_item(provider_id: str, name: str, body: CustomModelCreate, info: dic
                 levels.insert(0, "off")
             if supports is None or (not supports and not efforts):
                 levels = []
-        elif provider_id == "copilot":
-            levels = ["low", "medium", "high"] if supports else []
         elif provider_id == "anthropic" and supports:
             levels = (["off"] if info.get("can_disable_thinking") else []) + ["low", "medium", "high"]
         else:

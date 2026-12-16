@@ -250,8 +250,8 @@ def test_bundled_models_json_maps_every_level():
     models = reg.all_models()
     assert reg.errors == []
     for m in models:
-        if (m.provider, m.model) in (("copilot", "auto"), ("xai", "grok-4.20-0309-non-reasoning")):
-            # Copilot "auto" không nhận mức suy luận; Grok 4.20 non-reasoning báo 400 nếu gửi reasoning_effort.
+        if (m.provider, m.model) == ("xai", "grok-4.20-0309-non-reasoning"):
+            # Grok 4.20 non-reasoning báo 400 nếu gửi reasoning_effort.
             assert not m.supports_reasoning
             assert map_reasoning(m.provider, m, "high").params == {}
             continue
@@ -286,7 +286,7 @@ def test_providers_without_key_are_hidden_not_crashing(tmp_path):
     assert {p: reg.providers[p].available for p in reg.providers} == {
         "gemini": False, "openai": True, "anthropic": False, "deepseek": False, "xai": False,
         "openrouter": False, "groq": False, "kimi": False, "qwen": False, "zai": False, "minimax": False,
-        "meta": False, "copilot": False}
+        "meta": False}
     assert [m.id for m in reg.available_models()] == ["openai:o-1"]
     assert reg.default_model().id == "openai:o-1" and reg.studio_default_model().id == "openai:o-1"
     with pytest.raises(ModelError) as ei:

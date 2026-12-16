@@ -108,7 +108,7 @@ def test_settings_lists_providers_without_leaking_keys(client, reg):
     body = client.get("/api/settings/ai").json()
     assert "TOPSECRET" not in json.dumps(body)
     by = {p["id"]: p for p in body["providers"]}
-    assert set(by) == {"gemini", "openai", "anthropic", "deepseek", "xai", "openrouter", "groq", "kimi", "qwen", "zai", "minimax", "meta", "copilot"}
+    assert set(by) == {"gemini", "openai", "anthropic", "deepseek", "xai", "openrouter", "groq", "kimi", "qwen", "zai", "minimax", "meta"}
     assert by["xai"]["has_key"] and by["xai"]["key_hint"] == "…9999" and by["xai"]["available"]
     assert by["xai"]["selected_model"] == "xai:grok-a"  # model đầu tiên = đại diện mặc định
     assert [m["id"] for m in by["xai"]["models"]] == ["xai:grok-a", "xai:grok-b"]
@@ -277,9 +277,9 @@ def test_bundled_catalog_is_current():
         by.setdefault(m.provider, []).append(m)
     assert all(len(v) <= MAX_MODELS_PER_PROVIDER for v in by.values())
     first = {p: v[0].model for p, v in by.items()}
-    assert first["gemini"] == "gemini-4-hydrogen" and first["openai"] == "gpt-6.2-sol"
+    assert first["gemini"] == "gemini-4-neon" and first["openai"] == "gpt-6.3-astra"
     assert first["xai"] == "grok-4.7" and first["openrouter"].count("/") == 1
-    assert any(m.model == "claude-fable-5-2" for m in by["anthropic"])
+    assert first["anthropic"] == "claude-fable-5-2"
 
 
 # ------------------------------------------------------------------ provider xAI & OpenRouter

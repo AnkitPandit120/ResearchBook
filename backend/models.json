@@ -1,25 +1,46 @@
 {
   "_huong_dan": [
-    "Danh sách model của từng nhà cung cấp (tối đa 20 model mỗi hãng, xếp theo mức nên dùng). Model ĐẦU TIÊN của mỗi hãng là model đại diện mặc định; bộ chọn model trong notebook chỉ hiện model đại diện (mỗi hãng một dòng). Đổi model đại diện, thêm model tuỳ chỉnh và nhập API key trong Cài đặt (biểu tượng bánh răng) → AI & API key. ResearchBook tự đọc lại file này khi thay đổi (không cần khởi động lại).",
+    "Danh sách model của từng nhà cung cấp (tối đa 20 model mỗi hãng, xếp theo ngày ra mắt từ mới đến cũ). Model ĐẦU TIÊN của mỗi hãng là model đại diện mặc định; bộ chọn model trong notebook chỉ hiện model đại diện (mỗi hãng một dòng). Đổi model đại diện, thêm model tuỳ chỉnh và nhập API key trong Cài đặt (biểu tượng bánh răng) → AI & API key. ResearchBook tự đọc lại file này khi thay đổi (không cần khởi động lại).",
     "Chỉ model của nhà cung cấp đã có API key (nhập trong Cài đặt hoặc backend/.env) mới hiện ra.",
     "default: model mặc định của chat (bỏ trống = model đầu tiên dùng được). studio_default: model gợi ý cho Studio (bỏ trống = model đầu tiên có \"cheap\": true). ocr_default: model đọc chữ PDF scan / ảnh (bỏ trống = model \"vision\" rẻ nhất đọc được PDF).",
-    "Mỗi model: provider (gemini | openai | anthropic | deepseek | xai | openrouter | groq | kimi | qwen | zai | minimax | meta | copilot), model (tên model của hãng), label (tên hiển thị), context_window (token), max_output_tokens,",
+    "Mỗi model: provider (gemini | openai | anthropic | deepseek | xai | openrouter | groq | kimi | qwen | zai | minimax | meta), model (tên model của hãng), label (tên hiển thị), context_window (token), max_output_tokens,",
     "supports_reasoning (true/false), reasoning_levels (mức cho phép trong số off/low/medium/high), default_reasoning, streaming, price_note (ghi chú giá, tuỳ chọn), cheap (gợi ý cho tác vụ đơn giản), vision (đọc được ảnh/PDF scan - dùng cho OCR).",
     "reasoning_map (tuỳ chọn): ghi đè giá trị gửi cho hãng theo từng mức. Mặc định: OpenAI off->none, low/medium/high giữ nguyên (reasoning.effort);",
     "Anthropic off->disabled, còn lại là output_config.effort; có thể dùng \"between_tools\", \"omit\", hoặc một số = budget_tokens cho model cũ;",
     "Gemini off->minimal, còn lại là thinkingLevel; có thể dùng số = thinkingBudget cho Gemini 2.5 (0 = tắt).",
     "DeepSeek off->thinking disabled, low->low, medium->high, high->max (reasoning_effort). Groq: reasoning_effort none/low/medium/high; model không phải gpt-oss cần options.groq_reasoning_format = \"parsed\" để thấy phần suy luận.",
     "xAI (Grok): reasoning_effort none/low/medium/high - chỉ Grok 4.3 tắt được suy luận; Grok 4.20 (không suy luận) không nhận mức suy luận (supports_reasoning: false). OpenRouter: model ghi dạng \"hãng/tên\" (vd. openai/gpt-6.1-terra); reasoning.effort none/low/medium/high (model bắt buộc suy luận thì không có mức off); chi phí lấy theo số OpenRouter báo về.",
-    "Kimi (Moonshot AI), Z.ai GLM-5.3, MiniMax M3.1 Flash và Meta Muse luôn suy luận (không có mức off): reasoning_effort (Kimi: low/high/max; Z.ai: low/high/max; MiniMax: low..max; Meta: minimal..max). Qwen: reasoning_effort (none = tắt) cho qwen4-max / qwen3.8-*, qwen3.7-* dùng \"enabled\"/\"disabled\" (enable_thinking). Z.ai GLM-5.2: \"disabled\" = tắt suy luận. MiniMax M3: \"disabled\" = tắt, \"adaptive\" = tự điều chỉnh. Meta Muse không gửi nội dung suy luận về (chỉ số token).",
-    "GitHub Copilot (provider copilot, cần GITHUB_TOKEN): gói Copilot Free/Student chỉ dùng được model \"auto\"; gói trả phí có thể thêm model khác (nút ⟳ trong bộ chọn model liệt kê model tài khoản bạn dùng được). Chi phí tính bằng AI credits của Copilot.",
+    "Kimi (Moonshot AI), Z.ai GLM-5.4 và GLM-5.3, MiniMax M3.1 Flash và Meta Muse luôn suy luận (không có mức off): reasoning_effort (Kimi: low/high/max; Z.ai: low/high/max; MiniMax: low..max; Meta: minimal..max). Qwen: reasoning_effort (none = tắt) cho qwen4-max / qwen3.8-*, qwen3.7-* dùng \"enabled\"/\"disabled\" (enable_thinking). Z.ai GLM-5.2: \"disabled\" = tắt suy luận. MiniMax M3: \"disabled\" = tắt, \"adaptive\" = tự điều chỉnh. Meta Muse không gửi nội dung suy luận về (chỉ số token).",
     "options.fallbacks (Anthropic): \"default\" = tự chuyển sang model dự phòng khi bộ lọc an toàn từ chối. options.show_thinking: false = không xin tóm tắt suy luận. options.explicit_cache (OpenAI GPT-5.6+): true = đánh dấu cache phần nguồn.",
     "Model không có mức off (vd. Claude Opus 5.5, GPT-6.1 Sol, Gemini 3.8 Flash) là vì hãng không cho tắt suy luận ở model đó.",
     "options.max_request_tokens: giới hạn token MỖI REQUEST của gói bạn dùng (Groq miễn phí: 8000 token/phút). App tự gửi ít nguồn hơn cho vừa. Nếu bạn dùng gói trả phí của Groq, xoá dòng này để dùng đủ context 131K.",
-    "price (tuỳ chọn, USD cho 1 triệu token): {\"input\", \"output\", \"cached_input\"?, \"cache_write\"?, \"long_context_threshold\"?, \"long_input\"?, \"long_output\"?}. Dùng để ước tính chi phí và tính ngân sách. Giá ghi ở đây lấy từ trang giá của hãng ngày 17-18/11/2026 - hãy đối chiếu lại khi hãng đổi giá. DeepSeek: giá ghi là giờ cao điểm (giờ thấp điểm rẻ một nửa)."
+    "price (tuỳ chọn, USD cho 1 triệu token): {\"input\", \"output\", \"cached_input\"?, \"cache_write\"?, \"long_context_threshold\"?, \"long_input\"?, \"long_output\"?}. Dùng để ước tính chi phí và tính ngân sách. Cập nhật ngày 16/12/2026. Giá OpenRouter thay đổi theo nhà cung cấp. DeepSeek dùng giá cao điểm, thấp điểm bằng một nửa."
   ],
   "default": null,
   "studio_default": null,
   "models": [
+    {
+      "provider": "gemini",
+      "model": "gemini-4-neon",
+      "label": "Gemini 4 Neon",
+      "context_window": 1048576,
+      "max_output_tokens": 65536,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "high",
+      "streaming": true,
+      "price": {
+        "input": 3.0,
+        "output": 15.0,
+        "cached_input": 0.15
+      },
+      "price_note": "$3 / $15 mỗi 1M token; chỉ gói trả phí; implicit cache",
+      "vision": true
+    },
     {
       "provider": "gemini",
       "model": "gemini-4-hydrogen",
@@ -44,12 +65,79 @@
     },
     {
       "provider": "gemini",
+      "model": "gemini-4-carbon",
+      "label": "Gemini 4 Carbon",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 4,
+        "output": 20,
+        "cached_input": 0.2
+      },
+      "price_note": "$4 / $20 mỗi 1M token (chỉ gói trả phí)",
+      "vision": true
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-4-argon",
+      "label": "Gemini 4 Argon",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 4,
+        "output": 20,
+        "cached_input": 0.2
+      },
+      "price_note": "$4 / $20 mỗi 1M token (chuyển sang Gemini 4 Carbon từ 15/12/2026)",
+      "vision": true
+    },
+    {
+      "provider": "gemini",
       "model": "gemini-3.8-flash",
       "label": "Gemini 3.8 Flash",
       "context_window": 1048576,
       "max_output_tokens": 32000,
       "supports_reasoning": true,
       "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "streaming": true,
+      "price": {
+        "input": 0.75,
+        "output": 3.75,
+        "cached_input": 0.075
+      },
+      "price_note": "$0.75 / $3.75 mỗi 1M token (tăng lên $1.50 / $7.50 từ 01/01/2027)",
+      "vision": true
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "label": "Gemini 3.6 Flash",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
         "low",
         "medium",
         "high"
@@ -90,73 +178,6 @@
     },
     {
       "provider": "gemini",
-      "model": "gemini-4-carbon",
-      "label": "Gemini 4 Carbon",
-      "context_window": 1048576,
-      "max_output_tokens": 32000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "medium",
-      "streaming": true,
-      "price": {
-        "input": 2.0,
-        "output": 10.0,
-        "cached_input": 0.1
-      },
-      "price_note": "$2 / $10 mỗi 1M token (tăng lên $4 / $20 từ 01/12/2026); chỉ gói trả phí",
-      "vision": true
-    },
-    {
-      "provider": "gemini",
-      "model": "gemini-4-argon",
-      "label": "Gemini 4 Argon",
-      "context_window": 1048576,
-      "max_output_tokens": 32000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "medium",
-      "streaming": true,
-      "price": {
-        "input": 2.0,
-        "output": 10.0,
-        "cached_input": 0.1
-      },
-      "price_note": "$2 / $10 mỗi 1M token (tăng lên $4 / $20 từ 01/12/2026); chỉ gói trả phí",
-      "vision": true
-    },
-    {
-      "provider": "gemini",
-      "model": "gemini-3.6-flash",
-      "label": "Gemini 3.6 Flash",
-      "context_window": 1048576,
-      "max_output_tokens": 32000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "low",
-      "streaming": true,
-      "price": {
-        "input": 0.75,
-        "output": 3.75,
-        "cached_input": 0.075
-      },
-      "price_note": "$0.75 / $3.75 mỗi 1M token (tăng lên $1.50 / $7.50 từ 01/01/2027)",
-      "vision": true
-    },
-    {
-      "provider": "gemini",
       "model": "gemini-3.1-flash-lite",
       "label": "Gemini 3.1 Flash-Lite",
       "context_window": 1048576,
@@ -177,28 +198,6 @@
       },
       "price_note": "$0.25 / $1.50 mỗi 1M token - rẻ nhất (dự kiến ngừng từ 05/2027)",
       "cheap": true,
-      "vision": true
-    },
-    {
-      "provider": "gemini",
-      "model": "gemini-4-neon",
-      "label": "Gemini 4 Neon",
-      "context_window": 1048576,
-      "max_output_tokens": 65536,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "high",
-      "streaming": true,
-      "price": {
-        "input": 3.0,
-        "output": 15.0,
-        "cached_input": 0.15
-      },
-      "price_note": "$3 / $15 mỗi 1M token; chỉ gói trả phí; implicit cache",
       "vision": true
     },
     {
@@ -250,6 +249,36 @@
     },
     {
       "provider": "gemini",
+      "model": "gemini-2.5-flash-lite",
+      "label": "Gemini 2.5 Flash-Lite",
+      "context_window": 1048576,
+      "max_output_tokens": 65536,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "reasoning_map": {
+        "off": 0,
+        "low": 2048,
+        "medium": 4096,
+        "high": 8192
+      },
+      "streaming": true,
+      "price": {
+        "input": 0.1,
+        "output": 0.4,
+        "cached_input": 0.01
+      },
+      "price_note": "$0.10 / $0.40 mỗi 1M token vào/ra; còn được phục vụ qua API",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "gemini",
       "model": "gemini-2.5-pro",
       "label": "Gemini 2.5 Pro",
       "context_window": 1048576,
@@ -270,14 +299,11 @@
       },
       "streaming": true,
       "price": {
-        "input": 1.25,
-        "output": 10.0,
-        "cached_input": 0.125,
-        "long_context_threshold": 200000,
-        "long_input": 2.5,
-        "long_output": 15.0
+        "input": 0.75,
+        "output": 3.75,
+        "cached_input": 0.075
       },
-      "price_note": "$1.25 / $10 mỗi 1M token (prompt ≤ 200K); > 200K: $2.50 / $15; deprecated, tự route sang Gemini 3.8 Flash từ 01/12/2026",
+      "price_note": "$0.75 / $3.75 mỗi 1M token (tăng lên $1.50 / $7.50 từ 01/01/2027) (chuyển sang Gemini 3.8 Flash từ 01/12/2026)",
       "vision": true
     },
     {
@@ -306,39 +332,66 @@
         "output": 2.5,
         "cached_input": 0.03
       },
-      "price_note": "$0.30 / $2.50 mỗi 1M token vào/ra; deprecated, tự route sang Gemini 3.5 Flash-Lite từ 01/12/2026",
+      "price_note": "$0.30 / $2.50 mỗi 1M token vào/ra (chuyển sang Gemini 3.5 Flash-Lite từ 01/12/2026)",
       "cheap": true,
       "vision": true
     },
     {
-      "provider": "gemini",
-      "model": "gemini-2.5-flash-lite",
-      "label": "Gemini 2.5 Flash-Lite",
-      "context_window": 1048576,
-      "max_output_tokens": 65536,
+      "provider": "openai",
+      "model": "gpt-6.3-astra",
+      "label": "GPT-6.3 Astra",
+      "context_window": 1050000,
+      "max_output_tokens": 128000,
       "supports_reasoning": true,
       "reasoning_levels": [
-        "off",
         "low",
         "medium",
         "high"
       ],
-      "default_reasoning": "off",
-      "reasoning_map": {
-        "off": 0,
-        "low": 2048,
-        "medium": 4096,
-        "high": 8192
-      },
+      "default_reasoning": "medium",
       "streaming": true,
       "price": {
-        "input": 0.1,
-        "output": 0.4,
-        "cached_input": 0.01
+        "input": 8.0,
+        "output": 40.0,
+        "cached_input": 0.4,
+        "long_context_threshold": 272000,
+        "long_input": 16.0,
+        "long_output": 60.0,
+        "cache_write": 10
       },
-      "price_note": "$0.10 / $0.40 mỗi 1M token vào/ra; còn được phục vụ qua API",
-      "cheap": true,
-      "vision": true
+      "price_note": "$8 / $40 mỗi 1M token (prompt > 272K: $16 / $60)",
+      "vision": true,
+      "options": {
+        "explicit_cache": true
+      }
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-6.2-astra",
+      "label": "GPT-6.2 Astra",
+      "context_window": 1050000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 8.0,
+        "output": 40.0,
+        "cached_input": 0.4,
+        "long_context_threshold": 272000,
+        "long_input": 16.0,
+        "long_output": 60.0
+      },
+      "price_note": "$8 / $40 mỗi 1M token (prompt > 272K: $16 / $60)",
+      "vision": true,
+      "options": {
+        "explicit_cache": true
+      }
     },
     {
       "provider": "openai",
@@ -397,61 +450,6 @@
     },
     {
       "provider": "openai",
-      "model": "gpt-6-luna",
-      "label": "GPT-6 Luna",
-      "context_window": 1050000,
-      "max_output_tokens": 32000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "off",
-      "streaming": true,
-      "price": {
-        "input": 0.1,
-        "output": 0.5,
-        "cached_input": 0.01,
-        "long_context_threshold": 272000,
-        "long_input": 0.2,
-        "long_output": 0.75
-      },
-      "price_note": "$0.10 / $0.50 mỗi 1M token vào/ra",
-      "cheap": true,
-      "vision": true
-    },
-    {
-      "provider": "openai",
-      "model": "gpt-6.2-astra",
-      "label": "GPT-6.2 Astra",
-      "context_window": 1050000,
-      "max_output_tokens": 32000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "medium",
-      "streaming": true,
-      "price": {
-        "input": 8.0,
-        "output": 40.0,
-        "cached_input": 0.4,
-        "long_context_threshold": 272000,
-        "long_input": 16.0,
-        "long_output": 60.0
-      },
-      "price_note": "$8 / $40 mỗi 1M token - model mạnh nhất của OpenAI",
-      "vision": true,
-      "options": {
-        "explicit_cache": true
-      }
-    },
-    {
-      "provider": "openai",
       "model": "gpt-6.1-sol",
       "label": "GPT-6.1 Sol",
       "context_window": 1050000,
@@ -474,35 +472,6 @@
         "cache_write": 2.5
       },
       "price_note": "$2 / $10 mỗi 1M token (bản trước của GPT-6.2 Sol)",
-      "vision": true,
-      "options": {
-        "explicit_cache": true
-      }
-    },
-    {
-      "provider": "openai",
-      "model": "gpt-6-astra",
-      "label": "GPT-6 Astra",
-      "context_window": 1050000,
-      "max_output_tokens": 128000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "medium",
-      "streaming": true,
-      "price": {
-        "input": 10.0,
-        "output": 50.0,
-        "cached_input": 1.0,
-        "cache_write": 12.5,
-        "long_context_threshold": 272000,
-        "long_input": 20.0,
-        "long_output": 75.0
-      },
-      "price_note": "$10 / $50 mỗi 1M token vào/ra (prompt > 272K: $20 / $75)",
       "vision": true,
       "options": {
         "explicit_cache": true
@@ -540,6 +509,62 @@
     },
     {
       "provider": "openai",
+      "model": "gpt-6-luna",
+      "label": "GPT-6 Luna",
+      "context_window": 1050000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.1,
+        "output": 0.5,
+        "cached_input": 0.01,
+        "long_context_threshold": 272000,
+        "long_input": 0.2,
+        "long_output": 0.75
+      },
+      "price_note": "$0.10 / $0.50 mỗi 1M token vào/ra",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-6-astra",
+      "label": "GPT-6 Astra",
+      "context_window": 1050000,
+      "max_output_tokens": 128000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 10.0,
+        "output": 50.0,
+        "cached_input": 1.0,
+        "cache_write": 12.5,
+        "long_context_threshold": 272000,
+        "long_input": 20.0,
+        "long_output": 75.0
+      },
+      "price_note": "$10 / $50 mỗi 1M token vào/ra (prompt > 272K: $20 / $75)",
+      "vision": true,
+      "options": {
+        "explicit_cache": true
+      }
+    },
+    {
+      "provider": "openai",
       "model": "gpt-5.6-sol",
       "label": "GPT-5.6 Sol",
       "context_window": 1050000,
@@ -554,15 +579,15 @@
       "default_reasoning": "medium",
       "streaming": true,
       "price": {
-        "input": 4.0,
-        "output": 20.0,
-        "cached_input": 0.4,
-        "cache_write": 5.0,
+        "input": 5,
+        "output": 30,
+        "cached_input": 0.5,
+        "cache_write": 6.25,
         "long_context_threshold": 272000,
-        "long_input": 8.0,
-        "long_output": 30.0
+        "long_input": 10,
+        "long_output": 45
       },
-      "price_note": "$4 / $20 mỗi 1M token vào/ra (giá khuyến mãi đến 30/11/2026; prompt > 272K: $8 / $30)",
+      "price_note": "$5 / $30 mỗi 1M token (prompt > 272K: $10 / $45)",
       "vision": true,
       "options": {
         "explicit_cache": true
@@ -691,8 +716,8 @@
     },
     {
       "provider": "anthropic",
-      "model": "claude-opus-5-5",
-      "label": "Claude Opus 5.5",
+      "model": "claude-fable-5-2",
+      "label": "Claude Fable 5.2",
       "context_window": 1000000,
       "max_output_tokens": 32000,
       "supports_reasoning": true,
@@ -704,16 +729,41 @@
       "default_reasoning": "medium",
       "streaming": true,
       "price": {
-        "input": 4.0,
-        "output": 20.0,
+        "input": 8.0,
+        "output": 40.0,
         "cached_input": 0.2,
-        "cache_write": 5.0
+        "cache_write": 10.0
       },
-      "price_note": "$4 / $20 mỗi 1M token vào/ra",
-      "vision": true,
-      "options": {
-        "fallbacks": "default"
-      }
+      "price_note": "$8 / $40 mỗi 1M token - mạnh nhất của Anthropic",
+      "vision": true
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "label": "Claude Haiku 5.5",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.1,
+        "output": 0.5,
+        "cached_input": 0.01,
+        "cache_write": 0.125,
+        "long_context_threshold": 100000,
+        "long_input": 0.5,
+        "long_output": 2.5
+      },
+      "price_note": "$0.10 / $0.50 mỗi 1M token (prompt ≤ 100K)",
+      "cheap": true,
+      "vision": true
     },
     {
       "provider": "anthropic",
@@ -747,36 +797,8 @@
     },
     {
       "provider": "anthropic",
-      "model": "claude-haiku-5-5",
-      "label": "Claude Haiku 5.5",
-      "context_window": 1000000,
-      "max_output_tokens": 32000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "off",
-      "streaming": true,
-      "price": {
-        "input": 0.1,
-        "output": 0.5,
-        "cached_input": 0.01,
-        "cache_write": 0.125,
-        "long_context_threshold": 100000,
-        "long_input": 0.5,
-        "long_output": 2.5
-      },
-      "price_note": "$0.10 / $0.50 mỗi 1M token (prompt ≤ 100K)",
-      "cheap": true,
-      "vision": true
-    },
-    {
-      "provider": "anthropic",
-      "model": "claude-fable-5-2",
-      "label": "Claude Fable 5.2",
+      "model": "claude-opus-5-5",
+      "label": "Claude Opus 5.5",
       "context_window": 1000000,
       "max_output_tokens": 32000,
       "supports_reasoning": true,
@@ -788,12 +810,38 @@
       "default_reasoning": "medium",
       "streaming": true,
       "price": {
-        "input": 8.0,
-        "output": 40.0,
+        "input": 4.0,
+        "output": 20.0,
         "cached_input": 0.2,
-        "cache_write": 10.0
+        "cache_write": 5.0
       },
-      "price_note": "$8 / $40 mỗi 1M token - mạnh nhất của Anthropic",
+      "price_note": "$4 / $20 mỗi 1M token vào/ra",
+      "vision": true,
+      "options": {
+        "fallbacks": "default"
+      }
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-fable-5-1",
+      "label": "Claude Fable 5.1",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "high",
+      "streaming": true,
+      "price": {
+        "input": 10.0,
+        "output": 50.0,
+        "cached_input": 0.25,
+        "cache_write": 12.5
+      },
+      "price_note": "$10 / $50 mỗi 1M token vào/ra",
       "vision": true
     },
     {
@@ -846,6 +894,29 @@
     },
     {
       "provider": "anthropic",
+      "model": "claude-fable-5",
+      "label": "Claude Fable 5",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "high",
+      "streaming": true,
+      "price": {
+        "input": 10.0,
+        "output": 50.0,
+        "cached_input": 1.0,
+        "cache_write": 12.5
+      },
+      "price_note": "$10 / $50 mỗi 1M token vào/ra",
+      "vision": true
+    },
+    {
+      "provider": "anthropic",
       "model": "claude-opus-4-8",
       "label": "Claude Opus 4.8",
       "context_window": 1000000,
@@ -892,29 +963,6 @@
     },
     {
       "provider": "anthropic",
-      "model": "claude-opus-4-6",
-      "label": "Claude Opus 4.6",
-      "context_window": 1000000,
-      "max_output_tokens": 128000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "high",
-      "streaming": true,
-      "price": {
-        "input": 5.0,
-        "output": 25.0,
-        "cached_input": 0.5,
-        "cache_write": 6.25
-      },
-      "price_note": "$5 / $25 mỗi 1M token vào/ra",
-      "vision": true
-    },
-    {
-      "provider": "anthropic",
       "model": "claude-sonnet-4-6",
       "label": "Claude Sonnet 4.6",
       "context_window": 1000000,
@@ -934,6 +982,29 @@
         "cache_write": 3.75
       },
       "price_note": "$3 / $15 mỗi 1M token vào/ra",
+      "vision": true
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-opus-4-6",
+      "label": "Claude Opus 4.6",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "high",
+      "streaming": true,
+      "price": {
+        "input": 5.0,
+        "output": 25.0,
+        "cached_input": 0.5,
+        "cache_write": 6.25
+      },
+      "price_note": "$5 / $25 mỗi 1M token vào/ra",
       "vision": true
     },
     {
@@ -966,55 +1037,9 @@
       "vision": true
     },
     {
-      "provider": "anthropic",
-      "model": "claude-fable-5-1",
-      "label": "Claude Fable 5.1",
-      "context_window": 1000000,
-      "max_output_tokens": 128000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "high",
-      "streaming": true,
-      "price": {
-        "input": 10.0,
-        "output": 50.0,
-        "cached_input": 0.25,
-        "cache_write": 12.5
-      },
-      "price_note": "$10 / $50 mỗi 1M token vào/ra",
-      "vision": true
-    },
-    {
-      "provider": "anthropic",
-      "model": "claude-fable-5",
-      "label": "Claude Fable 5",
-      "context_window": 1000000,
-      "max_output_tokens": 128000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "high",
-      "streaming": true,
-      "price": {
-        "input": 10.0,
-        "output": 50.0,
-        "cached_input": 1.0,
-        "cache_write": 12.5
-      },
-      "price_note": "$10 / $50 mỗi 1M token vào/ra",
-      "vision": true
-    },
-    {
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "label": "DeepSeek V4.1 Flash 1017",
+      "label": "DeepSeek V4.1 Flash 1214",
       "context_window": 1048576,
       "max_output_tokens": 384000,
       "supports_reasoning": true,
@@ -1031,7 +1056,7 @@
         "output": 1.2,
         "cached_input": 0.006
       },
-      "price_note": "DeepSeek-V4.1-Flash-1017; giờ cao điểm $0.30 / $1.20, thấp điểm $0.15 / $0.60 mỗi 1M token; cache hit $0.006 / 1M giờ cao điểm",
+      "price_note": "DeepSeek-V4.1-Flash-1214; giờ cao điểm $0.30 / $1.20, thấp điểm $0.15 / $0.60 mỗi 1M token; cache hit $0.006 / 1M giờ cao điểm",
       "cheap": true,
       "vision": true
     },
@@ -1081,6 +1106,28 @@
     },
     {
       "provider": "xai",
+      "model": "grok-4.6",
+      "label": "Grok 4.6",
+      "context_window": 500000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 6.0,
+        "cached_input": 0.5
+      },
+      "price_note": "$2 / $6 mỗi 1M token (bản trước của Grok 4.7)",
+      "vision": true
+    },
+    {
+      "provider": "xai",
       "model": "grok-4.5",
       "label": "Grok 4.5",
       "context_window": 500000,
@@ -1102,31 +1149,6 @@
         "long_output": 12.0
       },
       "price_note": "$2 / $6 mỗi 1M token (prompt ≥ 200K: $4 / $12); cache $0.30 / $0.60; cần nạp tiền trước",
-      "vision": true
-    },
-    {
-      "provider": "xai",
-      "model": "grok-build-0.1",
-      "label": "Grok Build 0.1",
-      "context_window": 256000,
-      "max_output_tokens": 32768,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "high",
-      "streaming": true,
-      "price": {
-        "input": 1.0,
-        "output": 2.0,
-        "cached_input": 0.2,
-        "long_context_threshold": 200000,
-        "long_input": 2.0,
-        "long_output": 4.0
-      },
-      "price_note": "$1 / $2 mỗi 1M token (prompt ≥ 200K: $2 / $4); alias: grok-code-fast-1",
       "vision": true
     },
     {
@@ -1170,10 +1192,84 @@
       "vision": true
     },
     {
-      "provider": "xai",
-      "model": "grok-4.6",
-      "label": "Grok 4.6",
-      "context_window": 500000,
+      "provider": "openrouter",
+      "model": "qwen/qwen3.8-flash-next",
+      "label": "Qwen 3.8 Flash Next (OpenRouter)",
+      "context_window": 262144,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.15,
+        "output": 0.5,
+        "cached_input": 0.03
+      },
+      "price_note": "$0.15 / $0.50 mỗi 1M token",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "label": "DeepSeek V4.1 Flash 1214 (OpenRouter)",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.3,
+        "output": 1.2,
+        "cached_input": 0.006
+      },
+      "price_note": "$0.30 / $1.20 mỗi 1M token",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "openai/gpt-6.3-astra",
+      "label": "GPT-6.3 Astra (OpenRouter)",
+      "context_window": 1050000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 8.0,
+        "output": 40.0,
+        "cached_input": 0.4,
+        "long_context_threshold": 272000,
+        "long_input": 16.0,
+        "long_output": 60.0,
+        "cache_write": 10
+      },
+      "price_note": "$8 / $40 mỗi 1M token (prompt > 272K: $16 / $60)",
+      "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "z-ai/glm-5.4",
+      "label": "GLM-5.4 (OpenRouter)",
+      "context_window": 1000000,
       "max_output_tokens": 32000,
       "supports_reasoning": true,
       "reasoning_levels": [
@@ -1184,11 +1280,78 @@
       "default_reasoning": "low",
       "streaming": true,
       "price": {
-        "input": 2.0,
-        "output": 6.0,
-        "cached_input": 0.5
+        "input": 1.4,
+        "output": 4.4,
+        "cached_input": 0.26
       },
-      "price_note": "$2 / $6 mỗi 1M token (bản trước của Grok 4.7)",
+      "price_note": "$1.40 / $4.40 mỗi 1M token",
+      "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "google/gemini-4-neon",
+      "label": "Gemini 4 Neon (OpenRouter)",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "high",
+      "streaming": true,
+      "price": {
+        "input": 3.0,
+        "output": 15.0,
+        "cached_input": 0.15
+      },
+      "price_note": "$3 / $15 mỗi 1M token; chỉ gói trả phí; implicit cache",
+      "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "google/gemini-4-carbon",
+      "label": "Gemini 4 Carbon (OpenRouter)",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 4,
+        "output": 20,
+        "cached_input": 0.2
+      },
+      "price_note": "$4 / $20 mỗi 1M token",
+      "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "anthropic/claude-fable-5.2",
+      "label": "Claude Fable 5.2 (OpenRouter)",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 8.0,
+        "output": 40.0,
+        "cached_input": 0.2,
+        "cache_write": 10.0
+      },
+      "price_note": "$8 / $40 mỗi 1M token - mạnh nhất của Anthropic",
       "vision": true
     },
     {
@@ -1216,9 +1379,36 @@
     },
     {
       "provider": "openrouter",
-      "model": "google/gemini-4-carbon",
-      "label": "Gemini 4 Carbon (OpenRouter)",
-      "context_window": 1048576,
+      "model": "anthropic/claude-haiku-5.5",
+      "label": "Claude Haiku 5.5 (OpenRouter)",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.1,
+        "output": 0.5,
+        "cached_input": 0.01,
+        "long_context_threshold": 100000,
+        "long_input": 0.5,
+        "long_output": 2.5
+      },
+      "price_note": "$0.10 / $0.50 mỗi 1M token (prompt ≤ 100K)",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "openai/gpt-6.1-sol",
+      "label": "GPT-6.1 Sol (OpenRouter)",
+      "context_window": 1050000,
       "max_output_tokens": 32000,
       "supports_reasoning": true,
       "reasoning_levels": [
@@ -1226,7 +1416,7 @@
         "medium",
         "high"
       ],
-      "default_reasoning": "medium",
+      "default_reasoning": "low",
       "streaming": true,
       "price": {
         "input": 2.0,
@@ -1282,52 +1472,6 @@
     },
     {
       "provider": "openrouter",
-      "model": "openai/gpt-6.1-sol",
-      "label": "GPT-6.1 Sol (OpenRouter)",
-      "context_window": 1050000,
-      "max_output_tokens": 32000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "low",
-      "streaming": true,
-      "price": {
-        "input": 2.0,
-        "output": 10.0,
-        "cached_input": 0.1
-      },
-      "price_note": "$2 / $10 mỗi 1M token",
-      "vision": true
-    },
-    {
-      "provider": "openrouter",
-      "model": "anthropic/claude-haiku-5.5",
-      "label": "Claude Haiku 5.5 (OpenRouter)",
-      "context_window": 1000000,
-      "max_output_tokens": 32000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "off",
-      "streaming": true,
-      "price": {
-        "input": 0.1,
-        "output": 0.5,
-        "cached_input": 0.01
-      },
-      "price_note": "$0.10 / $0.50 mỗi 1M token (prompt ≤ 100K)",
-      "cheap": true,
-      "vision": true
-    },
-    {
-      "provider": "openrouter",
       "model": "openai/gpt-6-luna",
       "label": "GPT-6 Luna (OpenRouter)",
       "context_window": 1050000,
@@ -1365,13 +1509,34 @@
       "default_reasoning": "off",
       "streaming": true,
       "price": {
-        "input": 0.051,
-        "output": 0.567,
+        "input": 0.05,
+        "output": 0.48,
         "cached_input": 0.018
       },
-      "price_note": "$0.05 / $0.57 mỗi 1M token - rất rẻ",
+      "price_note": "$0.05 / $0.48 mỗi 1M token",
       "cheap": true,
       "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "label": "Nemotron 3 Ultra (miễn phí)",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0,
+        "output": 0
+      },
+      "price_note": "Miễn phí: 20 lần/phút, 50 lần/ngày (1.000 lần/ngày nếu đã nạp ≥ $10)",
+      "cheap": true
     },
     {
       "provider": "openrouter",
@@ -1398,25 +1563,30 @@
       "vision": true
     },
     {
-      "provider": "openrouter",
-      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
-      "label": "Nemotron 3 Ultra (miễn phí)",
-      "context_window": 1000000,
-      "max_output_tokens": 32000,
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "label": "Qwen3.8 27B (Groq)",
+      "context_window": 131072,
+      "max_output_tokens": 16000,
       "supports_reasoning": true,
       "reasoning_levels": [
         "off",
+        "low",
         "medium",
         "high"
       ],
       "default_reasoning": "off",
       "streaming": true,
-      "price": {
-        "input": 0,
-        "output": 0
+      "vision": true,
+      "options": {
+        "groq_reasoning_format": "parsed",
+        "max_request_tokens": 8000
       },
-      "price_note": "Miễn phí: 20 lần/phút, 50 lần/ngày (1.000 lần/ngày nếu đã nạp ≥ $10)",
-      "cheap": true
+      "price": {
+        "input": 0.8,
+        "output": 4.0
+      },
+      "price_note": "$0.80 / $4.00 mỗi 1M token (bản xem trước)"
     },
     {
       "provider": "groq",
@@ -1466,32 +1636,6 @@
       "options": {
         "max_request_tokens": 8000
       }
-    },
-    {
-      "provider": "groq",
-      "model": "qwen/qwen3.8-27b",
-      "label": "Qwen3.8 27B (Groq)",
-      "context_window": 131072,
-      "max_output_tokens": 16000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "off",
-      "streaming": true,
-      "vision": true,
-      "options": {
-        "groq_reasoning_format": "parsed",
-        "max_request_tokens": 8000
-      },
-      "price": {
-        "input": 0.8,
-        "output": 4.0
-      },
-      "price_note": "$0.80 / $4.00 mỗi 1M token (bản xem trước)"
     },
     {
       "provider": "kimi",
@@ -1557,38 +1701,6 @@
         "cached_input": 0.3
       },
       "price_note": "$3 / $15 mỗi 1M token",
-      "vision": true
-    },
-    {
-      "provider": "qwen",
-      "model": "qwen3.7-plus",
-      "label": "Qwen 3.7 Plus",
-      "context_window": 1000000,
-      "max_output_tokens": 32000,
-      "supports_reasoning": true,
-      "reasoning_levels": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "default_reasoning": "off",
-      "streaming": true,
-      "reasoning_map": {
-        "off": "disabled",
-        "low": "enabled",
-        "medium": "enabled",
-        "high": "enabled"
-      },
-      "price": {
-        "input": 0.4,
-        "output": 1.6,
-        "cached_input": 0.08,
-        "long_context_threshold": 256000,
-        "long_input": 1.2,
-        "long_output": 4.8
-      },
-      "price_note": "$0.40 / $1.60 mỗi 1M token (prompt > 256K: $1.20 / $4.80)",
       "vision": true
     },
     {
@@ -1714,11 +1826,43 @@
       "vision": true
     },
     {
-      "provider": "zai",
-      "model": "glm-5.3",
-      "label": "GLM-5.3",
+      "provider": "qwen",
+      "model": "qwen3.7-plus",
+      "label": "Qwen 3.7 Plus",
       "context_window": 1000000,
       "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "reasoning_map": {
+        "off": "disabled",
+        "low": "enabled",
+        "medium": "enabled",
+        "high": "enabled"
+      },
+      "price": {
+        "input": 0.4,
+        "output": 1.6,
+        "cached_input": 0.08,
+        "long_context_threshold": 256000,
+        "long_input": 1.2,
+        "long_output": 4.8
+      },
+      "price_note": "$0.40 / $1.60 mỗi 1M token (prompt > 256K: $1.20 / $4.80)",
+      "vision": true
+    },
+    {
+      "provider": "zai",
+      "model": "glm-5.4",
+      "label": "GLM-5.4",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
       "supports_reasoning": true,
       "reasoning_levels": [
         "low",
@@ -1732,7 +1876,30 @@
         "output": 4.4,
         "cached_input": 0.26
       },
-      "price_note": "$1.40 / $4.40 mỗi 1M token (chỉ đọc chữ)"
+      "price_note": "$1.40 / $4.40 mỗi 1M token",
+      "vision": true
+    },
+    {
+      "provider": "zai",
+      "model": "glm-5.3-flashx",
+      "label": "GLM-5.3 FlashX (tốc độ cao)",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "streaming": true,
+      "price": {
+        "input": 0.37,
+        "output": 1.25,
+        "cached_input": 0.075
+      },
+      "price_note": "$0.37 / $1.25 mỗi 1M token (~200 token/giây)",
+      "vision": true
     },
     {
       "provider": "zai",
@@ -1759,8 +1926,8 @@
     },
     {
       "provider": "zai",
-      "model": "glm-5.3-flashx",
-      "label": "GLM-5.3 FlashX (tốc độ cao)",
+      "model": "glm-5.3",
+      "label": "GLM-5.3",
       "context_window": 1000000,
       "max_output_tokens": 32000,
       "supports_reasoning": true,
@@ -1772,12 +1939,11 @@
       "default_reasoning": "low",
       "streaming": true,
       "price": {
-        "input": 0.37,
-        "output": 1.25,
-        "cached_input": 0.075
+        "input": 1.4,
+        "output": 4.4,
+        "cached_input": 0.26
       },
-      "price_note": "$0.37 / $1.25 mỗi 1M token (~200 token/giây)",
-      "vision": true
+      "price_note": "$1.40 / $4.40 mỗi 1M token (chỉ đọc chữ)"
     },
     {
       "provider": "zai",
@@ -1854,8 +2020,8 @@
     },
     {
       "provider": "meta",
-      "model": "muse-spark-1.3",
-      "label": "Muse Spark 1.3",
+      "model": "muse-ember-1.1",
+      "label": "Muse Ember 1.1",
       "context_window": 1048576,
       "max_output_tokens": 32000,
       "supports_reasoning": true,
@@ -1867,11 +2033,12 @@
       "default_reasoning": "low",
       "streaming": true,
       "price": {
-        "input": 1.25,
-        "output": 4.25,
-        "cached_input": 0.15
+        "input": 0.07,
+        "output": 0.35,
+        "cached_input": 0.002
       },
-      "price_note": "$1.25 / $4.25 mỗi 1M token",
+      "price_note": "$0.07 / $0.35 mỗi 1M token, kể cả prompt dài",
+      "cheap": true,
       "vision": true
     },
     {
@@ -1924,8 +2091,8 @@
     },
     {
       "provider": "meta",
-      "model": "muse-spark-1.2",
-      "label": "Muse Spark 1.2",
+      "model": "muse-spark-1.3",
+      "label": "Muse Spark 1.3",
       "context_window": 1048576,
       "max_output_tokens": 32000,
       "supports_reasoning": true,
@@ -1945,14 +2112,26 @@
       "vision": true
     },
     {
-      "provider": "copilot",
-      "model": "auto",
-      "label": "GitHub Copilot",
-      "context_window": 128000,
-      "max_output_tokens": 16000,
-      "supports_reasoning": false,
+      "provider": "meta",
+      "model": "muse-spark-1.2",
+      "label": "Muse Spark 1.2",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
       "streaming": true,
-      "price_note": "Tính bằng AI credits của gói Copilot (Free/Student có hạn mức hằng tháng)"
+      "price": {
+        "input": 1.25,
+        "output": 4.25,
+        "cached_input": 0.15
+      },
+      "price_note": "$1.25 / $4.25 mỗi 1M token",
+      "vision": true
     }
   ],
   "ocr_default": null

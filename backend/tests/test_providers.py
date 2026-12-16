@@ -509,7 +509,7 @@ def test_bundled_models_json_is_valid():
     reg = ModelRegistry(build_providers({}), settings.models_file)
     models = reg.all_models()
     assert reg.errors == [] and len(models) >= 3
-    assert {m.provider for m in models} == {"gemini", "openai", "anthropic", "deepseek", "xai", "openrouter", "groq", "kimi", "qwen", "zai", "minimax", "meta", "copilot"}
+    assert {m.provider for m in models} == {"gemini", "openai", "anthropic", "deepseek", "xai", "openrouter", "groq", "kimi", "qwen", "zai", "minimax", "meta"}
     # Model đọc được ảnh/PDF scan (OCR) chỉ thuộc hãng nhận tệp đính kèm.
     for m in models:
         if m.vision:
