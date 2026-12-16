@@ -173,6 +173,19 @@ export interface EmbeddingSettings {
   new_notebooks: string | null;
   choices: EmbeddingChoiceInfo[];
   providers: EmbeddingProviderSettings[];
+  /** Bộ xếp hạng lại đang bật (null = tắt), áp dụng cho mọi sổ tay. */
+  rerank: string | null;
+  rerank_choices: RerankChoiceInfo[];
+}
+
+export interface RerankChoiceInfo extends EmbeddingChoiceInfo {
+  note: string;
+}
+
+export interface RerankResult {
+  ok: boolean;
+  message: string;
+  settings: EmbeddingSettings | null;
 }
 
 export interface EmbeddingKeyResult {

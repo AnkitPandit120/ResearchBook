@@ -110,7 +110,11 @@ def test_storage_lists_and_deletes_unused_embedders(client, api_keys):
 
 
 def test_old_local_vectors_are_labelled():
-    assert choice.vector_label("local:multilingual-e5-small:384:v0") == ("multilingual-e5-small (bản mã hoá cũ)", "local")
+    assert choice.vector_label("local:multilingual-e5-small:384:v0") == (
+        "Multilingual E5 Small (chạy trên máy, bản mã hoá cũ)", "local")
+    assert choice.vector_label("voyage:voyage-4:1024:r1") == ("Voyage 4 (bản mã hoá cũ)", "voyage")
+    assert choice.vector_label("openrouter:nvidia/nemotron-3.5-embed-8b:free:1024:r1") == (
+        "NVIDIA Nemotron 3.5 Embed 8B (miễn phí, bản mã hoá cũ)", "openrouter")
     assert choice.vector_label("openrouter:nvidia/nemotron-3.5-embed-8b:free:1024") == (
         "NVIDIA Nemotron 3.5 Embed 8B (miễn phí)", "openrouter")
     assert choice.vector_label("openai:text-embedding-ada-002:768") == ("text-embedding-ada-002 (OpenAI)", "openai")

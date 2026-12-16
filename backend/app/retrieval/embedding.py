@@ -30,6 +30,7 @@ import asyncio
 import logging
 import math
 import operator
+import re
 import sqlite3
 import threading
 import time
@@ -51,11 +52,31 @@ log = logging.getLogger("researchbook.embedding")
 DIM = DEFAULT_DIM
 BATCH = 64                 # số đoạn mỗi request (Gemini tối đa 100, Cohere 96, OpenAI 2048, Voyage 1000)
 MAX_CHARS = 8000           # cắt bớt đoạn quá dài (giới hạn model ~8K token)
-MIN_SCORE = 0.25           # bỏ kết quả cosine quá thấp (không liên quan)
+# Chỉ bỏ kết quả cosine <= 0 (không liên quan với model nào). KHÔNG dùng ngưỡng cố định kiểu 0,25: mỗi model có
+# thang điểm riêng (đo 12/2026: E5 chạy trên máy cho 0,85-0,88 ở hạng 1-100, Voyage Context 4 cho 0,27-0,37) nên
+# một ngưỡng chung lúc không có tác dụng, lúc lại cắt mất kết quả đúng. Lọc nhiễu bằng HẠNG: chỉ những kết quả ý
+# nghĩa đứng đầu được trộn với tìm theo từ khoá (retrieval/service.py, SEMANTIC_FUSE_TOP).
+MIN_SCORE = 0.0
 RETRIES = 4                # bị giới hạn tốc độ / hãng quá tải: thử lại tối đa chừng này lần cho mỗi lô
 # Đọc theo ngữ cảnh: mỗi request là một nhóm đoạn LIỀN NHAU của một nguồn, tối đa chừng này token (ước tính của
-# app). Hãng cho tối đa 32K token mỗi request; để dư gấp đôi vì tokenizer của hãng đếm tiếng Việt khác app.
-CONTEXT_TOKENS = 16_000
+# app). Hãng cho tối đa 32K token mỗi request; đo 12/2026 trên tài liệu tiếng Việt, số token hãng đếm lệch ước tính
+# của app chưa tới 3% -> để 28K (dư ~12%). Hãng vẫn báo quá dài (ngôn ngữ khác, nhiều ký hiệu...) thì nhóm của
+# nguồn đó tự chia đôi rồi đọc lại (_context_budget).
+CONTEXT_TOKENS = 28_000
+CONTEXT_MIN_TOKENS = 2_000
+# Bắt đầu nhóm mới ở đầu một chương / mục nếu nhóm đang có đã dùng quá nửa ngân sách: ngữ cảnh của đoạn là chính
+# chương của nó, ít lẫn sang chương khác.
+CONTEXT_SECTION_SHARE = 0.5
+# Đường dẫn tiêu đề kèm mỗi đoạn: phần nguồn (tên + khối tiêu đề) tối đa chừng này ký tự, tên chương / mục
+# giữ nguyên tới HEADING_MAX_CHARS.
+SOURCE_CRUMB_MAX_CHARS = 160
+HEADING_MAX_CHARS = 100
+BREADCRUMB_MAX_CHARS = SOURCE_CRUMB_MAX_CHARS + HEADING_MAX_CHARS + 3
+# Tiêu đề kèm TỪNG đoạn khi mã hoá một-vector-mỗi-đoạn (bộ chạy trên máy, API thường): "short" = "Tên nguồn -
+# Chương / Mục"; "full" = đường dẫn đầy đủ (thêm khối tiêu đề đầu tài liệu). Đo 12/2026 (scripts/eval_retrieval.py):
+# với E5 chạy trên máy, "full" làm câu trích kém đi (Hit@1 0,52 -> 0,45): khúc chỉ 256 token mà phần tiêu đề dài lặp
+# ở mọi khúc, nội dung bị loãng. Bộ đọc theo ngữ cảnh luôn dùng đường dẫn đầy đủ, chỉ MỘT lần ở đầu nhóm.
+CHUNK_TITLE_STYLE = "short"
 MAX_WAIT = 60              # giây chờ tối đa giữa hai lần thử
 
 PRICES = {m.model: m.price_per_m for m in CATALOG if m.provider != LOCAL}
@@ -89,11 +110,14 @@ class Embedder:
     api_key: str = field(repr=False)  # không bao giờ in key ra log
     base_url: str = ""
     dim: int = DIM
+    # Phiên bản mã hoá của vector cần TÌM: None = bản hiện tại; "r1"... = bản cũ (chỉ dùng để tìm tạm trong lúc
+    # đọc lại - câu hỏi mã hoá như nhau nên vẫn so được). Đoạn mới luôn được mã hoá theo bản hiện tại.
+    tag: str | None = None
 
     @property
     def key(self) -> str:
-        """Định danh lưu cùng vector: đổi model/số chiều thì vector cũ không được dùng lẫn."""
-        return f"{self.provider}:{self.model}:{self.dim}"
+        """Định danh lưu cùng vector: đổi model / số chiều / cách mã hoá thì vector cũ không bị dùng lẫn."""
+        return f"{self.provider}:{self.model}:{self.dim}" + (f":{self.tag}" if self.tag else "")
 
     @property
     def price_per_m(self) -> float | None:
@@ -174,7 +198,7 @@ class Embedder:
 
     @staticmethod
     def _documents(texts: Sequence[str], titles: Sequence[str | None] | None) -> list[str]:
-        """Kèm tên nguồn + chương / mục ở đầu đoạn: đoạn "trong chương Bà Năm kể..." tìm được bằng ý
+        """Kèm tên nguồn + chương / mục ở đầu đoạn: đoạn nằm trong một chương / mục tìm được bằng cả ý
         nghĩa của chương (giống bộ chạy trên máy)."""
         return [f"{titles[i]}\n\n{t}" if titles and titles[i] else t for i, t in enumerate(texts)]
 
@@ -206,8 +230,9 @@ class Embedder:
         return vectors, int((data.get("usageMetadata") or {}).get("promptTokenCount") or 0)
 
     def _openai(self, client, texts, query, titles):
+        inputs = list(texts) if query else self._documents(texts, titles)  # OpenAI không phân biệt câu hỏi / đoạn
         data = self._post(client, f"{self.base_url}/v1/embeddings",
-                          {"model": self.model, "input": list(texts), "dimensions": self.dim}, self._bearer())
+                          {"model": self.model, "input": inputs, "dimensions": self.dim}, self._bearer())
         return _data_vectors(data), _usage(data, "prompt_tokens", "total_tokens")
 
     def _openrouter(self, client, texts, query, titles):
@@ -322,6 +347,70 @@ def _normalize(v: Sequence[float], dim: int = DIM) -> list[float]:
     v = list(v[:dim])
     norm = math.sqrt(sum(x * x for x in v)) or 1.0
     return [x / norm for x in v]
+
+
+_KEY = re.compile(r"^([^:]+):(.+):(\d+)(?::([a-z]\w*))?$")
+
+
+def split_key(vkey: str) -> tuple[str, str, int, str | None] | None:
+    """"voyage:voyage-4:1024" -> (voyage, voyage-4, 1024, None); "...:1024:r1" -> (..., "r1");
+    "local:multilingual-e5-small:384:w256t" -> (local, multilingual-e5-small, 384, "w256t").
+    Tên model có thể chứa ":" (vd. "...:free")."""
+    m = _KEY.match(vkey or "")
+    if not m:
+        return None
+    return m.group(1), m.group(2), int(m.group(3)), m.group(4)
+
+
+def is_current(vkey: str) -> bool:
+    """Vector theo cách mã hoá HIỆN TẠI (không phải bản cũ đang chờ đọc lại)."""
+    parts = split_key(vkey)
+    if parts is None:
+        return False
+    provider, _, _, tag = parts
+    return tag == local_embed.INDEX_VERSION if provider == "local" else tag is None
+
+
+def _clip(text: str, limit: int) -> str:
+    """Cắt ở ranh giới từ, không để "…" (chỉ dùng để mã hoá, người dùng không thấy)."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    return (cut.rsplit(" ", 1)[0] if " " in cut[limit // 2:] else cut).rstrip(" ·—›,;:")
+
+
+def breadcrumbs(conn: sqlite3.Connection, rows: Sequence[sqlite3.Row],
+                cache: dict[str, str] | None = None) -> list[str]:
+    """Đường dẫn tiêu đề của từng đoạn: "Tên nguồn — khối tiêu đề › Chương / Mục".
+
+    Khối tiêu đề là các dòng ngắn ở đầu tài liệu (focus.title_blocks: vd. "Phần II · Kết quả khảo sát"), để vector
+    của MỌI đoạn mang tên phần chứa nó - câu hỏi gọi phần bằng tên riêng tìm được cả theo ý nghĩa. Tên nguồn trùng
+    dòng đầu khối thì không lặp. rows cần các cột source_id, title, heading."""
+    from .focus import title_blocks
+
+    cache = {} if cache is None else cache
+    missing = sorted({r["source_id"] for r in rows if r["source_id"] not in cache})
+    if missing:
+        blocks = title_blocks(conn, missing)
+        titles = {r["source_id"]: r["title"] for r in rows}
+        for sid in missing:
+            name = (titles.get(sid) or "").strip()
+            lines = [x for x in blocks.get(sid, []) if x.casefold() != name.casefold()]
+            sub = " · ".join(lines)
+            cache[sid] = _clip(f"{name} — {sub}" if name and sub else name or sub, SOURCE_CRUMB_MAX_CHARS)
+    out = []
+    for r in rows:
+        heading = _clip((r["heading"] or "").strip(), HEADING_MAX_CHARS)
+        out.append(" › ".join(x for x in (cache.get(r["source_id"]), heading) if x))
+    return out
+
+
+def chunk_titles(conn: sqlite3.Connection, rows: Sequence[sqlite3.Row],
+                 cache: dict[str, str] | None = None) -> list[str]:
+    """Tiêu đề kèm từng đoạn khi mã hoá một-vector-mỗi-đoạn (xem CHUNK_TITLE_STYLE)."""
+    if CHUNK_TITLE_STYLE == "full":
+        return breadcrumbs(conn, rows, cache)
+    return [" - ".join(x for x in (r["title"], r["heading"]) if x) for r in rows]
 
 
 def pack(v: Sequence[float]) -> bytes:
@@ -458,10 +547,11 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
         local = isinstance(embedder, LocalEmbedder)
         batch = embedder.batch if local else BATCH
         attempt = 0
-        if local:
-            if not embedder.prepare():  # tải model lần đầu (~130 MB), lỗi thì thử lại sau
-                return 0, False
-            _purge_stale_local(conn, embedder.key)
+        if local and not embedder.prepare():  # tải model lần đầu (~130 MB), lỗi thì thử lại sau
+            return 0, False
+        crumbs: dict[str, str] = {}             # đường dẫn tiêu đề theo nguồn (dùng lại trong lượt)
+        context_budget: dict[str, int] = {}     # nguồn -> ngân sách nhóm ngữ cảnh (chia đôi khi hãng báo quá dài)
+        finished = False
         with httpx.Client(timeout=60) as client:
             while done < max_chunks:
                 if given is None:
@@ -474,20 +564,21 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                     break
                 contextual = not local and embedder.contextual
                 if contextual:  # đọc theo ngữ cảnh: một nhóm đoạn liền nhau của một nguồn
-                    rows, texts = _next_context_group(conn, notebook_id, embedder.key)
+                    rows, texts = _next_context_group(conn, notebook_id, embedder.key, context_budget, crumbs)
                     titles = None
                 else:
                     rows = conn.execute(
-                        "SELECT c.id, c.content, c.heading, s.title FROM chunks c"
+                        "SELECT c.id, c.content, c.heading, c.source_id, s.title FROM chunks c"
                         " JOIN sources s ON s.id = c.source_id"
                         " LEFT JOIN chunk_vectors v ON v.chunk_id = c.id AND v.model = ?"
                         " WHERE s.status = 'ready' AND v.chunk_id IS NULL AND c.notebook_id = ?"
                         " ORDER BY s.created_at DESC, c.source_id, c.position LIMIT ?",
                         (embedder.key, notebook_id, min(batch, max_chunks - done))).fetchall()
                     texts = [r["content"] for r in rows]
-                    # Kèm tiêu đề chương / mục: đoạn "trong chương Bà Năm kể..." tìm được bằng ý nghĩa của chương.
-                    titles = [" - ".join(x for x in (r["title"], r["heading"]) if x) for r in rows]
+                    # Kèm tên nguồn + chương / mục: đoạn tìm được bằng cả ý nghĩa của chương chứa nó.
+                    titles = chunk_titles(conn, rows, crumbs)
                 if not rows:
+                    finished = True
                     break
                 if local:  # mỗi đoạn có thể nhiều vector (mỗi khúc <= 512 token một vector)
                     with _local_compute:
@@ -500,6 +591,12 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                         else:
                             vectors, tokens = embedder.embed(texts, query=False, titles=titles, client=client)
                     except EmbeddingError as exc:
+                        sid = rows[0]["source_id"]
+                        if contextual and exc.status == 400 and context_budget.get(sid, CONTEXT_TOKENS) > CONTEXT_MIN_TOKENS:
+                            # Nhóm quá dài theo cách đếm của hãng: chia đôi nhóm của nguồn này rồi đọc lại.
+                            context_budget[sid] = context_budget.get(sid, CONTEXT_TOKENS) // 2
+                            log.info("Nhóm ngữ cảnh quá dài, chia nhỏ còn %d token", context_budget[sid])
+                            continue
                         if not exc.retryable or attempt >= RETRIES:
                             raise
                         # Giới hạn tốc độ / hãng quá tải / rớt mạng: chờ rồi thử lại; bị 429 thì gửi lô nhỏ
@@ -528,6 +625,8 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                                   usage={"input_tokens": tokens, "output_tokens": 0, "cost_usd": cost}, conn=conn)
                 done += len(rows)
                 clear_errors(notebook_id)
+        if finished:
+            _purge_old_versions(conn, notebook_id, embedder)
     except EmbeddingError as exc:
         log.warning("Nhúng vector chưa xong (%d đoạn đã nhúng): %s", done, exc.message)
         with _lock:
@@ -543,12 +642,17 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
     return done, False
 
 
-def _next_context_group(conn: sqlite3.Connection, notebook_id: str, vkey: str) -> tuple[list[sqlite3.Row], list[str]]:
-    """Nhóm đoạn kế tiếp cần đọc theo ngữ cảnh: các đoạn LIỀN NHAU của một nguồn, tối đa CONTEXT_TOKENS.
+def _next_context_group(conn: sqlite3.Connection, notebook_id: str, vkey: str,
+                        budgets: dict[str, int] | None = None,
+                        crumbs: dict[str, str] | None = None) -> tuple[list[sqlite3.Row], list[str]]:
+    """Nhóm đoạn kế tiếp cần đọc theo ngữ cảnh: các đoạn LIỀN NHAU của một nguồn, tối đa CONTEXT_TOKENS (hoặc
+    budgets[nguồn] nếu hãng từng báo quá dài).
 
-    Nguồn được chia thành các nhóm cố định (cùng cách chia ở mọi lượt), nhóm đầu tiên còn đoạn chưa đọc được gửi
-    đi trọn vẹn - kể cả đoạn đã đọc trong nhóm (đọc dở vì lỗi) để mọi đoạn có cùng ngữ cảnh. Phần chồng lấn
-    giữa hai đoạn liền nhau được cắt khỏi đoạn sau (không lặp chữ trong ngữ cảnh); tên nguồn đứng đầu nhóm."""
+    Nguồn được chia thành các nhóm cố định (cùng cách chia ở mọi lượt); nhóm mới bắt đầu ở đầu một chương / mục khi
+    nhóm đang có đã dùng quá CONTEXT_SECTION_SHARE ngân sách, để ngữ cảnh của đoạn là chính chương của nó. Nhóm
+    đầu tiên còn đoạn chưa đọc được gửi đi trọn vẹn - kể cả đoạn đã đọc trong nhóm (đọc dở vì lỗi) để mọi đoạn có
+    cùng ngữ cảnh. Phần chồng lấn giữa hai đoạn liền nhau được cắt khỏi đoạn sau (không lặp chữ trong ngữ cảnh);
+    đường dẫn tiêu đề ("Nguồn — tên riêng › Chương") đứng đầu nhóm."""
     first = conn.execute(
         "SELECT c.source_id FROM chunks c JOIN sources s ON s.id = c.source_id"
         " LEFT JOIN chunk_vectors v ON v.chunk_id = c.id AND v.model = ?"
@@ -556,48 +660,59 @@ def _next_context_group(conn: sqlite3.Connection, notebook_id: str, vkey: str) -
         " ORDER BY s.created_at DESC, c.source_id, c.position LIMIT 1", (vkey, notebook_id)).fetchone()
     if first is None:
         return [], []
+    sid = first["source_id"]
+    budget = (budgets or {}).get(sid, CONTEXT_TOKENS)
     rows = conn.execute(
-        "SELECT c.id, c.content, c.position, c.char_start, c.char_end, c.token_estimate, s.title,"
-        " v.chunk_id IS NOT NULL AS done FROM chunks c JOIN sources s ON s.id = c.source_id"
+        "SELECT c.id, c.content, c.position, c.char_start, c.char_end, c.token_estimate, c.heading, c.source_id,"
+        " s.title, v.chunk_id IS NOT NULL AS done FROM chunks c JOIN sources s ON s.id = c.source_id"
         " LEFT JOIN chunk_vectors v ON v.chunk_id = c.id AND v.model = ?"
-        " WHERE c.source_id = ? ORDER BY c.position", (vkey, first["source_id"])).fetchall()
+        " WHERE c.source_id = ? ORDER BY c.position", (vkey, sid)).fetchall()
     groups: list[list[sqlite3.Row]] = []
     size = 0
     for r in rows:
         t = r["token_estimate"] or len(r["content"]) // 4 + 1
-        if not groups or (size + t > CONTEXT_TOKENS and groups[-1]):
+        new_section = bool(groups) and bool(groups[-1]) and r["heading"] != groups[-1][-1]["heading"]
+        if not groups or (groups[-1] and (size + t > budget or (new_section and size >= budget * CONTEXT_SECTION_SHARE))):
             groups.append([])
             size = 0
         groups[-1].append(r)
         size += t
     group = next((g for g in groups if any(not r["done"] for r in g)), [])
     texts = []
+    head = breadcrumbs(conn, group[:1], crumbs)[0] if group else ""
     for i, r in enumerate(group):
         text = r["content"]
         prev = group[i - 1] if i else None
         if prev is not None and r["position"] == prev["position"] + 1 and r["char_start"] < prev["char_end"]:
             rest = text[prev["char_end"] - r["char_start"]:].lstrip()
             text = rest or text  # đoạn nằm gọn trong đoạn trước (hiếm): giữ nguyên
-        if i == 0 and r["title"]:
-            text = f"{r['title']}\n\n{text}"
+        if i == 0 and head:
+            text = f"{head}\n\n{text}"
         texts.append(text)
     return group, texts
 
 
-_purged: set[str] = set()
-
-
-def _purge_stale_local(conn: sqlite3.Connection, key: str) -> None:
-    """Xoá vector của các phiên bản mã hoá trên máy CŨ (vd. bản cắt ở 512 token): không bao giờ được dùng
-    lại, chỉ tốn chỗ. Vector của API (gemini:/openai:...) giữ nguyên để đổi qua lại không phải trả tiền lại.
-    Mỗi lần chạy app chỉ làm một lần."""
-    if key in _purged:
+def _purge_old_versions(conn: sqlite3.Connection, notebook_id: str, embedder: Embedder | LocalEmbedder) -> None:
+    """Sổ tay đã đọc xong theo cách mã hoá hiện tại: xoá vector các phiên bản CŨ của cùng model (đã dùng để tìm tạm
+    trong lúc đọc lại, giờ không còn cần, chỉ tốn chỗ). Chỉ xoá trong sổ tay này."""
+    parts = split_key(embedder.key)
+    if parts is None:
+        return
+    provider, model, dim, _ = parts
+    keys = [r[0] for r in conn.execute(
+        "SELECT DISTINCT v.model FROM chunk_vectors v JOIN chunks c ON c.id = v.chunk_id WHERE c.notebook_id = ?",
+        (notebook_id,))]
+    old = [k for k in keys if k != embedder.key and (split_key(k) or ("",))[:3] == (provider, model, dim)]
+    if provider == "local":  # bộ chạy trên máy: mọi phiên bản cũ (kể cả bản thiếu nhãn) của cùng model
+        old = [k for k in keys if k != embedder.key and k.startswith(f"local:{model}:")]
+    if not old:
         return
     with conn:
-        n = conn.execute("DELETE FROM chunk_vectors WHERE model LIKE 'local:%' AND model != ?", (key,)).rowcount
-    _purged.add(key)
+        n = conn.execute(
+            f"DELETE FROM chunk_vectors WHERE model IN ({','.join('?' for _ in old)})"
+            f" AND chunk_id IN (SELECT id FROM chunks WHERE notebook_id = ?)", (*old, notebook_id)).rowcount
     if n:
-        log.info("Đã xoá %d vector của phiên bản mã hoá cũ; các đoạn sẽ được mã hoá lại ở nền", n)
+        log.info("Đã xoá %d vector bản mã hoá cũ (%s) của sổ tay %s", n, ", ".join(old), notebook_id)
 
 
 def embed_in_background(notebook_id: str | None = None) -> None:
@@ -681,7 +796,7 @@ def _cosine_scores(qv: Sequence[float], rows: Sequence[sqlite3.Row]) -> list[tup
         sims = mat @ np.asarray(qv, dtype=np.float32)
         starts = np.concatenate(([0], np.cumsum(counts)[:-1]))
         best = np.maximum.reduceat(sims, starts)
-        return [(float(best[j]), rows[i]["chunk_id"]) for j, i in enumerate(ok) if best[j] >= MIN_SCORE]
+        return [(float(best[j]), rows[i]["chunk_id"]) for j, i in enumerate(ok) if best[j] > MIN_SCORE]
     q = array.array("f", qv)
     mul = operator.mul
     scored = []
@@ -691,7 +806,7 @@ def _cosine_scores(qv: Sequence[float], rows: Sequence[sqlite3.Row]) -> list[tup
             continue
         v = unpack(b)
         s = max(sum(map(mul, q, v[k:k + dim])) for k in range(0, len(v), dim))
-        if s >= MIN_SCORE:
+        if s > MIN_SCORE:
             scored.append((s, r["chunk_id"]))
     return scored
 

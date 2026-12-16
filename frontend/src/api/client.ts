@@ -36,6 +36,7 @@ import type {
   NotebookPasswordResult,
   NotebookUpdate,
   RemoteModelsResponse,
+  RerankResult,
   RetrievalMode,
 } from "./types";
 import { LOCKED_EVENT, UNLOCK_HEADER, unlockHeaderValue, withUnlock } from "../lib/unlock";
@@ -281,6 +282,11 @@ export const api = {
     request<EmbeddingSettings>("/settings/embedding/new-notebooks", {
       method: "PUT",
       body: JSON.stringify({ embedding }),
+    }),
+  setRerank: (rerank: string | null) =>
+    request<RerankResult>("/settings/embedding/rerank", {
+      method: "PUT",
+      body: JSON.stringify({ rerank }),
     }),
   embeddingStorage: () => request<EmbeddingStorageItem[]>("/settings/embedding/storage"),
   deleteEmbeddingStorage: (key: string) =>

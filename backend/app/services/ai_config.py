@@ -11,6 +11,7 @@
   hãng đó không hiện trong notebook và không được gọi cho tới khi bật lại.
 - "embedding_new_notebooks": mã bộ đọc hiểu (embedding) gán sẵn cho sổ tay MỚI tạo ("" = bộ mặc định).
   Sổ tay đã có không bị đổi theo (không phát sinh phí đọc lại bất ngờ).
+- "rerank_model": bộ xếp hạng lại đoạn tìm được, vd. "voyage:rerank-3" ("" = tắt). Áp dụng cho mọi sổ tay.
 
 Registry đọc lại khi version() đổi (mọi thay đổi đều đi qua module này).
 """
@@ -30,6 +31,7 @@ HIDDEN = "hidden_models"          # id model có sẵn (models.json) người d�
 PROVIDERS = "custom_providers"    # nhà cung cấp tuỳ chỉnh (Anthropic / OpenAI Compatible)
 DISABLED = "disabled_providers"   # nhà cung cấp đang tắt tạm (vẫn giữ key)
 EMBED_NEW = "embedding_new_notebooks"  # bộ đọc hiểu cho sổ tay mới ("" = bộ mặc định)
+RERANK = "rerank_model"           # bộ xếp hạng lại ("" = tắt)
 MAX_CUSTOM_PER_PROVIDER = 10
 
 _lock = threading.Lock()
@@ -133,6 +135,25 @@ def set_new_notebook_embedding(spec: str | None) -> None:
         try:
             with conn:
                 _set(conn, EMBED_NEW, spec or "")
+        finally:
+            conn.close()
+
+
+def load_rerank() -> str | None:
+    conn = connect()
+    try:
+        return _get(conn, RERANK, "") or None
+    finally:
+        conn.close()
+
+
+def set_rerank(spec: str | None) -> None:
+    """Bật bộ xếp hạng lại (None = tắt)."""
+    with _lock:
+        conn = connect()
+        try:
+            with conn:
+                _set(conn, RERANK, spec or "")
         finally:
             conn.close()
 

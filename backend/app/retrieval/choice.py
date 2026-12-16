@@ -23,7 +23,7 @@ from typing import Any
 from ..config import settings
 from . import local_embed
 from .catalog import CATALOG, DEFAULT_MODELS, LOCAL, PROVIDERS, EmbedModel, find, provider_label
-from .embedding import DIM, KEY_ENV, PRICES, Embedder
+from .embedding import DIM, KEY_ENV, PRICES, Embedder, is_current, split_key
 from .local_embed import LocalEmbedder
 
 
@@ -132,17 +132,20 @@ def default_spec(env: Mapping[str, str] | None = None, off: set[str] | None = No
 
 def from_vector_key(vkey: str, env: Mapping[str, str] | None = None,
                     off: set[str] | None = None) -> AnyEmbedder | None:
-    """Bộ tạo ra các vector có định danh này (để tìm bằng phần nó đã đọc), nếu còn dùng được."""
-    if vkey.startswith(LOCAL + ":"):
-        return make(LOCAL, env, off) if vkey == LocalEmbedder().key else None
-    provider, sep, rest = vkey.partition(":")
-    model, sep2, dim = rest.rpartition(":")  # tên model có thể chứa ":" (vd. "...:free")
-    if not sep or not sep2 or not dim.isdigit():
+    """Bộ tạo ra các vector có định danh này (để tìm bằng phần nó đã đọc), nếu còn dùng được. Vector bản mã hoá
+    CŨ của cùng model vẫn tìm được (câu hỏi mã hoá như nhau) - dùng tạm trong lúc sổ tay đọc lại theo bản mới."""
+    parts = split_key(vkey)
+    if parts is None:
         return None
+    provider, model, dim, tag = parts
+    if provider == LOCAL:
+        if model != local_embed.MODEL_NAME or dim != local_embed.DIM or not tag:
+            return None
+        return LocalEmbedder(tag=None if tag == local_embed.INDEX_VERSION else tag) if make(LOCAL, env, off) else None
     emb = make(f"{provider}:{model}", env, off)
     if emb is None or emb.key == vkey:
         return emb
-    return replace(emb, dim=int(dim))  # type: ignore[type-var]
+    return replace(emb, dim=dim, tag=tag)  # type: ignore[type-var]
 
 
 def queryable(emb: AnyEmbedder) -> bool:
@@ -313,13 +316,17 @@ def catalog_choices(env: Mapping[str, str] | None = None) -> list[dict[str, Any]
 
 def vector_label(vkey: str) -> tuple[str, str]:
     """(tên bộ, hãng) của một định danh vector - cho danh sách "dữ liệu đọc hiểu đã lưu"."""
-    if vkey.startswith(LOCAL + ":"):
-        if vkey == LocalEmbedder().key:
-            return local_embed.LABEL, LOCAL
-        return f"{local_embed.MODEL_NAME} (bản mã hoá cũ)", LOCAL
-    provider, _, rest = vkey.partition(":")
-    model = rest.rpartition(":")[0] or rest
-    return label(f"{provider}:{model}"), provider
+    parts = split_key(vkey)
+    if parts is None:
+        return vkey, ""
+    provider, model, _, _ = parts
+    if provider == LOCAL:
+        name = local_embed.LABEL if model == local_embed.MODEL_NAME else model
+    else:
+        name = label(f"{provider}:{model}")
+    if not is_current(vkey):  # "Tên (chạy trên máy)" -> "Tên (chạy trên máy, bản mã hoá cũ)"
+        name = f"{name[:-1]}, bản mã hoá cũ)" if name.endswith(")") else f"{name} (bản mã hoá cũ)"
+    return name, provider
 
 
 def in_use(conn: sqlite3.Connection, env: Mapping[str, str] | None = None) -> dict[str, list[str]]:

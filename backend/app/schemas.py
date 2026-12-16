@@ -446,6 +446,16 @@ class EmbeddingChoiceOut(BaseModel):
     reason: str | None = None
 
 
+class RerankChoiceOut(BaseModel):
+    id: str                          # vd. "voyage:rerank-3"
+    provider: str
+    label: str
+    price_per_m: float | None = None
+    note: str = ""
+    available: bool
+    reason: str | None = None
+
+
 class EmbeddingSettingsOut(BaseModel):
     local: EmbeddingModelOut
     local_available: bool            # máy đã cài thành phần chạy bộ đọc hiểu tại chỗ
@@ -453,6 +463,14 @@ class EmbeddingSettingsOut(BaseModel):
     new_notebooks: str | None = None  # bộ gán sẵn cho sổ tay MỚI tạo (None = bộ mặc định)
     choices: list[EmbeddingChoiceOut] = []
     providers: list[EmbeddingProviderOut]
+    rerank: str | None = None        # bộ xếp hạng lại đang bật (None = tắt)
+    rerank_choices: list[RerankChoiceOut] = []
+
+
+class RerankResult(BaseModel):
+    ok: bool
+    message: str
+    settings: EmbeddingSettingsOut | None = None
 
 
 class EmbeddingStorageItem(BaseModel):
@@ -478,6 +496,12 @@ class EmbeddingChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     embedding: str | None = Field(default=None, max_length=300)  # None = dùng bộ mặc định
+
+
+class RerankChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rerank: str | None = Field(default=None, max_length=200)  # None = tắt xếp hạng lại
 
 
 class AISettings(BaseModel):

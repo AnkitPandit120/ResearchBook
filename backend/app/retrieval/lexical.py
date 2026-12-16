@@ -108,6 +108,9 @@ class LexicalRetriever:
     def search(
         self, conn: sqlite3.Connection, query: str, scope: Scope, limit: int
     ) -> list[Hit]:
+        from .focus import expand_ordinals
+
+        query = expand_ordinals(query)  # "tuần thứ 3" cũng tìm "tuần thứ ba"
         accented = has_diacritics(query)
         candidates = max(limit * 4, 40)
 

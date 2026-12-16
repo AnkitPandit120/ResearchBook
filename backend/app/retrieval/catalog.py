@@ -8,8 +8,9 @@
   `truncate` = API không nhận tham số số chiều, app tự cắt vector rồi chuẩn hoá lại.
 - Đổi `dim`/model thì định danh vector đổi -> sổ tay dùng bộ đó phải đọc lại (vector cũ vẫn giữ).
 - `contextual` = "đọc theo ngữ cảnh": mỗi đoạn được mã hoá CÙNG các đoạn liền trước / sau của tài liệu
-  (gửi theo nhóm đoạn liền nhau), nên vector của đoạn "hiểu" được nó nằm ở đâu, nói về ai trong truyện -
-  hợp với sách, truyện, tài liệu dài nhiều chương. Câu hỏi vẫn mã hoá riêng như thường.
+  (gửi theo nhóm đoạn liền nhau), nên vector của đoạn "hiểu" được nó thuộc phần nào, đang bàn về điều gì -
+  hợp với tài liệu dài nhiều chương / nhiều mục (giáo trình, sách, báo cáo, luận văn, văn bản luật...). Câu
+  hỏi vẫn mã hoá riêng như thường.
 
 Giá (USD / 1 triệu token) và tên model tra ngày 16/12/2026 trên trang chính thức của hãng (Jina: giá
 gói token, tham khảo). Giá đổi nhanh - kiểm tra lại trước khi sửa.
@@ -85,8 +86,8 @@ CATALOG: tuple[EmbedModel, ...] = (
     EmbedModel("voyage", "voyage-4-lite", "Voyage 4 Lite", 1024, 0.02, 32000),
     EmbedModel("voyage", "voyage-context-4", "Voyage Context 4 (đọc theo ngữ cảnh)", 1024, 0.12, 32000,
                contextual=True,
-               note="Mỗi đoạn được hiểu cùng các đoạn xung quanh trong cùng tài liệu: hợp với truyện, sách nhiều "
-                    "chương (biết đoạn đang nói về ai, ở chương nào)."),
+               note="Mỗi đoạn được hiểu cùng các đoạn xung quanh trong cùng tài liệu: hợp với tài liệu dài nhiều "
+                    "chương, nhiều mục (biết đoạn thuộc phần nào, đang bàn về điều gì)."),
     EmbedModel("cohere", "embed-v5.0-pro", "Cohere Embed 5 Pro", 1024, 0.12, 128000),
     EmbedModel("cohere", "embed-v5.0-fast", "Cohere Embed 5 Fast", 1024, 0.08, 128000),
     EmbedModel("jina", "jina-embeddings-v5-text-small", "Jina Embeddings v5 Small", 1024, 0.05, 32768),

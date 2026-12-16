@@ -84,6 +84,7 @@ export function EmbeddingPanel() {
       </section>
 
       <NewNotebookChoice data={data} />
+      <RerankChoice data={data} />
 
       <ProviderGroup
         title="Chỉ dùng để đọc hiểu"
@@ -198,6 +199,105 @@ function priceText(price: number | null): string {
   if (price == null) return "Miễn phí";
   if (price === 0) return "Miễn phí";
   return `${formatPrice(price)} / 1 triệu token`;
+}
+
+// ------------------------------------------------------------------ xếp hạng lại
+
+/** Ước tính chi phí mỗi câu hỏi: ~30 đoạn × ~750 token được đọc lại. */
+const RERANK_TOKENS_PER_QUESTION = 22_000;
+
+function RerankChoice({ data }: { data: EmbeddingSettings }) {
+  const qc = useQueryClient();
+  const [pending, setPending] = useState<string | null>(null);
+  const current = data.rerank;
+  const available = data.rerank_choices.filter((c) => c.available);
+  const stale = current && !available.some((c) => c.id === current)
+    ? data.rerank_choices.find((c) => c.id === current)
+    : undefined;
+
+  const rows: { id: string | null; label: string; meta: string; provider: string; disabled?: string | null }[] = [
+    { id: null, label: "Tắt", meta: "Dùng thứ tự tìm được, không tốn thêm phí", provider: "local" },
+    ...available.map((c) => ({ id: c.id, label: c.label, meta: rerankMeta(c.price_per_m, c.note), provider: c.provider })),
+    ...(stale ? [{ id: stale.id, label: stale.label, meta: "", provider: stale.provider, disabled: stale.reason }] : []),
+  ];
+
+  const select = async (id: string | null) => {
+    if (id === current) return;
+    setPending(id ?? "off");
+    try {
+      const r = await api.setRerank(id);
+      if (r.settings) qc.setQueryData(EMBEDDING_SETTINGS_KEY, r.settings);
+      toast(r.message, r.ok ? undefined : "error");
+    } catch (err) {
+      toast((err as Error).message, "error");
+    } finally {
+      setPending(null);
+    }
+  };
+
+  return (
+    <section>
+      <div className="mb-2.5 px-1">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">Xếp hạng lại kết quả tìm</h3>
+        <p className="mt-0.5 text-[12px] text-fg-3">
+          Với tài liệu dài, AI đọc lại các đoạn tìm được cùng câu hỏi và đưa đoạn sát ý nhất lên đầu. Áp dụng cho mọi sổ tay.
+        </p>
+      </div>
+      <div role="radiogroup" aria-label="Xếp hạng lại kết quả tìm" className="rb-card overflow-hidden rounded-2xl border border-line bg-surface">
+        {rows.map((r, i) => {
+          const active = r.id === current;
+          const busy = pending === (r.id ?? "off");
+          return (
+            <button
+              key={r.id ?? "off"}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => void select(r.id)}
+              disabled={pending !== null || (!!r.disabled && !active)}
+              title={r.disabled ?? undefined}
+              className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition disabled:cursor-default sm:px-5 ${
+                i > 0 ? "border-t border-line" : ""
+              } ${active ? "bg-accent-soft/55" : "hover:bg-subtle/50"}`}
+            >
+              <span
+                aria-hidden
+                className={`flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px] transition ${
+                  active ? "border-accent bg-accent" : "border-line-strong"
+                }`}
+              >
+                {busy ? (
+                  <Loader2 className="size-2.5 animate-spin text-accent-fg" />
+                ) : (
+                  active && <span className="size-1.5 rounded-full bg-accent-fg" />
+                )}
+              </span>
+              {r.id ? (
+                <ProviderLogo id={r.provider} label={r.label} size="sm" decorative />
+              ) : (
+                <span aria-hidden className="flex size-6 shrink-0 items-center justify-center">
+                  <CirclePause className="size-4 text-fg-3" />
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate text-[13px] text-fg ${active ? "font-semibold" : "font-medium"}`}>{r.label}</span>
+                <span className={`block text-[11px] ${r.disabled ? "text-warn" : "text-fg-3"}`}>{r.disabled ?? r.meta}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {available.length === 0 && (
+        <p className="mt-2 px-1 text-xs text-fg-3">Thêm key Voyage AI, Cohere hoặc Jina AI bên dưới để bật.</p>
+      )}
+    </section>
+  );
+}
+
+function rerankMeta(price: number | null, note: string): string {
+  const each = price ? (price * RERANK_TOKENS_PER_QUESTION) / 1e6 : 0;
+  const cost = each ? ` · ~$${each < 0.01 ? each.toFixed(4) : each.toFixed(3)} mỗi câu hỏi` : "";
+  return `${priceText(price)}${cost}${note ? ` · ${note}` : ""}`;
 }
 
 // ------------------------------------------------------------------ hãng

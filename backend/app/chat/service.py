@@ -39,6 +39,7 @@ from ..providers.base import ChatMessage, LLMProvider, StreamEvent
 from ..providers.model_info import ModelInfo
 from ..providers.pricing import usage_cost
 from ..retrieval import RetrievalResult, retrieve
+from ..retrieval.focus import focus_budget
 from ..retrieval.service import wide_top_k
 from ..services import budget
 from .citation_check import load_page_labels
@@ -386,7 +387,12 @@ def _retrieve(notebook_id: str, question: str, mode: str, context_window: int | 
         if context_window and context_window < 40_000:
             max_tokens = max(int(context_window * 0.4), 1_000)
         top_k = wide_top_k(context_window, factor) if factor != 1.0 else None
+        # Câu hỏi gọi đúng tên một phần / chương: đọc trọn phần / chương ấy ("Dài hơn" được nhiều hơn).
+        focus_tokens = focus_budget(context_window, factor)
+        if max_tokens is not None:
+            focus_tokens = min(focus_tokens, max_tokens)
         return retrieve(conn, notebook_id, question, mode=mode,  # type: ignore[arg-type]
-                        context_window=context_window, top_k=top_k, max_tokens=max_tokens, neighbors=1)
+                        context_window=context_window, top_k=top_k, max_tokens=max_tokens, neighbors=1,
+                        focus_tokens=focus_tokens)
     finally:
         conn.close()

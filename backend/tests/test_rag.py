@@ -85,8 +85,10 @@ def test_neighbor_chunks_give_continuous_context(db, client):
     nid = client.post("/api/notebooks", json={"title": "Kề"}).json()["id"]
     try:
         insert_source(db, nid, "Truyện", _novel(6))
-        base = retrieve(db, nid, "chương 3", mode="search", top_k=2, retrievers=[LexicalRetriever()])
-        wide = retrieve(db, nid, "chương 3", mode="search", top_k=2, retrievers=[LexicalRetriever()], neighbors=1)
+        # focus_tokens=0: tắt "đọc trọn chương" (câu hỏi gọi đúng tên chương 3) để chỉ thử phần đoạn kề.
+        base = retrieve(db, nid, "chương 3", mode="search", top_k=2, retrievers=[LexicalRetriever()], focus_tokens=0)
+        wide = retrieve(db, nid, "chương 3", mode="search", top_k=2, retrievers=[LexicalRetriever()], neighbors=1,
+                        focus_tokens=0)
         assert len(wide.chunks) > len(base.chunks)
         positions = {(c.source_id, c.position) for c in wide.chunks}
         for c in base.chunks:  # có đoạn liền trước hoặc liền sau của mỗi đoạn liên quan
@@ -141,7 +143,7 @@ def test_cosine_scores_take_best_window(monkeypatch):
     rows = [
         {"chunk_id": 1, "vector": pack([0.0, 1.0]) + pack([0.6, 0.8])},  # khúc 2 khớp: 0.6
         {"chunk_id": 2, "vector": pack([0.9, 0.436])},                    # một vector: 0.9
-        {"chunk_id": 3, "vector": pack([0.0, 1.0])},                      # 0 < MIN_SCORE: bỏ
+        {"chunk_id": 3, "vector": pack([0.0, 1.0])},                      # điểm 0: không liên quan -> bỏ
         {"chunk_id": 4, "vector": b"\x00" * 5},                           # hỏng: bỏ qua
     ]
     want = {1: 0.6, 2: 0.9}

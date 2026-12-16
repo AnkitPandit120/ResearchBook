@@ -20,6 +20,7 @@ from ..services import budget
 from ..providers.base import _Abort
 from ..providers.model_info import ModelInfo
 from ..providers.registry import ModelError, ModelRegistry, get_registry
+from ..retrieval import rerank as rerank_mod
 from ..retrieval.catalog import PROVIDERS as EMBED_PROVIDERS
 from ..schemas import (
     AISettings,
@@ -220,7 +221,8 @@ async def context_estimate(
         conn.close()
 
 
-_EMBED_ID = re.compile(r"^[^:]+:(.+):\d+$")  # "gemini:gemini-embedding-2:768" (model nhúng vector)
+# "gemini:gemini-embedding-2:768" (model nhúng vector); có thể kèm phiên bản mã hoá cũ ":r1"
+_EMBED_ID = re.compile(r"^[^:]+:(.+?):\d+(?::[a-z]\w*)?$")
 
 
 def _describe_usage_models(rows: list[dict], registry: ModelRegistry) -> None:
@@ -233,8 +235,11 @@ def _describe_usage_models(rows: list[dict], registry: ModelRegistry) -> None:
         provider = registry.providers.get(pid)
         info = models.get(mid)
         embed = _EMBED_ID.match(mid)
+        ranker = rerank_mod.find(mid) if info is None else None   # "voyage:rerank-3" (xếp hạng lại)
         if info is not None:
             label = info.label
+        elif ranker is not None:
+            label = ranker.label
         elif embed:
             label = embed.group(1)
         else:
@@ -243,13 +248,14 @@ def _describe_usage_models(rows: list[dict], registry: ModelRegistry) -> None:
             plabel = provider.label
         elif pid.startswith("custom-"):
             plabel = "Nhà cung cấp tuỳ chỉnh (đã xoá)"
-        elif embed and pid in EMBED_PROVIDERS:  # hãng chỉ dùng để đọc hiểu (Voyage AI, Cohere, Jina AI)
+        elif (embed or ranker) and pid in EMBED_PROVIDERS:  # hãng chỉ dùng để đọc hiểu (Voyage AI, Cohere, Jina AI)
             plabel = EMBED_PROVIDERS[pid].label
         else:
             plabel = pid or "Không rõ"
         r["provider"] = pid or None
         r["label"] = label
-        r["provider_label"] = f"{plabel} · tìm theo ý nghĩa" if embed else plabel
+        r["provider_label"] = (f"{plabel} · xếp hạng lại" if ranker else
+                               f"{plabel} · tìm theo ý nghĩa" if embed else plabel)
         r["provider_kind"] = getattr(provider, "kind", None) if getattr(provider, "custom", False) else None
 
 

@@ -5,6 +5,8 @@
 - KHÔNG BAO GIỜ trả key về trình duyệt (chỉ 4 ký tự cuối).
 - Kiểm tra key trước khi lưu: Cohere có API kiểm tra miễn phí; Voyage / Jina không có nên gửi thử một
   chữ "ping" (~1 token, không đáng kể). Key bị hãng từ chối thì không lưu.
+- Xếp hạng lại (rerank.py): bật một bộ cho mọi sổ tay; trước khi bật gửi thử một câu rất ngắn để chắc key và
+  model dùng được.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 
 from ..retrieval import local_embed
+from ..retrieval import rerank as rerank_mod
 from ..retrieval.catalog import CATALOG, LOCAL, PROVIDERS, EmbedProvider
 from ..retrieval.choice import ChoiceError, base_url, catalog_choices, default_spec, delete_vectors, parse, storage
 from ..retrieval.embedding import Embedder, EmbeddingError, clear_errors, embed_in_background
@@ -28,6 +31,9 @@ from ..schemas import (
     EmbeddingSettingsOut,
     EmbeddingStorageItem,
     KeyUpdate,
+    RerankChoice,
+    RerankChoiceOut,
+    RerankResult,
 )
 from ..services import ai_config, keystore
 
@@ -78,6 +84,8 @@ def _settings_out() -> EmbeddingSettingsOut:
         new_notebooks=ai_config.load_new_notebook_embedding(),
         choices=[EmbeddingChoiceOut(**c) for c in catalog_choices()],
         providers=[_provider_out(p, off) for p in PROVIDERS.values()],
+        rerank=ai_config.load_rerank(),
+        rerank_choices=[RerankChoiceOut(**c) for c in rerank_mod.choices()],
     )
 
 
@@ -216,3 +224,38 @@ def delete_storage(key: str):
         return [EmbeddingStorageItem(**x) for x in storage(conn)]
     finally:
         conn.close()
+
+
+# ------------------------------------------------------------------ xếp hạng lại
+
+
+def _probe_rerank(ranker: rerank_mod.Reranker) -> str | None:
+    """None = dùng được; còn lại là lý do (tiếng Việt). Mất mạng / hãng bận -> "" (chưa kiểm tra được)."""
+    with httpx.Client(timeout=VERIFY_TIMEOUT, transport=TRANSPORT) as client:
+        try:
+            ranker.rank("ping", ["ping", "pong"], client=client)
+        except EmbeddingError as exc:
+            return "" if exc.retryable else exc.message
+    return None
+
+
+@router.put("/rerank", response_model=RerankResult)
+async def set_rerank(body: RerankChoice):
+    """Bật / tắt xếp hạng lại cho mọi sổ tay. Bật thì gửi thử trước (vài token): key hoặc model không dùng được
+    thì không bật."""
+    spec = (body.rerank or "").strip() or None
+    if spec is None:
+        ai_config.set_rerank(None)
+        return RerankResult(ok=True, message="Đã tắt xếp hạng lại.", settings=_settings_out())
+    ranker, why = rerank_mod.availability(spec)
+    if ranker is None:
+        return RerankResult(ok=False, message=why or "Bộ xếp hạng lại này chưa dùng được.", settings=_settings_out())
+    try:
+        problem = await asyncio.wait_for(asyncio.to_thread(_probe_rerank, ranker), VERIFY_TIMEOUT + 5)
+    except asyncio.TimeoutError:
+        problem = ""
+    if problem:
+        return RerankResult(ok=False, message=f"Chưa bật được: {problem}", settings=_settings_out())
+    ai_config.set_rerank(spec)
+    note = "" if problem is None else " (chưa kiểm tra được vì mất mạng hoặc hãng đang bận)"
+    return RerankResult(ok=True, message=f"Đã bật xếp hạng lại bằng {ranker.label}{note}.", settings=_settings_out())

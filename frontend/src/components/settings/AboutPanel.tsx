@@ -52,7 +52,7 @@ const FEATURES = [
   {
     icon: Repeat,
     title: "Chọn bộ đọc hiểu cho từng notebook",
-    text: "Tài liệu dài, truyện nhiều chương? Dùng bộ của Gemini, OpenAI, Voyage AI, Cohere, Jina AI… Đổi qua lại không phải đọc lại.",
+    text: "Tài liệu dài, nhiều chương? Dùng bộ của Gemini, OpenAI, Voyage AI, Cohere, Jina AI… Đổi qua lại không phải đọc lại.",
   },
 ];
 
@@ -108,7 +108,7 @@ const STEPS: Step[] = [
         Thêm nguồn xong, dòng cuối cột Nguồn hiện <b>AI đang đọc hiểu nguồn…</b> rồi <b>AI đã đọc hiểu xong nguồn</b>: từ
         đó bạn hỏi bằng lời của mình, AI vẫn tìm đúng đoạn. Mặc định dùng bộ đọc hiểu chạy ngay trên máy (miễn phí). Tài liệu
         dài? Bấm vào dòng đó để chọn bộ của <b>Gemini</b>, <b>OpenAI</b>, <b>Voyage AI</b>, <b>Cohere</b>, <b>Jina AI</b>{" "}
-        hoặc <b>OpenRouter</b>; bộ <b>đọc theo ngữ cảnh</b> hợp với truyện, sách nhiều chương. Mỗi bộ giữ phần đã đọc nên đổi
+        hoặc <b>OpenRouter</b>; bộ <b>đọc theo ngữ cảnh</b> hợp với tài liệu dài nhiều chương, nhiều mục. Mỗi bộ giữ phần đã đọc nên đổi
         qua lại không tốn thêm, chỉ nguồn mới thêm mới phải đọc. Key của Voyage AI, Cohere, Jina AI nhập ở{" "}
         <b>Cài đặt → Đọc hiểu nguồn</b>.
       </>
@@ -183,9 +183,10 @@ const STEPS: Step[] = [
 ];
 
 const TIPS = [
-  "Câu hỏi càng cụ thể, câu trả lời càng sát. Ví dụ: “So sánh trận Bạch Đằng 938 và 1288 về chiến thuật”.",
+  "Câu hỏi càng cụ thể, câu trả lời càng sát. Gọi đúng tên chương / mục (“Chương 3”, “Điều 5”, “Phần II”) thì AI đọc trọn chương / mục đó.",
   "Tắt bớt nguồn không liên quan để AI tập trung và tốn ít token hơn.",
-  "Truyện, sách dài nhiều chương: chọn bộ đọc hiểu “đọc theo ngữ cảnh” (Voyage Context 4) để AI tìm đúng đoạn hơn.",
+  "Tài liệu dài nhiều chương (giáo trình, sách, báo cáo, luận văn…): chọn bộ đọc hiểu “đọc theo ngữ cảnh” (Voyage Context 4) để AI tìm đúng đoạn hơn.",
+  "Muốn AI chọn đoạn sát câu hỏi hơn nữa: bật Xếp hạng lại kết quả tìm ở Cài đặt → Đọc hiểu nguồn (cần key Voyage AI, Cohere hoặc Jina AI).",
   "Câu trả lời chưa ưng ý? Đổi model ở góc dưới ô chat rồi hỏi lại. Gặp lỗi thì bấm tên một model khác ngay dưới thông báo lỗi.",
   "Muốn chuyển notebook sang máy khác: Tuỳ chỉnh → Xuất .zip, rồi nhập lại ở Cài đặt → Chi phí & sao lưu.",
 ];

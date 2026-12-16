@@ -14,6 +14,7 @@ from ..config import settings
 from ..providers.model_info import ModelInfo
 from ..providers.pricing import estimate_cost
 from ..retrieval import full_budget, resolve_scope
+from ..retrieval import focus as focus_mod
 from ..retrieval.service import NEIGHBOR_BUDGET_SHARE, TOKENS_PER_RESULT, wide_top_k
 from ..services.chunker import estimate_tokens
 from .prompts import SYSTEM_PROMPT
@@ -75,8 +76,15 @@ def estimate(
         mode = "full"
     else:
         mode = "full" if source_tokens <= full_budget(window) else "search"
-    search_cap = (int(wide_top_k(window, retrieval_factor(length, question)) * TOKENS_PER_RESULT * (1 + NEIGHBOR_BUDGET_SHARE))
+    factor = retrieval_factor(length, question)
+    search_cap = (int(wide_top_k(window, factor) * TOKENS_PER_RESULT * (1 + NEIGHBOR_BUDGET_SHARE))
                   + OUTLINE_TOKENS)
+    # Câu hỏi gọi đúng tên một phần / chương: phần / chương ấy được đọc trọn (giống retrieve()).
+    if mode == "search" and question:
+        target = focus_mod.find_focus(conn, scope, question)
+        if target:
+            read = min(focus_mod.focus_tokens(conn, target), focus_mod.focus_budget(window, factor))
+            search_cap = search_cap // 2 + read
     if window and window < 40_000:  # giống chat/service._retrieve
         search_cap = min(search_cap, max(int(window * 0.4), 1_000))
     search_sources = min(source_tokens, search_cap)

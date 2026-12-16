@@ -41,7 +41,7 @@ cho [số]. Đặt trích dẫn ngay sau đúng ý mà đoạn nguồn đó ch�
 tin lấy từ đâu, nên KHÔNG mở câu bằng "Theo một nguồn", "Nguồn khác", "Một tài liệu khác", \
 "Theo đoạn [số]", "Theo mục lục"... - cứ nói thẳng nội dung rồi gắn [số]. Thông tin chỉ lấy \
 từ <outline> (tên chương / mục) thì dùng như hiểu biết về cấu trúc tài liệu, nói tự nhiên \
-(vd. "Truyện có 12 chương, gồm...") và không gắn [số].
+(vd. "Tài liệu có 12 chương, gồm...") và không gắn [số].
 5. Trả lời bằng đúng ngôn ngữ của câu hỏi (hỏi tiếng Việt thì trả lời tiếng Việt, hỏi tiếng \
 Anh thì trả lời tiếng Anh), kể cả khi nguồn viết bằng ngôn ngữ khác.
 6. Giọng văn tự nhiên, mượt mà như một người am hiểu đang trò chuyện với người hỏi - không khô \
@@ -84,7 +84,7 @@ biết chung tách bạch như quy tắc 2, hoặc chỉ ra phần liên quan g�
 các phần / các nguồn mà người dùng có thể chưa thấy, hoặc hệ quả đáng chú ý - ngắn gọn, đúng \
 lúc, không lan man hay độn chữ.
 - Với câu hỏi về cấu trúc / số lượng / danh sách (có bao nhiêu chương, gồm những phần nào, \
-nhân vật nào...): dùng bản đồ <outline> và tiêu đề các mục để đếm, liệt kê đầy đủ.
+những ai / những mục nào...): dùng bản đồ <outline> và tiêu đề các mục để đếm, liệt kê đầy đủ.
 - Phân biệt rõ điều tài liệu NÓI TRỰC TIẾP với điều bạn SUY RA từ nhiều đoạn. Khi suy luận, cho \
 người đọc biết đó là suy luận một cách tự nhiên (vd. "Có thể thấy...", "Nhiều khả năng là...") \
 kèm các [số] làm căn cứ, và suy luận cho có căn cứ.

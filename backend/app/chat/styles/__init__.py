@@ -102,7 +102,7 @@ LENGTH_RETRIEVAL_FACTOR = {"short": 1.0, "default": 1.0, "long": 1.5, "adaptive"
 # trên chữ đã bỏ dấu, nên gõ không dấu ("liet ke") cũng nhận ra.
 _BROAD_QUESTION = re.compile(
     r"\b(liet ke|ke het|ke ra|tat ca|toan bo|day du|chi tiet|phan tich|so sanh|tong hop|tom tat|tom luoc|"
-    r"dien bien|qua trinh|nhung ai|nhung gi|cac nhan vat|danh sach|bao nhieu|moi quan he|giai thich|"
+    r"dien bien|qua trinh|nhung ai|nhung gi|danh sach|bao nhieu|moi quan he|giai thich|"
     r"vi sao|tai sao|nhu the nao|y nghia|danh gia|cam nhan|"
     r"list|all|every|compare|analy[sz]e|summari[sz]e|explain|why|how|in detail)\b")
 

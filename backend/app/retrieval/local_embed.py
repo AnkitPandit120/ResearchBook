@@ -58,7 +58,9 @@ WINDOW_TOKENS = 256    # độ dài một khúc khi mã hoá đoạn tài liệu
 WINDOW_OVERLAP = 48    # token chồng lấn giữa hai khúc liền nhau (~1-2 câu)
 MAX_HEADER_TOKENS = 64  # tiền tố + tiêu đề lặp lại ở đầu MỖI khúc: tiêu đề quá dài thì cắt bớt
 SNAP_BACK = 16         # dời điểm bắt đầu khúc lùi tối đa chừng này token để không cắt giữa một từ
-# Đổi cách mã hoá đoạn thì tăng số này: định danh (key) đổi -> các đoạn tự được mã hoá lại ở nền.
+# Đổi cách mã hoá đoạn thì đổi mã này: định danh (key) đổi -> các đoạn tự được mã hoá lại ở nền; trong lúc đó
+# vẫn tìm bằng vector phiên bản cũ (cùng model, câu hỏi mã hoá như nhau), đọc xong mới xoá bản cũ.
+# w256: khúc 256 token, tiêu đề kèm mỗi khúc "Tên nguồn - Chương / Mục".
 INDEX_VERSION = "w256"
 REPO = "Xenova/multilingual-e5-small"
 REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78"  # ghim phiên bản: file không đổi ngầm
@@ -265,9 +267,14 @@ class LocalEmbedder:
     price_per_m = None  # miễn phí: không ghi vào nhật ký chi phí
     batch = BATCH
 
+    def __init__(self, tag: str | None = None):
+        # tag: phiên bản mã hoá của các vector cần TÌM (None = bản hiện tại). Chỉ dùng để tìm bằng vector bản cũ
+        # trong lúc đọc lại; mã hoá đoạn mới luôn theo bản hiện tại.
+        self.tag = tag
+
     @property
     def key(self) -> str:
-        return f"local:{MODEL_NAME}:{DIM}:{INDEX_VERSION}"
+        return f"local:{MODEL_NAME}:{DIM}:{self.tag or INDEX_VERSION}"
 
     def ready(self) -> bool:
         """Dùng được ngay (không phải tải gì) - kiểm tra trước khi nhúng câu hỏi lúc chat."""
