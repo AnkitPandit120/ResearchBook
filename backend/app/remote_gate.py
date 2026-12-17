@@ -24,8 +24,9 @@ PUBLIC_API = {"/api/remote/session", "/api/remote/login", "/api/remote/logout", 
 NEVER_REMOTE = ("/docs", "/redoc", "/openapi.json")
 # Từ điện thoại không làm được (mọi phương thức): tải toàn bộ dữ liệu, nhật ký, cài đặt điện thoại.
 HOST_ONLY_ALL = ("/api/backups", "/api/system/report", "/api/remote/")
-# Từ điện thoại chỉ xem, không sửa: API key / model / đọc hiểu, ngân sách, cập nhật / tắt, Bộ cài, hướng dẫn lần đầu.
-HOST_ONLY_WRITE = ("/api/settings/", "/api/system/", "/api/addons", "/api/budget", "/api/onboarding/")
+# Từ điện thoại chỉ xem, không sửa: API key / model / đọc hiểu, ngân sách, cập nhật / tắt, Bộ cài, hướng dẫn lần đầu,
+# giữ / giải phóng file gốc hàng loạt.
+HOST_ONLY_WRITE = ("/api/settings/", "/api/system/", "/api/addons", "/api/budget", "/api/onboarding/", "/api/storage")
 HOST_ONLY_MESSAGE = "Việc này chỉ làm được trên máy tính đang chạy ResearchBook."
 
 

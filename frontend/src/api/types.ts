@@ -178,8 +178,55 @@ export interface Source {
   token_estimate: number | null;
   ocr_model: string | null;
   chunk_count: number;
+  /** Còn giữ file gốc trên máy (false: đã bỏ để tiết kiệm dung lượng, nội dung vẫn còn). */
+  has_file: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export type StorageCategoryKey = "originals" | "content" | "vectors" | "models" | "audio" | "backups" | "temp" | "other";
+export type CleanupKey = "temp" | "database" | "unused_vectors" | "originals" | "old_backups" | "all_backups";
+
+export interface StorageNotebook {
+  notebook_id: string;
+  title: string;
+  emoji: string | null;
+  files: number;
+  original_bytes: number;
+  freeable_count: number;
+  freeable_bytes: number;
+  data_bytes: number;
+  vectors_bytes: number;
+  audio_bytes: number;
+  total_bytes: number;
+}
+
+/** Cài đặt → Lưu trữ: toàn cảnh dung lượng, phân tích, các mục dọn dẹp. */
+export interface StorageInfo {
+  total_bytes: number;
+  /** Nén dữ liệu đọc hiểu (vector float16). */
+  vector_compaction: { compact: boolean; half_bytes: number; full_bytes: number; saving_if_on: number; cost_if_off: number };
+  categories: { key: StorageCategoryKey; label: string; bytes: number; hint: string }[];
+  disk: { total_bytes: number; free_bytes: number };
+  data_dir: string;
+  keep_originals: boolean;
+  database: {
+    file_bytes: number;
+    free_bytes: number;
+    vectors_bytes: number;
+    text_bytes: number;
+    chunks_bytes: number;
+    content_bytes: number;
+  };
+  models: { models_bytes: number; libraries_bytes: number };
+  notebooks: StorageNotebook[];
+  embeddings: EmbeddingStorageItem[];
+  cleanup: { key: CleanupKey; label: string; description: string; bytes: number; count: number; recommended: boolean }[];
+}
+
+export interface CleanupResult {
+  freed_bytes: number;
+  results: { key: CleanupKey; freed_bytes: number; error: string | null }[];
 }
 
 /** Tiến độ "mã hoá" (nhúng vector) để tìm theo ý nghĩa - bước chuẩn bị của RAG. */
@@ -296,6 +343,8 @@ export interface EmbeddingStorageItem {
   bytes: number;
   notebooks: number;
   in_use: number;
+  /** Bộ sổ tay đã chọn / mặc định: dọn dẹp không xoá (kể cả khi tạm thiếu key). */
+  kept?: boolean;
 }
 
 export interface UploadResult {
@@ -572,6 +621,8 @@ export interface UsageSummary {
     label: string;
     provider_label: string;
     provider_kind?: CustomKind | null;
+    /** Dòng gộp các model đã ngừng / đã xoá ("Không rõ/Đã xóa"), luôn ở cuối. */
+    unknown?: boolean;
   })[];
   by_kind: (UsageRow & { kind: string })[];
   /** Notebook còn tồn tại, cuối cùng là MỘT dòng deleted = true: notebook đã xoá / không rõ. */

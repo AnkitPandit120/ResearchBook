@@ -227,6 +227,8 @@ _EMBED_ID = re.compile(r"^[^:]+:(.+?):\d+(?::[a-z]\w*)?$")
 
 def _describe_usage_models(rows: list[dict], registry: ModelRegistry) -> None:
     """Thêm tên dễ đọc cho bảng "Theo model": label, provider_label, provider_kind (để hiện logo)."""
+    from ..studio.audio import TTS_MODELS
+
     models = {m.id: m for m in registry.all_models(include_hidden=True)}
     for r in rows:
         mid, pid = r.get("model_id") or "", r.get("provider") or ""
@@ -236,8 +238,11 @@ def _describe_usage_models(rows: list[dict], registry: ModelRegistry) -> None:
         info = models.get(mid)
         embed = _EMBED_ID.match(mid)
         ranker = rerank_mod.find(mid) if info is None else None   # "voyage:rerank-3" (xếp hạng lại)
+        tts = TTS_MODELS.get(mid.split(":", 1)[1]) if info is None and ":" in mid else None  # Tóm tắt âm thanh
         if info is not None:
             label = info.label
+        elif tts is not None:
+            label = tts.label
         elif ranker is not None:
             label = ranker.label
         elif embed:
@@ -257,7 +262,29 @@ def _describe_usage_models(rows: list[dict], registry: ModelRegistry) -> None:
         r["provider_label"] = (f"{plabel} · xếp hạng lại" if ranker else
                                f"{plabel} · tìm theo ý nghĩa" if embed else plabel)
         r["provider_kind"] = getattr(provider, "kind", None) if getattr(provider, "custom", False) else None
+        # Model đã ngừng (không còn trong danh mục) hoặc của nhà cung cấp tuỳ chỉnh đã xoá: gộp ở dưới.
+        r["unknown"] = info is None and ranker is None and tts is None and not embed
+    _merge_unknown(rows)
 
+
+def _merge_unknown(rows: list[dict]) -> None:
+    """Gộp mọi model không còn trong danh mục thành MỘT dòng "Không rõ/Đã xóa", luôn ở cuối."""
+    gone = [r for r in rows if r.get("unknown")]
+    if not gone:
+        return
+    keep = [r for r in rows if not r.get("unknown")]
+
+    def total(key: str) -> int | float | None:
+        vals = [r.get(key) for r in gone if r.get(key) is not None]
+        return sum(vals) if vals else None
+
+    merged = {"model_id": None, "provider": None, "label": "Không rõ/Đã xóa",
+              "provider_label": f"{len(gone)} model đã ngừng hoặc đã xoá" if len(gone) > 1 else
+              "Model đã ngừng hoặc đã xoá", "provider_kind": None, "unknown": True,
+              "calls": sum(r.get("calls") or 0 for r in gone)}
+    for key in ("input_tokens", "output_tokens", "cached_tokens", "cost_usd", "credits", "unpriced_calls"):
+        merged[key] = total(key)
+    rows[:] = keep + [merged]
 
 @router.get("/usage")
 def usage_summary(days: int = 30, hours: int | None = None, db: sqlite3.Connection = Depends(get_db),

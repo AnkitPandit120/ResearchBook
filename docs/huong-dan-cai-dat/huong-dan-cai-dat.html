@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn cài đặt ResearchBook</title>
+<!--
+  Nguồn của "Hướng dẫn cài đặt ResearchBook.pdf". Sửa file này rồi in lại thành PDF:
+    chrome --headless=new --no-pdf-header-footer --print-to-pdf="Hướng dẫn cài đặt ResearchBook.pdf" huong-dan-cai-dat.html
+  Ảnh nằm trong img/. Ảnh giao diện chụp ở nền sáng, khung 1280 px.
+-->
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root {
+    --fg: #191815; --fg2: #534f46; --fg3: #847e72; --line: #e2ddd1; --subtle: #f3efe6;
+    --accent: #c6613f; --accent-text: #a64828; --accent-soft: #f6e8e1;
+    --ok-soft: #e6f0ea; --ok-line: #2d6a4f; --warn-soft: #fbf1df; --warn-line: #c98a1b;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; font-size: 10.5pt; line-height: 1.6; color: var(--fg2); background: #fff; }
+  h1, h2, h3 { font-family: Cambria, Georgia, serif; color: var(--fg); letter-spacing: -0.01em; }
+  h2 { font-size: 19pt; margin: 22pt 0 6pt; break-after: avoid; }
+  h3 { font-size: 13pt; margin: 16pt 0 4pt; break-after: avoid; }
+  p { margin: 5pt 0; }
+  b { color: var(--fg); font-weight: 600; }
+  a { color: var(--accent-text); text-decoration: none; }
+  ul, ol { margin: 5pt 0; padding-left: 18pt; }
+  li { margin: 2.5pt 0; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 9pt; background: var(--subtle); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--fg); }
+  kbd { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.5pt; border: 1px solid #cbc3b2; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; color: var(--fg); }
+
+  .cover { height: 263mm; border-radius: 14px; padding: 60mm 14mm 0; background: linear-gradient(160deg, #f6e8e1 0%, #fcfbf7 55%, #fdfcf9 100%); break-after: page; }
+  .cover img { width: 30mm; }
+  .cover h1 { font-size: 34pt; line-height: 1.12; margin: 8mm 0 3mm; }
+  .cover .lead { font-size: 13.5pt; line-height: 1.55; color: var(--fg2); max-width: 150mm; }
+  .chips { display: flex; gap: 6pt; margin: 6mm 0 8mm; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 2pt 10pt; font-size: 9.5pt; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12pt 16pt; }
+  .card h3 { margin-top: 0; }
+  .muted { color: var(--fg3); font-size: 9.5pt; }
+
+  .step { display: flex; align-items: center; gap: 9pt; margin: 22pt 0 6pt; break-after: avoid; }
+  .step .n { width: 22pt; height: 22pt; border-radius: 50%; background: var(--accent); color: #fff; font: 600 11pt "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; flex: none; }
+  .step h2 { margin: 0; }
+
+  .term { background: #121212; color: #e6e6e6; border-radius: 9px; overflow: hidden; margin: 8pt 0; break-inside: avoid; font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.6pt; line-height: 1.45; }
+  .term .bar { background: #262626; color: #bdbdbd; font: 9pt "Segoe UI", sans-serif; padding: 4pt 10pt; display: flex; align-items: center; gap: 6pt; }
+  .term .bar::before { content: ""; width: 8pt; height: 8pt; background: #3b82f6; border-radius: 2px; }
+  .term pre { margin: 0; padding: 9pt 12pt; white-space: pre; font: inherit; }
+  .t-dim { color: #8a8a8a; } .t-cu { color: #ca7a5e; } .t-b { color: #fff; font-weight: 700; } .t-y { color: #e8c170; } .t-g { color: #5fd38a; }
+
+  .note { border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; padding: 8pt 12pt; margin: 8pt 0; break-inside: avoid; }
+  .note.ok { border-color: var(--ok-line); background: var(--ok-soft); }
+  .note.warn { border-color: var(--warn-line); background: var(--warn-soft); }
+
+  figure { margin: 10pt 0; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; }
+  figure.narrow img { max-width: 72%; }
+  figcaption { font-size: 9pt; color: var(--fg3); margin-top: 3pt; }
+
+  table { width: 100%; border-collapse: collapse; margin: 8pt 0; font-size: 9.8pt; break-inside: auto; }
+  th { text-align: left; background: var(--subtle); color: var(--fg); font-weight: 600; padding: 5pt 8pt; }
+  td { border-bottom: 1px solid var(--line); padding: 6pt 8pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .page-break { break-before: page; }
+  .footer { text-align: center; color: var(--fg3); font-size: 9pt; margin-top: 18pt; }
+</style>
+</head>
+<body>
+
+<!-- ========================= Trang bìa ========================= -->
+<section class="cover">
+  <img src="img/logo.svg" alt="">
+  <h1>Hướng dẫn cài đặt<br>ResearchBook</h1>
+  <p class="lead">Sổ tay nghiên cứu chạy ngay trên máy tính của bạn: gom tài liệu vào một chỗ, đặt câu hỏi, và AI trả lời kèm trích dẫn bấm vào là thấy đúng đoạn gốc.</p>
+  <div class="chips"><span class="chip">Phiên bản 1.9.3</span><span class="chip">Windows 10 / 11</span><span class="chip">Cài trong khoảng 5 phút</span></div>
+  <div class="card">
+    <h3>Bạn cần chuẩn bị</h3>
+    <ul>
+      <li>Máy tính <b>Windows 10 hoặc 11</b>, có kết nối Internet. Máy <b>Mac / Linux</b> cũng được: xem mục “Máy Mac hoặc Linux” gần cuối.</li>
+      <li>Khoảng <b>110 MB</b> trống trên ổ đĩa cho ResearchBook (thêm ~150 MB nếu cài bộ đọc hiểu chạy trên máy, không bắt buộc), chưa kể Node.js ở Bước 1.</li>
+      <li><b>Một API key</b> của một hãng AI. Dễ nhất là <b>Google Gemini</b>: có gói miễn phí, tạo trong 1 phút (Bước 4).</li>
+    </ul>
+    <p class="muted">Máy đã có sẵn Python cũng không sao: ResearchBook dùng bản Python riêng, không đụng tới Python của bạn. Tài liệu, ghi chú và API key chỉ nằm trên máy tính của bạn; khi bạn hỏi, chỉ những đoạn cần thiết được gửi tới hãng AI bạn chọn.</p>
+  </div>
+</section>
+
+<!-- ========================= Bước 1 ========================= -->
+<div class="step"><span class="n">1</span><h2>Cài Node.js</h2></div>
+<p>ResearchBook được cài qua <b>npm</b>, công cụ đi kèm Node.js. Máy đã có Node.js (bản 18 trở lên) thì bỏ qua bước này.</p>
+<ol>
+  <li>Vào trang <a href="https://nodejs.org/en/download">nodejs.org/en/download</a>.</li>
+  <li>Bấm nút xanh <b>Windows Installer (.msi)</b> ở cuối trang để tải bộ cài (chọn bản có chữ <b>LTS</b>).</li>
+  <li>Mở tệp vừa tải, bấm <b>Next</b> liên tục rồi <b>Install</b>, cuối cùng bấm <b>Finish</b>. Giữ nguyên các lựa chọn mặc định.</li>
+</ol>
+<figure><img src="img/nodejs-download.png" alt="Trang tải Node.js" style="max-width:80%"><figcaption>Trang tải Node.js: bấm nút “Windows Installer (.msi)”.</figcaption></figure>
+
+<h3>Cách nhanh: cài Node.js bằng một lệnh</h3>
+<p>Thay cho 3 bước trên: mở <b>Command Prompt</b> (bấm phím <kbd>Windows</kbd>, gõ <code>cmd</code>, <kbd>Enter</kbd>), gõ lệnh dưới đây rồi nhấn <kbd>Enter</kbd>. Windows hỏi quyền thì bấm <b>Yes</b>. Cài xong, <b>đóng cửa sổ Command Prompt rồi mở lại</b> trước khi làm tiếp.</p>
+<div class="term"><div class="bar">Command Prompt</div><pre><span class="t-dim">C:\Users\Ban&gt;</span> <span class="t-b">winget install OpenJS.NodeJS.LTS</span>
+Successfully installed</pre></div>
+<div class="note">Lệnh <code>winget</code> có sẵn trên Windows 11 và Windows 10 đã cập nhật. Máy báo <i>'winget' is not recognized</i> thì dùng cách tải từ trang nodejs.org ở trên.</div>
+
+<h3>Kiểm tra Node.js đã cài xong</h3>
+<p>Mở <b>Command Prompt</b>, gõ lệnh dưới đây rồi nhấn <kbd>Enter</kbd>:</p>
+<div class="term"><div class="bar">Command Prompt</div><pre><span class="t-dim">C:\Users\Ban&gt;</span> <span class="t-b">node -v</span>
+v26.15.0</pre></div>
+<p>Thấy hiện ra số phiên bản (ví dụ <code>v26.15.0</code>) là được.</p>
+<div class="note warn"><b>Nên dùng Command Prompt (cmd), không dùng PowerShell.</b> Trên nhiều máy, PowerShell chặn lệnh <code>npm</code> và <code>rsbook</code> với lỗi “running scripts is disabled on this system”. Lỡ mở PowerShell thì xem mục <i>Xử lý sự cố</i> cuối tài liệu.</div>
+
+<!-- ========================= Bước 2 ========================= -->
+<div class="step"><span class="n">2</span><h2>Cài ResearchBook</h2></div>
+<p>Trong cửa sổ Command Prompt, gõ lệnh sau rồi nhấn <kbd>Enter</kbd>:</p>
+<div class="term"><div class="bar">Command Prompt</div><pre><span class="t-dim">C:\Users\Ban&gt;</span> <span class="t-b">npm i -g researchbook</span>
+
+added 1 package in 3s</pre></div>
+<p>Thấy dòng <code>added 1 package</code> là cài xong (chỉ mất vài giây). Từ giờ máy bạn có thêm lệnh <code>rsbook</code> để mở ResearchBook.</p>
+
+<!-- ========================= Bước 3 ========================= -->
+<div class="step page-break"><span class="n">3</span><h2>Mở ResearchBook</h2></div>
+<p>Gõ <code>rsbook</code> rồi nhấn <kbd>Enter</kbd>. <b>Lần đầu</b>, ResearchBook tự tải những gì nó cần. Mỗi thành phần một dòng, có thanh tiến trình chạy từ 0 tới 100%:</p>
+<div class="term"><div class="bar">Command Prompt · lần đầu</div><pre><span class="t-dim">C:\Users\Ban&gt;</span> <span class="t-b">rsbook</span>
+
+  <span class="t-cu">█▀▀█ █▀▀ █▀▀ █▀▀ ▄▀▀▄ █▀▀█ █▀▀ █  █ █▀▀▄ █▀▀█ █▀▀█ █ ▄▀</span>
+  <span class="t-cu">█▄▄▀ █▀▀ ▀▀█ █▀▀ █▄▄█ █▄▄▀ █   █▀▀█ █▀▀▄ █  █ █  █ █▀▄ </span>
+  <span class="t-cu">█  █ █▄▄ ▄▄█ █▄▄ █  █ █  █ █▄▄ █  █ █▄▄▀ █▄▄█ █▄▄█ █  █</span>
+
+  <span class="t-dim">Sổ tay nghiên cứu chạy trên máy của bạn  ·</span>  <span class="t-b">v1.9.3</span>
+
+<span class="t-cu">●</span> Đang cài các thành phần (~60 MB, chỉ lần đầu):
+  - Công cụ cài đặt uv (~20 MB)  <span class="t-cu">████████████████████████</span> 100%
+  - Python 3.12 (~25 MB)         <span class="t-cu">████████████████████████</span> 100%
+  - Thư viện (~15 MB)            <span class="t-cu">██████████████</span><span class="t-dim">░░░░░░░░░░</span>  58%</pre></div>
+<p>Cài xong (khoảng 30 giây đến vài phút tuỳ mạng), các dòng trên <b>tự biến mất</b>, nhường chỗ cho màn hình chính gọn gàng:</p>
+<div class="term"><div class="bar">Command Prompt</div><pre>  <span class="t-dim">══════════════════════════════════════════════════════</span>
+  <span class="t-cu">█▀▀█ █▀▀ █▀▀ █▀▀ ▄▀▀▄ █▀▀█ █▀▀ █  █ █▀▀▄ █▀▀█ █▀▀█ █ ▄▀</span>
+  <span class="t-cu">█▄▄▀ █▀▀ ▀▀█ █▀▀ █▄▄█ █▄▄▀ █   █▀▀█ █▀▀▄ █  █ █  █ █▀▄ </span>
+  <span class="t-cu">█  █ █▄▄ ▄▄█ █▄▄ █  █ █  █ █▄▄ █  █ █▄▄▀ █▄▄█ █▄▄█ █  █</span>
+
+  <span class="t-dim">Sổ tay nghiên cứu chạy trên máy của bạn  ·</span>  <span class="t-b">v1.9.3</span>
+  Server: <span class="t-b">http://127.0.0.1:8000</span>
+  <span class="t-dim">══════════════════════════════════════════════════════</span>
+
+  <span class="t-cu">❯</span> <span class="t-b">Mở ResearchBook trên trình duyệt</span>
+    Xem nhật ký gần đây
+    Tạo tệp báo lỗi
+    Tắt ResearchBook
+
+  <span class="t-dim">↑/↓ chọn · Enter xác nhận · Ctrl+C tắt</span></pre></div>
+<ul>
+  <li><b>Những lần sau</b> không phải cài gì nữa: màn hình chính hiện ngay trong vài giây.</li>
+  <li><b>Trình duyệt tự mở</b> ResearchBook. Nếu không thấy, chọn <b>Mở ResearchBook trên trình duyệt</b> trong menu, hoặc gõ địa chỉ ở dòng <b>Server</b> (thường là <code>http://127.0.0.1:8000</code>) vào trình duyệt.</li>
+  <li>Menu trong cửa sổ đen: dùng phím <kbd>↑</kbd> <kbd>↓</kbd> để chọn, <kbd>Enter</kbd> để làm.</li>
+</ul>
+<div class="note"><b>Giữ cửa sổ đen mở</b> trong lúc dùng ResearchBook (thu nhỏ xuống thanh tác vụ được). Đóng cửa sổ đó là ResearchBook tắt.</div>
+
+<!-- ========================= Bước 4 ========================= -->
+<div class="step"><span class="n">4</span><h2>Nhập API key và chọn model</h2></div>
+<p>ResearchBook dùng AI của các hãng (Google Gemini, OpenAI, Claude, DeepSeek…) qua API key của chính bạn. Chỉ cần <b>một</b> hãng là dùng được. Lần đầu mở, ResearchBook hiện <b>hướng dẫn 3 bước</b>:</p>
+<ol>
+  <li><b>API key.</b> Chọn một hãng, ví dụ <b>Google Gemini</b> (có gói miễn phí), rồi bấm <b>Lấy key</b>. Trang Google AI Studio mở ra: đăng nhập tài khoản Google, bấm <b>Create API key</b> và sao chép key. Quay lại ResearchBook, dán key vào ô rồi bấm <b>Lưu key</b>.</li>
+  <li><b>Model.</b> Tick các model muốn dùng (tick được nhiều model). Các model đã tick hiện trong ô chọn model khi trò chuyện.</li>
+  <li><b>Bộ đọc hiểu</b> (không bắt buộc). Bấm <b>Tải về</b> ở bộ Việt–Anh nếu muốn AI hiểu nghĩa câu hỏi ngay trên máy (xem Bước 7), hoặc để sau.</li>
+</ol>
+<p>Cuối cùng bấm <b>Tạo notebook đầu tiên</b> (hoặc <b>Xong</b>). Thêm hãng khác hay đổi model sau này: bánh răng <b>Cài đặt → AI &amp; API key</b>. Xem lại hướng dẫn: <b>Cài đặt → Giới thiệu → Mở hướng dẫn từng bước</b>.</p>
+<figure><img src="img/welcome.png" alt="Hướng dẫn lần đầu"><figcaption>Hướng dẫn lần đầu: chọn hãng, bấm “Lấy key”, dán key rồi bấm “Lưu key”.</figcaption></figure>
+<div class="note ok">Key chỉ được lưu trên máy bạn; sau khi lưu, ResearchBook chỉ hiện 4 ký tự cuối. Không gửi key cho người khác. Nên đặt giới hạn chi tiêu ngay trên trang của hãng AI để yên tâm.</div>
+
+<!-- ========================= Bước 5 ========================= -->
+<div class="step"><span class="n">5</span><h2>Tạo notebook và thêm tài liệu</h2></div>
+<p>Mỗi <b>notebook</b> là một bộ tài liệu cho một chủ đề: một môn học, một dự án, một luận văn…</p>
+<ol>
+  <li>Ở trang đầu, bấm <b>Tạo notebook</b> (hoặc phím <kbd>N</kbd>). Mọi ô đều không bắt buộc: bấm luôn <b>Tạo notebook</b> cũng được, tên sẽ tự đặt theo tài liệu đầu tiên.</li>
+  <li>Trong notebook, bấm <b>Thêm nguồn</b> ở cột trái (hoặc phím <kbd>A</kbd>), hoặc <b>kéo thả tệp vào bất kỳ đâu</b> trong notebook. Nhận PDF, Word, PowerPoint, Excel, TXT, ảnh, văn bản dán vào và trang web.</li>
+  <li>Nhiều nguồn thì gom vào <b>thư mục</b>: tick một thư mục là bật hoặc tắt cả thư mục.</li>
+</ol>
+<figure class="narrow"><img src="img/new-notebook.png" alt="Hộp thoại Tạo notebook mới"><figcaption>Hộp thoại “Tạo notebook mới”.</figcaption></figure>
+<figure class="narrow"><img src="img/add-source.png" alt="Hộp thoại Thêm nguồn tài liệu"><figcaption>“Thêm nguồn tài liệu”: kéo thả tệp, dán văn bản hoặc nhập trang web.</figcaption></figure>
+
+<!-- ========================= Bước 6 ========================= -->
+<div class="step"><span class="n">6</span><h2>Đặt câu hỏi và kiểm tra trích dẫn</h2></div>
+<p>Gõ câu hỏi vào ô ở giữa, nhấn <kbd>Enter</kbd> để gửi (<kbd>Shift</kbd>+<kbd>Enter</kbd> để xuống dòng).</p>
+<ul>
+  <li>AI chỉ trả lời dựa trên các nguồn <b>đang được tích chọn</b> ở cột trái.</li>
+  <li>Các số nhỏ như <b>[1]</b>, <b>[2]</b> là trích dẫn: <b>bấm vào</b> để mở đúng đoạn gốc trong tài liệu, được tô sáng. Nhiều trích dẫn liền nhau gộp thành một ô gọn như <b>9–19</b>: bấm vào để xem từng cái.</li>
+  <li>Đổi model AI ở góc dưới ô chat. Cột phải (<b>Studio</b>) tạo tóm tắt, câu hỏi ôn tập, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ, tóm tắt âm thanh…</li>
+</ul>
+<div class="note">ResearchBook <b>chỉ trả lời những gì liên quan tới tài liệu</b> trong notebook (kể cả nhờ giải thích, ôn tập hay áp dụng kiến thức trong tài liệu vào ví dụ mới). Hỏi chuyện không dính gì tới tài liệu, AI sẽ từ chối ngắn gọn và gợi ý câu hỏi về tài liệu.</div>
+<figure><img src="img/notebook.jpg" alt="Notebook"><figcaption>Nguồn bên trái, trò chuyện ở giữa, Studio bên phải.</figcaption></figure>
+<figure><img src="img/citation.jpg" alt="Đoạn gốc được tô sáng"><figcaption>Bấm vào số trích dẫn: đoạn gốc được mở và tô sáng để đối chiếu.</figcaption></figure>
+<p>Hướng dẫn đầy đủ cách dùng (thư mục nguồn, Studio, phím tắt…) có ngay trong app: <b>Cài đặt → Giới thiệu → Hướng dẫn dùng sổ tay</b>.</p>
+
+<!-- ========================= Bước 7 ========================= -->
+<div class="step"><span class="n">7</span><h2>Bộ đọc hiểu chạy trên máy (tuỳ chọn)</h2></div>
+<p>Bộ đọc hiểu giúp AI hiểu <b>nghĩa</b> câu hỏi (không chỉ khớp từ khoá) ngay trên máy: miễn phí, không cần API key, tài liệu không rời khỏi máy. Vào <b>Cài đặt → Bộ cài</b>, chọn <b>một</b> trong hai bộ rồi bấm <b>Tải về</b>:</p>
+<table>
+  <tr><th style="width:22%">Bộ</th><th>Dùng khi</th><th style="width:24%">Dung lượng</th></tr>
+  <tr><td><b>Việt–Anh</b></td><td>Tài liệu tiếng Việt và tiếng Anh. Nhẹ, đủ cho hầu hết mọi người.</td><td>tải ~70 MB, chiếm ~150 MB</td></tr>
+  <tr><td><b>Đa ngôn ngữ</b></td><td>Có tài liệu tiếng Trung, Nhật, Hàn, Nga, Ả Rập… (kể cả khi bạn hỏi bằng tiếng Việt về chúng).</td><td>tải ~110 MB, chiếm ~215 MB</td></tr>
+</table>
+<ul>
+  <li><b>ResearchBook tự gợi ý bộ phù hợp</b> với tài liệu trong sổ tay của bạn.</li>
+  <li><b>Chuyển qua lại</b> bằng nút <b>Chuyển sang bộ này</b>: bộ cũ được gỡ để lấy lại chỗ, phần AI đã đọc được giữ nguyên.</li>
+  <li>Không dùng nữa thì bấm <b>Gỡ</b>. Chưa cài bộ nào thì ResearchBook vẫn tìm theo từ khoá.</li>
+</ul>
+<figure><img src="img/addons.png" alt="Cài đặt → Bộ cài" style="max-width:88%"><figcaption>Cài đặt → Bộ cài: sổ tay có tài liệu tiếng Nhật nên ResearchBook gợi ý bộ Đa ngôn ngữ.</figcaption></figure>
+
+<!-- ========================= Dùng hằng ngày ========================= -->
+<h2 class="page-break">Dùng hằng ngày</h2>
+<h3>Mở lại ResearchBook</h3>
+<p>Mở Command Prompt, gõ <code>rsbook</code>, nhấn <kbd>Enter</kbd>. Sổ tay, tài liệu và key vẫn còn nguyên.</p>
+<h3>Tắt ResearchBook</h3>
+<p>Chọn <b>Tắt ResearchBook</b> trong menu của cửa sổ đen (hoặc nhấn <kbd>Ctrl</kbd>+<kbd>C</kbd>), hoặc bấm nút <b>⏻ màu đỏ</b> ở góc trên bên phải trang đầu.</p>
+<h3>Cập nhật bản mới</h3>
+<p>Khi có bản mới, góc dưới bên trái hiện nút <b>Cập nhật bản mới</b>. Bấm vào: ResearchBook tự tải bản mới, khởi động lại và trang tự tải lại. Sổ tay và cài đặt được giữ nguyên: ngay trước khi bản mới chạy, ResearchBook <b>tự sao lưu dữ liệu sổ tay</b>, và phần không còn dùng của bản cũ được tự dọn. Cũng có thể gõ <code>rsbook update</code>.</p>
+<figure><img src="img/update-button.png" alt="Nút Cập nhật bản mới" style="max-width:85%"><figcaption>Nút “Cập nhật bản mới” cạnh số phiên bản.</figcaption></figure>
+<h3>Có gì mới</h3>
+<p>Bấm biểu tượng <b>chuông</b> ở góc trên bên phải trang đầu để xem thay đổi của từng phiên bản. Sau mỗi lần cập nhật, mục này tự mở một lần để bạn biết bản mới có gì.</p>
+
+<h3>Quản lý dung lượng</h3>
+<p>Vào <b>Cài đặt → Lưu trữ</b> để xem ResearchBook chiếm bao nhiêu trên máy: tài liệu gốc, nội dung sổ tay, dữ liệu đọc hiểu, mô hình AI, bản sao lưu.</p>
+<ul>
+  <li><b>Phân tích dung lượng</b>: xem chi tiết theo từng notebook.</li>
+  <li><b>Dọn dẹp</b>: các mục chọn sẵn (tệp tạm, nén dữ liệu sổ tay) không làm mất gì. Các mục còn lại có cái giá, đọc kỹ trước khi tick.</li>
+  <li><b>Giữ file gốc sau khi xử lý</b>: tắt đi thì file PDF, Word… được xoá ngay khi xử lý xong. Nội dung, trích dẫn và số trang vẫn giữ nguyên.</li>
+  <li><b>Nén dữ liệu đọc hiểu</b>: phần này chỉ còn một nửa dung lượng, kết quả tìm gần như không đổi. Nên bật khi tài liệu rất nhiều hoặc ổ đĩa sắp đầy.</li>
+</ul>
+<figure><img src="img/storage.png" alt="Cài đặt → Lưu trữ"><figcaption>Cài đặt → Lưu trữ: tổng dung lượng, chia theo từng phần, và nút Dọn dẹp.</figcaption></figure>
+<p>Sao lưu toàn bộ, xuất / nhập notebook và xoá bản sao lưu không cần nữa: <b>Cài đặt → Chi phí &amp; sao lưu</b>.</p>
+
+<h3>Mở từ điện thoại (cùng WiFi)</h3>
+<ol>
+  <li>Trên máy tính: <b>Cài đặt → Điện thoại</b>, đặt mật khẩu (ít nhất 8 ký tự) rồi bật. Windows hỏi quyền truy cập mạng thì bấm <b>Cho phép</b>.</li>
+  <li>Trên điện thoại (cùng WiFi): mở camera quét <b>mã QR</b> trong tab đó, hoặc gõ địa chỉ hiện bên cạnh (dạng <code>https://192.168.1.5:8443</code>).</li>
+  <li>Lần đầu trình duyệt báo <i>“Kết nối không riêng tư”</i>: bấm <b>Nâng cao → Tiếp tục</b> (Safari: <i>Hiển thị chi tiết → truy cập trang web</i>). Kết nối vẫn được mã hoá.</li>
+  <li>Nhập mật khẩu là dùng được: notebook, chat, Studio, ghi chú. API key, sao lưu, cập nhật chỉ đổi trên máy tính.</li>
+</ol>
+<figure><img src="img/phone.png" alt="Cài đặt → Điện thoại" style="max-width:85%"><figcaption>Cài đặt → Điện thoại: mã QR, địa chỉ, và các thiết bị đã đăng nhập.</figcaption></figure>
+<div class="note ok">Máy tính phải đang bật và đang chạy ResearchBook. Dùng WiFi công cộng (quán cà phê, trường học) thì nên tắt tính năng này.</div>
+
+<!-- ========================= Lệnh, Mac/Linux ========================= -->
+<h3 class="page-break">Các lệnh của ResearchBook</h3>
+<table>
+  <tr><th style="width:30%">Lệnh</th><th>Tác dụng</th></tr>
+  <tr><td><code>rsbook</code></td><td>Mở ResearchBook và trình duyệt (đang chạy rồi thì chỉ mở trình duyệt).</td></tr>
+  <tr><td><code>rsbook stop</code></td><td>Tắt ResearchBook đang chạy ở cửa sổ khác.</td></tr>
+  <tr><td><code>rsbook status</code></td><td>Xem đang chạy không, phiên bản, có bản mới không, và từng phần đang chiếm bao nhiêu dung lượng.</td></tr>
+  <tr><td><code>rsbook update</code></td><td>Cập nhật lên bản mới nhất.</td></tr>
+  <tr><td><code>rsbook --port 8080</code></td><td>Mở ở cổng khác (khi cổng 8000 đang bị chương trình khác dùng; thường ResearchBook tự chọn cổng trống).</td></tr>
+  <tr><td><code>rsbook report</code></td><td>Tạo tệp báo lỗi (trên Desktop) để gửi người hỗ trợ; dùng được cả khi ResearchBook không mở được.</td></tr>
+  <tr><td><code>rsbook uninstall</code></td><td>Gỡ ResearchBook và xoá toàn bộ dữ liệu (xem mục dưới).</td></tr>
+</table>
+
+<h2>Máy Mac hoặc Linux</h2>
+<p>Cách cài giống Windows, chỉ khác bước cài Node.js và dùng <b>Terminal</b> thay cho Command Prompt.</p>
+<ol>
+  <li><b>Cài Node.js 18 trở lên.</b> Mac: tải bản cài ở <a href="https://nodejs.org">nodejs.org</a>, hoặc gõ <code>brew install node</code> nếu đã có Homebrew. Linux: dùng nvm (<code>nvm install --lts</code>) hoặc gói Node của bản phân phối.</li>
+  <li>Mở <b>Terminal</b>, gõ <code>npm i -g researchbook</code> rồi <code>rsbook</code>. Các lệnh khác giống hệt Windows; dữ liệu nằm ở <code>~/.researchbook</code>.</li>
+  <li>Báo lỗi <code>EACCES</code> (không có quyền) khi cài hoặc cập nhật: gõ <code>sudo npm i -g researchbook</code>, hoặc cài Node.js bằng nvm / Homebrew để khỏi cần <code>sudo</code>.</li>
+</ol>
+<div class="note">Mở từ điện thoại trên Mac: lần đầu bật, Mac hỏi có cho Python nhận kết nối đến không, bấm <b>Cho phép</b>.</div>
+
+<!-- ========================= Gỡ cài đặt ========================= -->
+<h2 class="page-break">Gỡ cài đặt</h2>
+<p>Muốn gỡ hẳn ResearchBook khỏi máy: tắt ResearchBook, mở Command Prompt và gõ <code>rsbook uninstall</code>. Gõ <b>XOA</b> để xác nhận.</p>
+<div class="term"><div class="bar">Command Prompt</div><pre><span class="t-dim">C:\Users\Ban&gt;</span> <span class="t-b">rsbook uninstall</span>
+<span class="t-b">Gỡ ResearchBook khỏi máy</span>
+  Sẽ xoá: C:\Users\Ban\.researchbook (196 MB)
+  gồm toàn bộ sổ tay, nguồn, ghi chú, API key, bộ cài thêm và Python riêng của ResearchBook.
+  Sau đó gỡ chương trình (npm uninstall -g researchbook).
+  <span class="t-y">Không thể hoàn tác. Muốn giữ sổ tay, hãy sao lưu trước trong Cài đặt → Chi phí &amp; sao lưu.</span>
+
+Gõ <span class="t-b">XOA</span> để xác nhận (Enter để huỷ): <span class="t-b">XOA</span>
+<span class="t-cu">●</span> Đang xoá dữ liệu...
+<span class="t-cu">●</span> Đang gỡ chương trình...
+<span class="t-cu">●</span> Đã gỡ ResearchBook. Cảm ơn bạn đã dùng!</pre></div>
+<div class="note warn"><b>Lệnh này xoá toàn bộ sổ tay và tài liệu đã thêm, không lấy lại được.</b> Muốn giữ lại, vào <b>Cài đặt → Chi phí &amp; sao lưu</b> bấm <b>Sao lưu ngay</b> trước khi gỡ.</div>
+<p>Gỡ xong, ResearchBook không để lại dữ liệu nào trên máy. Node.js thì vẫn còn: muốn gỡ luôn thì vào <i>Settings → Apps</i> của Windows.</p>
+
+<!-- ========================= Xử lý sự cố ========================= -->
+<h2 class="page-break">Xử lý sự cố</h2>
+<table>
+  <tr><th style="width:38%">Gặp lỗi</th><th>Cách xử lý</th></tr>
+  <tr><td><code>'npm' is not recognized</code> hoặc <code>'rsbook' is not recognized</code></td><td>Đóng cửa sổ Command Prompt rồi mở lại (cửa sổ mở từ trước khi cài chưa biết lệnh mới). Vẫn lỗi thì cài lại Node.js (Bước 1) rồi khởi động lại máy.</td></tr>
+  <tr><td>PowerShell báo <code>running scripts is disabled on this system</code></td><td>Dùng <b>Command Prompt</b> (<code>cmd</code>) thay cho PowerShell. Hoặc chạy một lần trong PowerShell: <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> rồi gõ <code>Y</code>.</td></tr>
+  <tr><td>Lần đầu chạy <code>rsbook</code> báo “Chưa tải được uv / Python”, hoặc thanh tiến trình dừng lâu</td><td>Kiểm tra kết nối mạng rồi gõ lại <code>rsbook</code> (nó làm tiếp phần còn dở). Mạng công ty hoặc phần mềm diệt virus đôi khi chặn tải: thử mạng khác hoặc tạm cho phép.</td></tr>
+  <tr><td>Trình duyệt không tự mở</td><td>Chọn <b>Mở ResearchBook trên trình duyệt</b> trong menu, hoặc gõ địa chỉ ở dòng <b>Server</b> của cửa sổ đen (thường là <code>http://127.0.0.1:8000</code>) vào trình duyệt.</td></tr>
+  <tr><td>“ResearchBook đang chạy ở cửa sổ khác”</td><td>ResearchBook đã mở ở một cửa sổ khác: dùng tiếp cửa sổ đó, hoặc gõ <code>rsbook stop</code> để tắt rồi mở lại.</td></tr>
+  <tr><td>Ô chat báo “Chưa có model nào dùng được”</td><td>Chưa có API key. Làm lại Bước 4. Nếu key bị báo sai, tạo key mới trên trang của hãng và dán lại.</td></tr>
+  <tr><td>Thấy ResearchBook chiếm nhiều dung lượng</td><td>Vào <b>Cài đặt → Lưu trữ</b>, bấm <b>Phân tích dung lượng</b> để xem phần nào chiếm chỗ, rồi bấm <b>Dọn dẹp</b>. Tài liệu chỉ có tiếng Việt / tiếng Anh thì dùng bộ đọc hiểu <b>Việt–Anh</b> (nhẹ hơn bộ Đa ngôn ngữ ~64 MB).</td></tr>
+  <tr><td>Điện thoại không mở được địa chỉ ở Cài đặt → Điện thoại</td><td>Điện thoại và máy tính phải cùng một WiFi (tắt 4G). Cho phép Python trong tường lửa Windows và đặt WiFi nhà là mạng <i>Riêng tư</i>.</td></tr>
+  <tr><td>Gặp lỗi lạ, cần người khác xem giúp</td><td>Vào <b>Cài đặt → Giới thiệu → Tạo tệp báo lỗi</b> (hoặc gõ <code>rsbook report</code>), rồi gửi tệp .txt đó. Tệp chỉ có phiên bản, cấu hình, nhật ký; không có tài liệu hay API key.</td></tr>
+  <tr><td>Muốn xem chi tiết lỗi</td><td>Chọn <b>Xem nhật ký gần đây</b> trong menu của cửa sổ đen, hoặc mở tệp <code>%USERPROFILE%\.researchbook\logs\researchbook.log</code>.</td></tr>
+</table>
+<div class="note ok"><b>Dữ liệu của bạn nằm ở đâu?</b> Trong thư mục <code>%USERPROFILE%\.researchbook</code> (ví dụ <code>C:\Users\Ban\.researchbook</code>): sổ tay, tài liệu đã thêm, cài đặt và key. Cập nhật ResearchBook không đụng tới thư mục này.</div>
+
+<p class="footer">ResearchBook 1.9.3 · Hướng dẫn cài đặt · 12/2026</p>
+</body>
+</html>

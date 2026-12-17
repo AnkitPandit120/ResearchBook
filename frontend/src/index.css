@@ -60,6 +60,15 @@
   --rb-fg-2: #534f46;
   --rb-fg-3: #847e72;
   --rb-accent: #c6613f;
+  /* Màu phân loại cho biểu đồ (Cài đặt → Lưu trữ): thứ tự cố định, đã kiểm tra mù màu trên nền sáng / tối. */
+  --rb-series-1: #257de0;
+  --rb-series-2: #f47230;
+  --rb-series-3: #00b894;
+  --rb-series-4: #f2a600;
+  --rb-series-5: #ee7fac;
+  --rb-series-6: #008a17;
+  --rb-series-7: #6a4ce2;
+  --rb-series-8: #ec4647;
   --rb-accent-hover: #b05131;
   --rb-accent-fg: #faf8f4;
   --rb-accent-soft: #f6e8e1;
@@ -104,6 +113,14 @@
   --rb-fg-2: #b2aca0;
   --rb-fg-3: #807a6e;
   --rb-accent: #c96442;
+  --rb-series-1: #338ced;
+  --rb-series-2: #e76624;
+  --rb-series-3: #00a888;
+  --rb-series-4: #d28e05;
+  --rb-series-5: #e24d8b;
+  --rb-series-6: #0aac23;
+  --rb-series-7: #9887ef;
+  --rb-series-8: #eb6263;
   --rb-accent-hover: #d87452;
   --rb-accent-fg: #faf8f4;
   --rb-accent-soft: #35231d;

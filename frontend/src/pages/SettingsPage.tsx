@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, BrainCircuit, Info, KeyRound, PackagePlus, PiggyBank, Smartphone } from "lucide-react";
+import { ArrowLeft, BrainCircuit, HardDrive, Info, KeyRound, PackagePlus, PiggyBank, Smartphone } from "lucide-react";
 import { ThemeToggle } from "../components/common/ThemeToggle";
 import { AboutPanel } from "../components/settings/AboutPanel";
 import { AddonsPanel } from "../components/settings/AddonsPanel";
@@ -8,19 +8,21 @@ import { AIProvidersPanel } from "../components/settings/AIProvidersPanel";
 import { EmbeddingPanel } from "../components/settings/EmbeddingPanel";
 import { RemotePanel } from "../components/settings/RemotePanel";
 import { useRemoteView } from "../components/remote/RemoteLoginGate";
+import { StoragePanel } from "../components/settings/StoragePanel";
 import { UsageBackupPanel } from "../components/settings/UsageBackupPanel";
 
 const TABS = [
   { key: "ai", label: "AI & API key", icon: KeyRound },
   { key: "embedding", label: "Đọc hiểu nguồn", icon: BrainCircuit },
   { key: "usage", label: "Chi phí & sao lưu", icon: PiggyBank },
+  { key: "storage", label: "Lưu trữ", icon: HardDrive },
   { key: "addons", label: "Bộ cài", icon: PackagePlus },
   { key: "remote", label: "Điện thoại", icon: Smartphone },
   { key: "about", label: "Giới thiệu", icon: Info },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-/** Trang Cài đặt (biểu tượng bánh răng): AI & API key, Đọc hiểu nguồn, Chi phí & sao lưu, Bộ cài, Điện thoại, Giới thiệu. */
+/** Trang Cài đặt (biểu tượng bánh răng): AI & API key, Đọc hiểu nguồn, Chi phí & sao lưu, Lưu trữ, Bộ cài, Điện thoại, Giới thiệu. */
 export default function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -100,6 +102,8 @@ export default function SettingsPage() {
             <EmbeddingPanel />
           ) : tab === "usage" ? (
             <UsageBackupPanel />
+          ) : tab === "storage" ? (
+            <StoragePanel />
           ) : tab === "addons" ? (
             <AddonsPanel />
           ) : tab === "remote" ? (

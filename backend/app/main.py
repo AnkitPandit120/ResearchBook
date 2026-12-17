@@ -27,6 +27,7 @@ from .routers import system as system_router
 from .routers import whatsnew as whatsnew_router
 from .routers import remote as remote_router
 from .routers import folders as folders_router
+from .routers import storage as storage_router
 from .schemas import Health
 from .security import LocalOnlyMiddleware
 from .services import ingestion, report, system
@@ -157,6 +158,7 @@ app.include_router(addons_router.router, prefix="/api")
 app.include_router(whatsnew_router.router, prefix="/api")
 app.include_router(remote_router.router, prefix="/api")
 app.include_router(folders_router.router, prefix="/api")
+app.include_router(storage_router.router, prefix="/api")
 
 
 # ----- Phục vụ frontend đã build (frontend/dist) -----

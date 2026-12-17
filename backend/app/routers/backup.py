@@ -40,6 +40,24 @@ def download_backup(name: str):
     return FileResponse(path, media_type="application/zip", filename=path.name)
 
 
+@router.delete("/backups/{name}")
+def delete_backup(name: str):
+    """Xoá một bản sao lưu (người dùng không cần nữa)."""
+    path = backup.backup_path(name)
+    if path is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy bản sao lưu")
+    size = path.stat().st_size
+    try:
+        path.unlink()
+    except OSError as exc:
+        raise HTTPException(409, "Chưa xoá được (file đang được mở). Thử lại sau.") from exc
+    return {"freed_bytes": size, "backups": backup.list_backups()}
+
+@router.delete("/backups")
+def delete_all_backups():
+    """Xoá mọi bản sao lưu (bấm tay và tự động)."""
+    return {"freed_bytes": backup.delete_all_backups(), "backups": backup.list_backups()}
+
 def _content_disposition(title: str) -> str:
     from urllib.parse import quote
 

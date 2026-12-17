@@ -206,8 +206,111 @@ class Source(BaseModel):
     token_estimate: int | None
     ocr_model: str | None = None   # model AI đã đọc chữ (PDF scan / ảnh)
     chunk_count: int = 0
+    has_file: bool = False         # còn giữ file gốc trong data/uploads (False: đã bỏ để tiết kiệm dung lượng)
     created_at: str
     updated_at: str
+
+
+class StorageCategory(BaseModel):
+    key: str                # originals | content | vectors | models | audio | backups | temp | other
+    label: str
+    bytes: int
+    hint: str
+
+
+class StorageNotebook(BaseModel):
+    notebook_id: str
+    title: str
+    emoji: str | None = None
+    files: int
+    original_bytes: int
+    freeable_count: int
+    freeable_bytes: int
+    data_bytes: int         # chữ + các đoạn trong database (ước tính theo độ dài dữ liệu)
+    vectors_bytes: int
+    audio_bytes: int
+    total_bytes: int
+
+
+class StorageDatabase(BaseModel):
+    file_bytes: int
+    free_bytes: int         # chỗ trống (VACUUM lấy lại được)
+    vectors_bytes: int
+    text_bytes: int         # chữ đã trích của các nguồn
+    chunks_bytes: int       # các đoạn (bản hiển thị + bản bỏ dấu để tìm)
+    content_bytes: int      # = file - chỗ trống - vector
+
+
+class StorageModels(BaseModel):
+    models_bytes: int
+    libraries_bytes: int
+
+
+class StorageDisk(BaseModel):
+    total_bytes: int
+    free_bytes: int
+
+
+class StorageCleanupItem(BaseModel):
+    key: str                # temp | database | unused_vectors | originals | old_backups
+    label: str
+    description: str
+    bytes: int              # ước tính lấy lại được
+    count: int
+    recommended: bool       # chọn sẵn (không mất gì)
+
+
+class StorageVectorCompaction(BaseModel):
+    compact: bool           # đang bật "Nén dữ liệu đọc hiểu" (float16)
+    half_bytes: int
+    full_bytes: int
+    saving_if_on: int       # bật thì bớt chừng này
+    cost_if_off: int        # tắt thì database to thêm chừng này
+
+
+class StorageInfo(BaseModel):
+    """Cài đặt → Lưu trữ: toàn cảnh dung lượng, phân tích, các mục dọn dẹp."""
+
+    total_bytes: int
+    vector_compaction: StorageVectorCompaction
+    categories: list[StorageCategory]
+    disk: StorageDisk
+    data_dir: str
+    keep_originals: bool
+    database: StorageDatabase
+    models: StorageModels
+    notebooks: list[StorageNotebook]
+    embeddings: list[EmbeddingStorageItem]
+    cleanup: list[StorageCleanupItem]
+
+
+class StorageCleanupRequest(BaseModel):
+    keys: list[str] = Field(min_length=1, max_length=10)
+
+
+class StorageCleanupResultItem(BaseModel):
+    key: str
+    freed_bytes: int
+    error: str | None = None
+
+
+class StorageCleanupResult(BaseModel):
+    freed_bytes: int
+    results: list[StorageCleanupResultItem]
+
+
+class StorageSettingsUpdate(BaseModel):
+    keep_originals: bool | None = None
+    compact_vectors: bool | None = None
+
+
+class StorageFreeRequest(BaseModel):
+    notebook_id: str | None = None   # None = mọi notebook
+
+
+class StorageFreeResult(BaseModel):
+    freed_count: int
+    freed_bytes: int
 
 
 class UploadResult(BaseModel):
@@ -569,6 +672,7 @@ class EmbeddingStorageItem(BaseModel):
     bytes: int
     notebooks: int                   # số sổ tay có dữ liệu của bộ này
     in_use: int                      # số sổ tay đang dùng bộ này (không xoá được)
+    kept: bool = False               # Cài đặt → Lưu trữ: bộ sổ tay đã chọn / mặc định (dọn dẹp không xoá)
 
 
 class EmbeddingKeyResult(BaseModel):

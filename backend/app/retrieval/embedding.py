@@ -9,7 +9,7 @@
 - Mỗi bộ giữ vector riêng của mình (khoá (đoạn, định danh vector)): đổi bộ qua lại không phải đọc lại
   các nguồn không đổi. Chỉ bộ đang chọn của sổ tay đọc nền; đổi bộ giữa chừng thì lượt đang chạy dừng
   sau lô hiện tại (không trả tiền cho bộ vừa bỏ) và bộ mới đọc tiếp.
-- Vector lưu trong SQLite (bảng chunk_vectors, float32, đã chuẩn hoá độ dài 1). Tìm kiếm =
+- Vector lưu trong SQLite (bảng chunk_vectors, float32 - float16 khi bật nén, cột half - đã chuẩn hoá độ dài 1). Tìm kiếm =
   tích vô hướng với từng vector của các nguồn đang bật: với vài chục nghìn đoạn vẫn nhanh
   (thuần Python + array, không cần numpy).
 - Model chạy trên máy chỉ đọc 512 token nên đoạn dài được mã hoá thành VÀI vector (mỗi khúc một
@@ -32,6 +32,7 @@ import math
 import operator
 import re
 import sqlite3
+import struct
 import threading
 import time
 from collections.abc import Sequence
@@ -413,13 +414,19 @@ def chunk_titles(conn: sqlite3.Connection, rows: Sequence[sqlite3.Row],
     return [" - ".join(x for x in (r["title"], r["heading"]) if x) for r in rows]
 
 
-def pack(v: Sequence[float]) -> bytes:
+def pack(v: Sequence[float], half: bool = False) -> bytes:
+    """float32 (mặc định) hoặc float16 khi bật "Nén dữ liệu đọc hiểu" (cột chunk_vectors.half = 1)."""
+    if half:
+        return struct.pack(f"<{len(v)}e", *v)
     return array.array("f", v).tobytes()
 
 
-def unpack(b: bytes) -> array.array:
+def unpack(b: bytes, half: bool = False) -> array.array:
     a = array.array("f")
-    a.frombytes(b)
+    if half:
+        a.extend(struct.unpack(f"<{len(b) // 2}e", b))
+    else:
+        a.frombytes(b)
     return a
 
 
@@ -616,10 +623,15 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                                     sum(r["token_estimate"] or 0 for r in rows), tokens)
                 if len(blobs) != len(rows) or not all(blobs):
                     raise EmbeddingError("số vector trả về không khớp")
+                from ..services.storage import compact_vectors
+
+                half = compact_vectors(conn)
+                if half:  # "Nén dữ liệu đọc hiểu" đang bật: lưu float16 (nửa dung lượng)
+                    blobs = [to_half(b) for b in blobs]
                 with conn:
                     conn.executemany(
-                        "INSERT OR REPLACE INTO chunk_vectors (chunk_id, model, vector) VALUES (?, ?, ?)",
-                        [(r["id"], embedder.key, b) for r, b in zip(rows, blobs)],
+                        "INSERT OR REPLACE INTO chunk_vectors (chunk_id, model, vector, half) VALUES (?, ?, ?, ?)",
+                        [(r["id"], embedder.key, b, int(half)) for r, b in zip(rows, blobs)],
                     )
                 if not local:  # chạy trên máy: miễn phí, không ghi vào nhật ký chi phí
                     price = embedder.price_per_m
@@ -745,7 +757,7 @@ class EmbeddingRetriever:
             return []
         marks = ",".join("?" for _ in scope.source_ids)
         rows = conn.execute(
-            f"SELECT v.chunk_id, v.vector FROM chunk_vectors v JOIN chunks c ON c.id = v.chunk_id"
+            f"SELECT v.chunk_id, v.vector, v.half FROM chunk_vectors v JOIN chunks c ON c.id = v.chunk_id"
             f" WHERE v.model = ? AND c.source_id IN ({marks})",
             (self.embedder.key, *scope.source_ids),
         ).fetchall()
@@ -778,12 +790,29 @@ class EmbeddingRetriever:
             log.debug("Không ghi được chi phí embedding", exc_info=True)
 
 
+def to_half(b: bytes) -> bytes:
+    """Khối float32 (một hoặc nhiều vector nối liền) -> float16."""
+    return struct.pack(f"<{len(b) // 4}e", *array.array("f", b))
+
+
+def to_full(b: bytes) -> bytes:
+    """Khối float16 -> float32 (không lấy lại được phần lẻ đã làm tròn, chỉ đổi dạng lưu)."""
+    return array.array("f", struct.unpack(f"<{len(b) // 2}e", b)).tobytes()
+
+
+def _is_half(r: sqlite3.Row) -> bool:
+    try:
+        return bool(r["half"])
+    except (IndexError, KeyError):
+        return False
+
+
 def _cosine_scores(qv: Sequence[float], rows: Sequence[sqlite3.Row]) -> list[tuple[float, int]]:
     """Tích vô hướng (= cosine vì đã chuẩn hoá) giữa câu hỏi và từng đoạn. Một ô có thể chứa nhiều vector
-    nối liền (mỗi khúc của đoạn dài một vector): điểm của đoạn = khúc cao nhất. Có numpy thì tính cả mảng
-    một lần (nhanh hơn nhiều với hàng chục nghìn đoạn), không thì thuần Python."""
+    nối liền (mỗi khúc của đoạn dài một vector): điểm của đoạn = khúc cao nhất. Vector lưu float32 hoặc float16
+    (cột half), lẫn nhau cũng được. Có numpy thì tính cả mảng một lần (nhanh hơn nhiều với hàng chục nghìn
+    đoạn), không thì thuần Python."""
     dim = len(qv)
-    size = dim * 4
     if not dim:
         return []
     try:
@@ -791,28 +820,33 @@ def _cosine_scores(qv: Sequence[float], rows: Sequence[sqlite3.Row]) -> list[tup
     except ImportError:
         np = None  # type: ignore[assignment]
     if np is not None:
-        blobs = [r["vector"] for r in rows]
-        ok = [i for i, b in enumerate(blobs) if b and len(b) % size == 0]
-        if not ok:
-            return []
-        counts = np.fromiter((len(blobs[i]) // size for i in ok), dtype=np.int64, count=len(ok))
-        mat = np.frombuffer(b"".join(blobs[i] for i in ok), dtype=np.float32).reshape(-1, dim)
-        sims = mat @ np.asarray(qv, dtype=np.float32)
-        starts = np.concatenate(([0], np.cumsum(counts)[:-1]))
-        best = np.maximum.reduceat(sims, starts)
-        return [(float(best[j]), rows[i]["chunk_id"]) for j, i in enumerate(ok) if best[j] > MIN_SCORE]
+        q = np.asarray(qv, dtype=np.float32)
+        out: list[tuple[float, int]] = []
+        for half in (False, True):
+            size = dim * (2 if half else 4)
+            group = [r for r in rows if _is_half(r) == half and r["vector"] and len(r["vector"]) % size == 0]
+            if not group:
+                continue
+            counts = np.fromiter((len(r["vector"]) // size for r in group), dtype=np.int64, count=len(group))
+            mat = np.frombuffer(b"".join(r["vector"] for r in group), dtype=np.float16 if half else np.float32)
+            sims = mat.astype(np.float32).reshape(-1, dim) @ q
+            starts = np.concatenate(([0], np.cumsum(counts)[:-1]))
+            best = np.maximum.reduceat(sims, starts)
+            out += [(float(best[j]), r["chunk_id"]) for j, r in enumerate(group) if best[j] > MIN_SCORE]
+        return out
     q = array.array("f", qv)
     mul = operator.mul
     scored = []
     for r in rows:
-        b = r["vector"]
-        if not b or len(b) % size:
+        b, half = r["vector"], _is_half(r)
+        if not b or len(b) % (dim * (2 if half else 4)):
             continue
-        v = unpack(b)
+        v = unpack(b, half)
         s = max(sum(map(mul, q, v[k:k + dim])) for k in range(0, len(v), dim))
         if s > MIN_SCORE:
             scored.append((s, r["chunk_id"]))
     return scored
+
 
 def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     """Trạng thái "đọc hiểu" (chỉ mục theo ý nghĩa) của các nguồn đang có trong sổ tay - cho giao diện.

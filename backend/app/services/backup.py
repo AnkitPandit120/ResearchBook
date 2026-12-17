@@ -165,6 +165,19 @@ def list_backups() -> list[dict[str, Any]]:
                     "to_version": to.group(1) if to else None})
     return out
 
+def delete_all_backups() -> int:
+    """Xoá mọi bản sao lưu do app tạo. Trả về số byte đã giải phóng (file đang mở thì bỏ qua)."""
+    freed = 0
+    for b in list_backups():
+        p = backups_dir() / b["name"]
+        try:
+            size = p.stat().st_size
+            p.unlink()
+            freed += size
+        except OSError:
+            pass
+    return freed
+
 def backup_path(name: str) -> Path | None:
     """Đường dẫn bản sao lưu theo tên - chỉ nhận đúng mẫu tên do app tạo (chống path traversal)."""
     if not _NAME_RE.fullmatch(name):

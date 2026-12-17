@@ -58,27 +58,117 @@ const green = c("32");
 const red = c("31");
 const yellow = c("33");
 
+// Màn hình tương tác: mọi dòng in ra TRƯỚC giao diện chính (logo lúc chờ, tiến trình cài lần đầu, thông báo khởi động)
+// là tạm - đếm lại để xoá đi khi máy chủ sẵn sàng, chỉ còn khung logo + Server + menu.
+let transientLines = 0;
+function line(text = "") {
+  console.log(text);
+  transientLines += String(text).split("\n").length;
+}
 function say(msg) {
-  console.log(`${copper("●")} ${msg}`);
+  line(`${copper("●")} ${msg}`);
 }
 function warn(msg) {
-  console.log(`${yellow("!")} ${msg}`);
+  line(`${yellow("!")} ${msg}`);
+}
+/** Xoá các dòng tạm (nếu còn nằm trong màn hình; trôi quá thì để nguyên cho khỏi xoá nhầm). */
+function clearTransient() {
+  const rows = process.stdout.rows || 0;
+  if (TTY && transientLines > 0 && (!rows || transientLines < rows)) process.stdout.write(`\x1b[${transientLines}A\x1b[0J`);
+  transientLines = 0;
 }
 function fail(msg, code = 1) {
   console.error(`${red("✖")} ${msg}`);
   process.exit(code);
 }
 
+const LOGO = [
+  "█▀▀█ █▀▀ █▀▀ █▀▀ ▄▀▀▄ █▀▀█ █▀▀ █  █ █▀▀▄ █▀▀█ █▀▀█ █ ▄▀",
+  "█▄▄▀ █▀▀ ▀▀█ █▀▀ █▄▄█ █▄▄▀ █   █▀▀█ █▀▀▄ █  █ █  █ █▀▄ ",
+  "█  █ █▄▄ ▄▄█ █▄▄ █  █ █  █ █▄▄ █  █ █▄▄▀ █▄▄█ █▄▄█ █  █",
+];
+const RULE = "═".repeat(LOGO[0].length);
+const TAGLINE = () => `${dim("Sổ tay nghiên cứu chạy trên máy của bạn")}  ${dim("·")}  ${bold("v" + shortVersion(PKG.version))}`;
+
+/** Logo lúc đang khởi động / cài (giao diện chính thay nó bằng khung có địa chỉ Server). */
 function banner() {
-  const art = [
-    "╦═╗┌─┐┌─┐┌─┐┌─┐┬─┐┌─┐┬ ┬╔╗ ┌─┐┌─┐┬┌─",
-    "╠╦╝├┤ └─┐├┤ ├─┤├┬┘│  ├─┤╠╩╗│ ││ │├┴┐",
-    "╩╚═└─┘└─┘└─┘┴ ┴┴└─└─┘┴ ┴╚═╝└─┘└─┘┴ ┴",
-  ];
+  line("");
+  for (const l of LOGO) line("  " + copper(l));
+  line("");
+  line("  " + TAGLINE());
+  line("");
+}
+
+/** Giao diện chính: khung logo + địa chỉ máy chủ (menu in ngay dưới). */
+function header(url) {
   console.log("");
-  for (const line of art) console.log("  " + copper(line));
-  console.log(`  ${dim("Sổ tay nghiên cứu chạy trên máy của bạn")}  ${dim("·")}  ${bold("v" + shortVersion(PKG.version))}`);
+  console.log("  " + dim(RULE));
+  for (const l of LOGO) console.log("  " + copper(l));
   console.log("");
+  console.log("  " + TAGLINE());
+  console.log(`  Server: ${bold(url)}`);
+  console.log("  " + dim(RULE));
+  console.log("");
+}
+
+// ------------------------------------------------------------------ tiến trình cài lần đầu
+
+const SIZE = { uv: 20, python: 25, libs: 15 };              // MB tải về (hiện cho người dùng)
+const EXPECT = { python: 71 * 1024 ** 2, libs: 49 * 1024 ** 2 }; // dung lượng sau khi cài (đo 12/2026, Windows x64)
+let installHeaderShown = false;
+
+/** Dòng tiêu đề "Đang cài..." (một lần), tổng dung lượng các phần còn phải tải. */
+function installHeader(parts) {
+  if (installHeaderShown) return;
+  installHeaderShown = true;
+  const mb = parts.reduce((s, k) => s + SIZE[k], 0);
+  say(`Đang cài các thành phần (~${mb} MB, chỉ lần đầu):`);
+}
+
+/** Một dòng: "- Python (~25 MB)  ██████░░░░  60%" - vẽ lại tại chỗ, không xuống dòng. */
+class Progress {
+  constructor(label, sizeMb) {
+    this.text = `  - ${label} (~${sizeMb} MB)`.padEnd(32);
+    this.frac = 0;
+    this.closed = false;
+    if (TTY) process.stdout.write(this.render());
+    else console.log(this.text.trimEnd() + "...");
+  }
+
+  render() {
+    const width = 24;
+    const fill = Math.round(this.frac * width);
+    const pct = `${Math.floor(this.frac * 100)}%`.padStart(4);
+    return `\r\x1b[2K${this.text} ${copper("█".repeat(fill))}${dim("░".repeat(width - fill))} ${pct}`;
+  }
+
+  update(frac) {
+    if (this.closed) return;
+    this.frac = Math.max(this.frac, Math.min(frac, 0.99)); // 100% chỉ khi xong thật
+    if (TTY) process.stdout.write(this.render());
+  }
+
+  /** Theo dõi một thư mục lớn dần tới dung lượng dự kiến (cài không báo tiến độ). */
+  watch(dir, expected) {
+    this.timer = setInterval(() => this.update(dirSize(dir) / expected), 400);
+  }
+
+  done() {
+    if (this.closed) return;
+    clearInterval(this.timer);
+    this.frac = 1;
+    this.closed = true;
+    if (TTY) process.stdout.write(this.render() + "\n");
+    transientLines += 1;
+  }
+
+  fail() {
+    if (this.closed) return;
+    clearInterval(this.timer);
+    this.closed = true;
+    if (TTY) process.stdout.write("\n");
+    transientLines += 1;
+  }
 }
 
 function shortVersion(v) {
@@ -188,11 +278,11 @@ async function getText(url, timeoutMs) {
   return { status: res.statusCode, body };
 }
 
-async function download(url, dest, label) {
+async function download(url, dest, onProgress) {
   const res = await get(url, 120000);
   if (res.statusCode !== 200) {
     res.resume();
-    throw new Error(`HTTP ${res.statusCode} khi tải ${label}`);
+    throw new Error(`HTTP ${res.statusCode} khi tải ${url}`);
   }
   const total = Number(res.headers["content-length"]) || 0;
   const out = fs.createWriteStream(dest);
@@ -201,13 +291,12 @@ async function download(url, dest, label) {
   for await (const chunk of res) {
     out.write(chunk);
     got += chunk.length;
-    if (TTY && total && Date.now() - last > 200) {
+    if (onProgress && total && Date.now() - last > 150) {
       last = Date.now();
-      process.stdout.write(`\r  ${dim(`${label}: ${formatSize(got)} / ${formatSize(total)}`)}   `);
+      onProgress(got / total);
     }
   }
   await new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve())));
-  if (TTY && total) process.stdout.write("\r" + " ".repeat(60) + "\r");
 }
 
 /** Giải nén .zip (Windows) / .tar.gz. Windows: dùng tar.exe của Windows (bản tar khác, vd. của Git, không đọc được
@@ -259,13 +348,14 @@ async function ensureUv() {
 
   const asset = uvAsset();
   if (!asset) fail(`Chưa hỗ trợ máy này (${process.platform} ${process.arch}).`);
-  say("Tải công cụ cài đặt (uv, ~20 MB)...");
+  installHeader(["uv", ...(knownPython() ? [] : ["python"]), ...(venvReady() ? [] : ["libs"])]);
+  const bar = new Progress("Công cụ cài đặt uv", SIZE.uv);
   const base = "https://github.com/astral-sh/uv/releases/latest/download";
   const tmp = fs.mkdtempSync(path.join(HOME, "tmp-"));
   let problem = null;
   try {
     const archive = path.join(tmp, `${asset.name}.${asset.ext}`);
-    await download(`${base}/${asset.name}.${asset.ext}`, archive, "uv");
+    await download(`${base}/${asset.name}.${asset.ext}`, archive, (f) => bar.update(f));
     const sha = await getText(`${base}/${asset.name}.${asset.ext}.sha256`);
     if (sha.status !== 200) throw new Error("không tải được mã kiểm tra của uv");
     const want = sha.body.trim().split(/\s+/)[0].toLowerCase();
@@ -282,7 +372,11 @@ async function ensureUv() {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-  if (problem) fail(`Chưa tải được uv: ${problem.message}. Kiểm tra kết nối mạng rồi chạy lại rsbook.`);
+  if (problem) {
+    bar.fail();
+    fail(`Chưa tải được uv: ${problem.message}. Kiểm tra kết nối mạng rồi chạy lại rsbook.`);
+  }
+  bar.done();
   return own;
 }
 
@@ -321,14 +415,30 @@ function venvReady() {
   }
 }
 
-function ensurePython(uv) {
+async function ensurePython(uv) {
   let py = findPython(uv);
   if (py) return rememberPython(py);
-  say(`Tải Python ${PY_VERSION} (~25 MB, chỉ lần đầu)...`);
+  installHeader(["python", ...(venvReady() ? [] : ["libs"])]);
+  const bar = new Progress(`Python ${PY_VERSION}`, SIZE.python);
+  bar.watch(path.join(HOME, "python"), EXPECT.python);
   // --no-bin / --no-registry: không đặt python.exe vào ~/.local/bin, không ghi registry của Windows - mọi thứ nằm
-  // gọn trong thư mục dữ liệu, gỡ là sạch.
-  const r = spawnSync(uv, ["python", "install", PY_VERSION, "--no-bin", "--no-registry"], { env: uvEnv(), stdio: "inherit" });
-  if (r.status !== 0) fail("Chưa tải được Python. Kiểm tra kết nối mạng rồi chạy lại rsbook.");
+  // gọn trong thư mục dữ liệu, gỡ là sạch. Lời của uv không in ra (chỉ hiện khi lỗi).
+  const r = await new Promise((resolve) => {
+    const child = spawn(uv, ["python", "install", PY_VERSION, "--no-bin", "--no-registry"], {
+      env: uvEnv(), stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    child.stdout.on("data", (b) => (out += b));
+    child.stderr.on("data", (b) => (out += b));
+    child.on("error", (err) => resolve({ status: 1, out: String(err) }));
+    child.on("exit", (code) => resolve({ status: code, out }));
+  });
+  if (r.status !== 0) {
+    bar.fail();
+    console.log(dim(r.out.trim().split(/\r?\n/).slice(-8).map((l) => "  " + l).join("\n")));
+    fail("Chưa tải được Python. Kiểm tra kết nối mạng rồi chạy lại rsbook.");
+  }
+  bar.done();
   py = findPython(uv);
   if (!py) fail("Đã tải Python nhưng không tìm thấy. Hãy chạy lại rsbook.");
   slimPython(py);
@@ -487,13 +597,33 @@ function runOnce(py, uv, opts) {
 
     const log = openLog();
     let ready = false;
+    // Launcher báo "Tạo môi trường Python..." / "Cài thư viện Python..." (lần đầu, hoặc thư viện lõi đổi sau cập
+    // nhật): hiện thành MỘT dòng tiến trình, theo dung lượng thư mục môi trường lớn dần.
+    let libs = null;
+    const endLibs = (ok) => {
+      if (!libs) return;
+      if (ok) libs.done();
+      else libs.fail();
+      libs = null;
+    };
     const echo = (buf) => {
       log.write(buf);
       if (ready) return;
-      for (const line of buf.toString("utf8").split(/\r?\n/)) {
-        const m = line.match(/^\[ResearchBook\] (.*)$/);
-        if (m && !/^Đang khởi động tại/.test(m[1])) say(m[1]);
-        else if (/error|lỗi|traceback/i.test(line)) console.log(dim("  " + line));
+      for (const text of buf.toString("utf8").split(/\r?\n/)) {
+        const m = text.match(/^\[ResearchBook\] (.*)$/);
+        if (m && /^(Tạo môi trường Python|Cài thư viện Python)/.test(m[1])) {
+          if (!libs) {
+            installHeader(["libs"]);
+            libs = new Progress("Thư viện", SIZE.libs);
+            libs.watch(path.join(HOME, "venv"), EXPECT.libs);
+          }
+        } else if (m) {
+          endLibs(!/^LỖI/.test(m[1]));
+          if (!/^Đang khởi động tại/.test(m[1])) say(m[1]);
+        } else if (/error|lỗi|traceback/i.test(text)) {
+          endLibs(false);
+          line(dim("  " + text));
+        }
       }
     };
     child.stdout.on("data", echo);
@@ -502,11 +632,13 @@ function runOnce(py, uv, opts) {
     const tui = new Menu(child);
     waitReady(300, () => child.exitCode !== null).then((info) => {
       if (!info || child.exitCode !== null) return;
+      endLibs(true);
       ready = true;
       if (!opts.noBrowser && !opts.restarted) openBrowser(info.url);
       tui.start(info);
     });
     child.on("exit", (code) => {
+      endLibs(false);
       tui.stop();
       log.end();
       if (!ready && code !== 0 && code !== RESTART_CODE && code !== UPDATE_CODE) {
@@ -544,10 +676,9 @@ class Menu {
 
   start(info) {
     this.info = info;
-    console.log("");
-    say(`${green("Đang chạy")} tại ${bold(info.url)}`);
-    console.log(`  ${dim("Dữ liệu: " + HOME)}`);
-    console.log("");
+    // Thay logo chờ + tiến trình cài bằng giao diện chính gọn: khung logo, địa chỉ Server, menu.
+    clearTransient();
+    header(info.url);
     readline.emitKeypressEvents(process.stdin);
     process.stdin.setRawMode(true);
     process.stdin.resume();
@@ -633,7 +764,7 @@ async function start(opts) {
     uv = which("uv");
   } else {
     uv = await ensureUv();
-    py = ensurePython(uv);
+    py = await ensurePython(uv);
   }
   try {
     return await serve(py, uv, opts);

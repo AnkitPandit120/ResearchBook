@@ -16,6 +16,9 @@ import type {
   Note,
   Source,
   SourceContent,
+  StorageInfo,
+  CleanupKey,
+  CleanupResult,
   UploadResult,
   BackupInfo,
   AudioOptions,
@@ -320,6 +323,20 @@ export const api = {
   deleteSource: (id: string) => request<void>(`/sources/${encodeURIComponent(id)}`, { method: "DELETE" }),
   reprocessSource: (id: string) =>
     request<Source>(`/sources/${encodeURIComponent(id)}/reprocess`, { method: "POST" }),
+  freeSourceOriginal: (id: string) =>
+    request<Source>(`/sources/${encodeURIComponent(id)}/free-original`, { method: "POST" }),
+  storage: () => request<StorageInfo>("/storage"),
+  setKeepOriginals: (keep: boolean) =>
+    request<StorageInfo>("/storage/settings", { method: "PUT", body: JSON.stringify({ keep_originals: keep }) }),
+  setCompactVectors: (on: boolean) =>
+    request<StorageInfo>("/storage/settings", { method: "PUT", body: JSON.stringify({ compact_vectors: on }) }),
+  freeOriginals: (notebookId?: string) =>
+    request<{ freed_count: number; freed_bytes: number }>("/storage/free", {
+      method: "POST",
+      body: JSON.stringify({ notebook_id: notebookId ?? null }),
+    }),
+  storageCleanup: (keys: CleanupKey[]) =>
+    request<CleanupResult>("/storage/cleanup", { method: "POST", body: JSON.stringify({ keys }) }),
   sourceContent: (id: string) => request<SourceContent>(`/sources/${encodeURIComponent(id)}/content`),
   getChunk: (id: number) => request<ChunkDetail>(`/chunks/${id}`),
   indexStatus: (notebookId: string) =>
@@ -386,6 +403,9 @@ export const api = {
   listBackups: () => request<{ folder: string; backups: BackupInfo[] }>("/backups"),
   createBackup: () => request<BackupInfo & { folder: string }>("/backups", { method: "POST" }),
   backupUrl: (name: string) => `/api/backups/${encodeURIComponent(name)}`,
+  deleteBackup: (name: string) =>
+    request<{ freed_bytes: number; backups: BackupInfo[] }>(`/backups/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  deleteAllBackups: () => request<{ freed_bytes: number; backups: BackupInfo[] }>("/backups", { method: "DELETE" }),
   notebookExportUrl: (id: string) => withUnlock(`/api/notebooks/${encodeURIComponent(id)}/export.zip`),
   importNotebook: (file: File) => {
     const form = new FormData();

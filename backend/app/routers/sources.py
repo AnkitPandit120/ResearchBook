@@ -39,7 +39,7 @@ router = APIRouter(tags=["sources"])
 _SELECT = """
 SELECT s.id, s.notebook_id, s.type, s.title, s.status, s.enabled, s.error, s.original_name,
        s.url, s.size_bytes, s.page_count, s.char_count, s.token_estimate, s.ocr_model,
-       s.created_at, s.updated_at,
+       s.created_at, s.updated_at, (s.file_path IS NOT NULL) AS has_file,
        (SELECT COUNT(*) FROM chunks c WHERE c.source_id = s.id) AS chunk_count
 FROM sources s
 """
@@ -67,6 +67,7 @@ _LABELS = {"pdf": "PDF", "docx": "Word (.docx)", "pptx": "PowerPoint (.pptx)", "
 def _row_to_source(row: sqlite3.Row) -> Source:
     data = dict(row)
     data["enabled"] = bool(data["enabled"])
+    data["has_file"] = bool(data.get("has_file"))
     return Source(**data)
 
 
@@ -424,7 +425,9 @@ def reprocess_source(source_id: str, db: sqlite3.Connection = Depends(get_db)):
         raise HTTPException(409, "Nguồn đang được xử lý.")
     if source.type in ingestion.FILE_SOURCE_TYPES:
         row = db.execute("SELECT file_path FROM sources WHERE id = ?", (source_id,)).fetchone()
-        if not row["file_path"] or not ingestion.upload_path(row["file_path"]).is_file():
+        has_file = bool(row["file_path"]) and ingestion.upload_path(row["file_path"]).is_file()
+        # Không còn file gốc thì vẫn chia đoạn lại được từ phần chữ đã trích lần trước.
+        if not has_file and not ingestion.has_stored_text(db, source_id):
             raise HTTPException(409, "File gốc không còn trên ổ đĩa. Hãy xoá nguồn và tải lên lại.")
     with db:
         db.execute(
@@ -432,6 +435,19 @@ def reprocess_source(source_id: str, db: sqlite3.Connection = Depends(get_db)):
             (now_iso(), source_id),
         )
     ingestion.submit(source_id)
+    return _get_source(db, source_id)
+
+
+@router.post("/sources/{source_id}/free-original", response_model=Source)
+def free_source_original(source_id: str, db: sqlite3.Connection = Depends(get_db)):
+    """Bỏ file gốc của một nguồn đã xử lý xong (giữ nguyên nội dung chữ, trích dẫn, số trang)."""
+    source = _get_source(db, source_id)
+    if source.has_file:
+        if source.status != "ready":
+            raise HTTPException(409, "Nguồn chưa xử lý xong, chưa bỏ file gốc được.")
+        from ..services import storage
+
+        storage.free_source(db, source_id)
     return _get_source(db, source_id)
 
 

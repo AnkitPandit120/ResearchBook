@@ -113,10 +113,12 @@ def remove_file_quietly(path: Path | None) -> None:
 def _extract(row, conn) -> ExtractedDoc:
     source_type = row["type"]
     if source_type in FILE_SOURCE_TYPES:
-        if not row["file_path"]:
-            raise IngestError("Không tìm thấy file của nguồn này.")
-        path = upload_path(row["file_path"])
-        if not path.is_file():
+        path = upload_path(row["file_path"]) if row["file_path"] else None
+        if path is None or not path.is_file():
+            # Đã bỏ file gốc (tiết kiệm dung lượng): chia đoạn lại từ phần chữ đã trích, giữ số trang.
+            stored = _stored_doc(row, conn)
+            if stored is not None:
+                return stored
             raise IngestError("File gốc của nguồn đã bị xoá khỏi ổ đĩa. Hãy tải lên lại.")
         if source_type == "image":
             # Ảnh chụp tài liệu: AI đọc chữ (OCR) qua API.
@@ -150,6 +152,36 @@ def _extract(row, conn) -> ExtractedDoc:
             raise IngestError("Văn bản trống.")
         return ExtractedDoc(text=content["text"])
     raise IngestError(f"Loại nguồn không hỗ trợ: {source_type}")
+
+
+def _stored_doc(row, conn) -> ExtractedDoc | None:
+    """Phần chữ đã trích lần trước (khi file gốc không còn). None nếu chưa từng xử lý xong."""
+    content = conn.execute(
+        "SELECT text, page_map, page_labels FROM source_contents WHERE source_id = ?", (row["id"],)
+    ).fetchone()
+    if content is None or not (content["text"] or "").strip():
+        return None
+
+    def _list(value):
+        try:
+            data = json.loads(value) if value else None
+        except ValueError:
+            return None
+        return data if isinstance(data, list) and data else None
+
+    page_map = _list(content["page_map"])
+    return ExtractedDoc(
+        text=content["text"],
+        page_map=[(int(o), int(p)) for o, p in page_map] if page_map else None,
+        page_count=row["page_count"],
+        page_labels=_list(content["page_labels"]),
+        meta={"ocr_model": row["ocr_model"]} if row["ocr_model"] else {},
+    )
+
+
+def has_stored_text(conn, source_id: str) -> bool:
+    row = conn.execute("SELECT text FROM source_contents WHERE source_id = ?", (source_id,)).fetchone()
+    return row is not None and bool((row["text"] or "").strip())
 
 
 def _run(source_id: str) -> None:
@@ -237,6 +269,15 @@ def _process(conn, source_id: str) -> None:
             ),
         )
     log.info("Nguồn %s: %d ký tự, %d đoạn", source_id, len(doc.text), len(chunks))
+    if row["file_path"]:
+        # Cài đặt "không giữ file gốc": chữ đã nằm trong database, bỏ file để đỡ tốn ổ đĩa.
+        from .storage import keep_originals
+
+        if not keep_originals(conn):
+            with conn:
+                conn.execute("UPDATE sources SET file_path = NULL WHERE id = ? AND file_path = ?",
+                             (source_id, row["file_path"]))
+            remove_file_quietly(upload_path(row["file_path"]))
     # Tự đặt tên sổ tay 1 lần duy nhất nếu đây là nguồn đầu tiên và người dùng chưa đổi tên.
     from .autotitle import maybe_autotitle_in_background
 

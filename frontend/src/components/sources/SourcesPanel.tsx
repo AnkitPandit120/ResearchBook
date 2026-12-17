@@ -12,6 +12,7 @@ import {
   FolderInput,
   FolderPlus,
   FolderTree,
+  HardDrive,
   List,
   Loader2,
   MoreVertical,
@@ -855,6 +856,26 @@ function SourceRow({
                   trailing={<ChevronRight className="size-3.5 text-fg-3" />}
                 />
                 <MenuItem icon={Pencil} label="Đổi tên" onClick={() => { close(); setEditing(true); }} />
+                {s.status === "ready" && s.has_file && (
+                  <MenuItem
+                    icon={HardDrive}
+                    label="Bỏ file gốc"
+                    onClick={async () => {
+                      close();
+                      const size = s.size_bytes ? ` (${(s.size_bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB)` : "";
+                      const ok = await askConfirm({
+                        title: "Bỏ file gốc của nguồn này?",
+                        message:
+                          `Xoá file "${s.original_name || s.title}"${size} khỏi máy để tiết kiệm dung lượng. Nội dung, ` +
+                          "trích dẫn và số trang vẫn giữ nguyên; chỉ là bản sao lưu sẽ không còn kèm file gốc.",
+                        confirmLabel: "Bỏ file gốc",
+                      });
+                      if (!ok) return;
+                      await api.freeSourceOriginal(s.id).catch((e) => toast((e as Error).message, "error"));
+                      onChanged();
+                    }}
+                  />
+                )}
                 {failed && (
                   <MenuItem
                     icon={RotateCcw}

@@ -7,6 +7,9 @@ import {
   FilePlus2,
   Gauge,
   HandHeart,
+  HardDrive,
+  Headphones,
+  Keyboard,
   KeyRound,
   LifeBuoy,
   ListOrdered,
@@ -25,7 +28,7 @@ import { Link } from "react-router-dom";
 import { useRemoteView } from "../remote/RemoteLoginGate";
 
 /**
- * Tab "Giới thiệu" trong Cài đặt: ResearchBook là gì, hướng dẫn nhanh cho người mới (có ảnh chụp
+ * Tab "Giới thiệu" trong Cài đặt: ResearchBook là gì, hướng dẫn dùng sổ tay theo chương (có ảnh chụp
  * giao diện) và ảnh ủng hộ tác giả. Ảnh nằm trong public/about (chạy offline).
  */
 
@@ -86,132 +89,202 @@ interface Step {
   img?: { src: string; alt: string; caption: string; narrow?: boolean };
 }
 
-const STEPS: Step[] = [
+interface Chapter {
+  id: string;
+  title: string;
+  lead: string;
+  steps: Step[];
+}
+
+/** Hướng dẫn dùng sổ tay: chia theo chương, mỗi bước vài câu ngắn (ảnh chụp ở public/about). */
+const CHAPTERS: Chapter[] = [
   {
-    icon: KeyRound,
-    title: "Kết nối một nhà cung cấp AI",
-    body: (
-      <>
-        Vào <b>Cài đặt → AI &amp; API key</b>, mở một nhà cung cấp (ví dụ Google Gemini có gói miễn phí), bấm{" "}
-        <b>Lấy key</b> để tạo key trên trang của hãng rồi dán vào ô và bấm <b>Lưu key</b>. Thấy dấu{" "}
-        <span className="text-ok">✓ Đã có key</span> là xong. Dùng cổng API bên thứ 3? Bấm <b>Add OpenAI Compatible</b>{" "}
-        hoặc <b>Add Anthropic Compatible</b>, nhập Tên, Base URL, API key rồi <b>Kiểm tra kết nối</b>.
-      </>
-    ),
-    img: { src: "02-settings-keys.jpg", alt: "Trang Cài đặt, mục AI & API key", caption: "Chỉ cần một nhà cung cấp có key là dùng được." },
+    id: "bat-dau",
+    title: "Bắt đầu",
+    lead: "Ba việc đầu tiên: kết nối AI, tạo notebook, thêm tài liệu.",
+    steps: [
+      {
+        icon: KeyRound,
+        title: "Kết nối một hãng AI",
+        body: (
+          <>
+            Vào <b>Cài đặt → AI &amp; API key</b>, chọn một hãng rồi bấm <b>Lấy key</b>. Dán key vào ô, bấm{" "}
+            <b>Lưu key</b>. Google Gemini có gói miễn phí, dễ bắt đầu nhất. Dùng cổng API bên thứ 3 thì bấm{" "}
+            <b>Add OpenAI Compatible</b> hoặc <b>Add Anthropic Compatible</b>.
+          </>
+        ),
+        img: { src: "02-settings-keys.jpg", alt: "Trang Cài đặt, mục AI & API key", caption: "Chỉ cần một hãng có key là dùng được." },
+      },
+      {
+        icon: BookOpen,
+        title: "Tạo notebook",
+        body: (
+          <>
+            Ở trang đầu, bấm <b>Tạo notebook</b> (phím <kbd>N</kbd>). Mỗi notebook là một bộ tài liệu cho một chủ đề:
+            một môn học, một dự án, một luận văn. Bấm biểu tượng ghim để đưa notebook hay dùng lên đầu danh sách.
+          </>
+        ),
+        img: { src: "01-dashboard.jpg", alt: "Danh sách notebook", caption: "Danh sách notebook của bạn." },
+      },
+      {
+        icon: FilePlus2,
+        title: "Thêm tài liệu",
+        body: (
+          <>
+            Bấm <b>Thêm nguồn</b> (phím <kbd>A</kbd>) hoặc kéo thả tệp vào bất kỳ đâu trong notebook. Nhận PDF, Word,
+            PowerPoint, Excel, TXT, ảnh, văn bản dán vào và trang web. Nhiều nguồn thì gom vào <b>thư mục</b>: tick một
+            thư mục là bật hoặc tắt cả thư mục.
+          </>
+        ),
+        img: { src: "04-add-source.jpg", alt: "Hộp thoại Thêm nguồn tài liệu", caption: "Ba cách thêm nguồn: tệp, văn bản, trang web.", narrow: true },
+      },
+    ],
   },
   {
-    icon: BookOpen,
-    title: "Tạo một notebook",
-    body: (
-      <>
-        Ở trang đầu, bấm <b>Tạo notebook</b>. Mỗi notebook là một bộ tài liệu riêng cho một chủ đề (một môn học, một dự
-        án, một luận văn…). Có thể xem dạng thẻ hoặc danh sách, và tìm nhanh bằng ô tìm kiếm (phím <kbd>/</kbd>).
-      </>
-    ),
-    img: { src: "01-dashboard.jpg", alt: "Danh sách notebook", caption: "Danh sách notebook của bạn." },
+    id: "hoi-dap",
+    title: "Hỏi đáp có trích dẫn",
+    lead: "AI chỉ trả lời dựa trên các nguồn bạn đang tick ở cột trái.",
+    steps: [
+      {
+        icon: MessageSquareQuote,
+        title: "Đặt câu hỏi",
+        body: (
+          <>
+            Gõ câu hỏi ở ô dưới cùng (phím <kbd>C</kbd>), nhấn <kbd>Enter</kbd> để gửi. Đổi model ở góc dưới ô chat.
+            Câu trả lời hay thì bấm <b>Lưu vào ghi chú</b>.
+          </>
+        ),
+        img: { src: "03-notebook.jpg", alt: "Notebook với nguồn, câu trả lời có trích dẫn và Studio", caption: "Nguồn bên trái, trò chuyện ở giữa, Studio bên phải." },
+      },
+      {
+        icon: Quote,
+        title: "Kiểm tra trích dẫn",
+        body: (
+          <>
+            Mỗi ý có số nhỏ như <span className="rounded bg-accent-soft px-1 text-[11px] text-accent-text">1</span>. Rê
+            chuột để xem nhanh, bấm để mở đúng đoạn gốc được tô sáng ở cột trái. Bấm <b>←</b> để quay lại danh sách
+            nguồn.
+          </>
+        ),
+        img: { src: "05-citation.jpg", alt: "Đoạn gốc được tô sáng trong nguồn", caption: "Đoạn gốc được tô sáng để bạn đối chiếu." },
+      },
+      {
+        icon: SlidersHorizontal,
+        title: "Chọn cách AI trả lời",
+        body: (
+          <>
+            Bấm biểu tượng thanh trượt trên khung Trò chuyện. Chọn độ dài (Ngắn hơn, Vừa, Dài hơn, Linh hoạt) và kiểu
+            trả lời: <b>Mặc định</b>, <b>Hướng dẫn học tập</b> hoặc <b>Tuỳ chỉnh</b> (bạn tự viết vai trò cho AI).
+          </>
+        ),
+        img: { src: "06-chat-style.jpg", alt: "Hộp thoại Tuỳ chỉnh cuộc trò chuyện", caption: "Mỗi notebook có cách trả lời riêng.", narrow: true },
+      },
+      {
+        icon: BrainCircuit,
+        title: "Để AI hiểu theo ý nghĩa",
+        body: (
+          <>
+            Cuối cột Nguồn có dòng <b>AI đã đọc hiểu xong nguồn</b>: từ đó hỏi bằng lời của mình AI vẫn tìm đúng đoạn.
+            Muốn chạy miễn phí ngay trên máy thì tải bộ đọc hiểu ở <b>Cài đặt → Bộ cài</b>. Tài liệu dài nhiều chương thì
+            bấm vào dòng đó, chọn bộ <b>đọc theo ngữ cảnh</b>.
+          </>
+        ),
+        img: { src: "08-embedding.jpg", alt: "Bảng chọn bộ đọc hiểu của notebook", caption: "Bộ đã đọc xong thì đổi qua không tốn gì.", narrow: true },
+      },
+    ],
   },
   {
-    icon: FilePlus2,
-    title: "Thêm nguồn tài liệu",
-    body: (
-      <>
-        Trong notebook, bấm <b>Thêm nguồn</b> ở cột trái: kéo thả tệp (PDF, Word, PowerPoint, Excel, TXT, ảnh…), dán văn
-        bản hoặc nhập đường dẫn trang web. Tích chọn nguồn nào thì AI chỉ đọc nguồn đó; phải bật{" "}
-        <b>ít nhất 1 nguồn</b> mới hỏi được.
-      </>
-    ),
-    img: { src: "04-add-source.jpg", alt: "Hộp thoại Thêm nguồn tài liệu", caption: "Ba cách thêm nguồn: tệp, văn bản, trang web.", narrow: true },
+    id: "studio",
+    title: "Studio: học và ôn tập",
+    lead: "Cột phải biến tài liệu thành ghi chú, bài kiểm tra, thẻ ghi nhớ hay bản nghe.",
+    steps: [
+      {
+        icon: Sparkles,
+        title: "Tóm tắt, ôn tập, sơ đồ tư duy",
+        body: (
+          <>
+            Chọn một tác vụ: <b>Tóm tắt nguồn</b>, <b>Ôn tập &amp; Câu hỏi</b>, <b>Mục lục chủ đề</b>,{" "}
+            <b>Dòng thời gian</b> hoặc <b>Sơ đồ tư duy</b>. Kết quả lưu thành ghi chú có trích dẫn, sửa được và tải về
+            dạng .md.
+          </>
+        ),
+        img: { src: "07-studio-note.jpg", alt: "Ghi chú tóm tắt do Studio tạo", caption: "Ghi chú Studio vẫn giữ trích dẫn.", narrow: true },
+      },
+      {
+        icon: ListOrdered,
+        title: "Bài kiểm tra và thẻ ghi nhớ",
+        body: (
+          <>
+            <b>Bài kiểm tra</b>: 5–50 câu trắc nghiệm, làm và chấm điểm ngay. <b>Thẻ ghi nhớ</b>: 5–50 thẻ hỏi–đáp,
+            lật thẻ để tự kiểm tra.
+          </>
+        ),
+      },
+      {
+        icon: Headphones,
+        title: "Tóm tắt âm thanh",
+        body: (
+          <>
+            Nghe nội dung nguồn như podcast: hai người trò chuyện hoặc một người đọc, dài 2, 5 hoặc 10 phút. Tệp MP3 tải
+            về được. Cần API key Google Gemini.
+          </>
+        ),
+      },
+    ],
   },
   {
-    icon: BrainCircuit,
-    title: "Để AI đọc hiểu nguồn",
-    body: (
-      <>
-        Thêm nguồn xong, dòng cuối cột Nguồn hiện <b>AI đang đọc hiểu nguồn…</b> rồi <b>AI đã đọc hiểu xong nguồn</b>: từ
-        đó bạn hỏi bằng lời của mình, AI vẫn tìm đúng đoạn. Muốn AI đọc hiểu ngay trên máy (miễn phí): tải{" "}
-        <b>Bộ đọc hiểu chạy trên máy</b> ở <b>Cài đặt → Bộ cài</b>. Tài liệu dài? Bấm vào dòng đó để chọn bộ của <b>Gemini</b>, <b>OpenAI</b>, <b>Voyage AI</b>, <b>Cohere</b>, <b>Jina AI</b>{" "}
-        hoặc <b>OpenRouter</b>; bộ <b>đọc theo ngữ cảnh</b> hợp với tài liệu dài nhiều chương, nhiều mục. Mỗi bộ giữ phần đã đọc nên đổi
-        qua lại không tốn thêm, chỉ nguồn mới thêm mới phải đọc. Key của Voyage AI, Cohere, Jina AI nhập ở{" "}
-        <b>Cài đặt → Đọc hiểu nguồn</b>; có key rồi thì bật thêm <b>Xếp hạng lại kết quả tìm</b> ở cùng trang để AI chọn
-        đoạn sát câu hỏi hơn.
-      </>
-    ),
-    img: {
-      src: "08-embedding.jpg",
-      alt: "Bảng chọn bộ đọc hiểu của notebook",
-      caption: "Bộ đã đọc xong thì đổi qua không tốn gì.",
-      narrow: true,
-    },
-  },
-  {
-    icon: MessageSquareQuote,
-    title: "Đặt câu hỏi và kiểm tra trích dẫn",
-    body: (
-      <>
-        Gõ câu hỏi vào ô dưới cùng, nhấn <kbd>Enter</kbd> để gửi (<kbd>Shift</kbd>+<kbd>Enter</kbd> để xuống dòng). Chọn
-        model ở góc dưới ô chat. Câu trả lời có các số nhỏ như <span className="rounded bg-accent-soft px-1 text-[11px] text-accent-text">1</span>
-        : rê chuột để xem nhanh, bấm để mở đúng đoạn gốc ở cột trái. Bấm <b>Lưu vào ghi chú</b> để giữ lại câu trả lời
-        hay.
-      </>
-    ),
-    img: { src: "03-notebook.jpg", alt: "Notebook với nguồn, câu trả lời có trích dẫn và Studio", caption: "Nguồn bên trái, trò chuyện ở giữa, Studio bên phải." },
-  },
-  {
-    icon: Quote,
-    title: "Đọc lại đoạn gốc",
-    body: (
-      <>
-        Khi bấm vào số trích dẫn, cột trái mở đúng tài liệu và tô sáng đoạn được dùng. Kéo vạch giữa các cột để mở rộng
-        vùng đọc. Bấm mũi tên <b>←</b> để quay lại danh sách nguồn.
-      </>
-    ),
-    img: { src: "05-citation.jpg", alt: "Đoạn gốc được tô sáng trong nguồn", caption: "Đoạn gốc được tô sáng để bạn đối chiếu." },
-  },
-  {
-    icon: SlidersHorizontal,
-    title: "Tuỳ chỉnh cách AI trả lời",
-    body: (
-      <>
-        Bấm biểu tượng thanh trượt trên khung Trò chuyện: chọn độ dài (<b>Ngắn hơn / Vừa / Dài hơn / Linh hoạt</b>, AI tự đo theo câu hỏi) và kiểu trả lời —{" "}
-        <b>Mặc định</b>, <b>Hướng dẫn học tập</b> (giảng giải dễ hiểu, kèm câu hỏi ôn tập) hoặc <b>Tuỳ chỉnh</b> (bạn tự
-        viết vai trò, giọng văn cho AI; AI giữ đúng chỉ dẫn ở mọi câu trả lời).
-      </>
-    ),
-    img: { src: "06-chat-style.jpg", alt: "Hộp thoại Tuỳ chỉnh cuộc trò chuyện", caption: "Mỗi notebook có cách trả lời riêng.", narrow: true },
-  },
-  {
-    icon: Sparkles,
-    title: "Studio: tóm tắt, ôn tập, bài kiểm tra, sơ đồ tư duy",
-    body: (
-      <>
-        Ở cột phải, chọn một tác vụ — <b>Tóm tắt nguồn</b>, <b>Ôn tập &amp; Câu hỏi</b> (câu hỏi thường gặp hoặc hướng dẫn
-        ôn tập theo chủ đề bạn mô tả), <b>Mục lục chủ đề</b>, <b>Dòng thời gian</b>, <b>Bài kiểm tra</b> (trắc nghiệm 5-50
-        câu, làm và chấm điểm ngay) hay <b>Sơ đồ tư duy</b> (vẽ nhánh ý theo chủ đề). Kết quả được lưu thành ghi chú, có
-        trích dẫn, sửa được và tải về dạng .md; bấm ⤢ để mở ghi chú to ngang khung trò chuyện.
-      </>
-    ),
-    img: { src: "07-studio-note.jpg", alt: "Ghi chú tóm tắt do Studio tạo", caption: "Ghi chú Studio vẫn giữ trích dẫn.", narrow: true },
-  },
-  {
-    icon: Gauge,
-    title: "Kiểm soát chi phí",
-    body: (
-      <>
-        Vào <b>Cài đặt → Chi phí &amp; sao lưu</b> để xem chi phí theo ngày, theo model, theo notebook; đặt hạn mức USD
-        (hãng chính chủ) hoặc hạn mức token (Custom Provider) theo ngày / tháng (giờ Việt Nam). Trong notebook, xem nhanh ở{" "}
-        <b>Tuỳ chỉnh → Hạn mức sử dụng</b>. Ở đây cũng có <b>sao lưu</b> toàn bộ dữ liệu và <b>nhập notebook</b> từ tệp .zip.
-      </>
-    ),
+    id: "quan-ly",
+    title: "Quản lý và mẹo",
+    lead: "Chi phí, dung lượng, sao lưu và vài cách dùng nhanh hơn.",
+    steps: [
+      {
+        icon: Gauge,
+        title: "Kiểm soát chi phí",
+        body: (
+          <>
+            <b>Cài đặt → Chi phí &amp; sao lưu</b> cho xem chi phí theo ngày, model, notebook. Đặt hạn mức theo ngày
+            hoặc tháng để không tiêu quá tay.
+          </>
+        ),
+      },
+      {
+        icon: HardDrive,
+        title: "Dung lượng và sao lưu",
+        body: (
+          <>
+            <b>Cài đặt → Lưu trữ</b> cho biết ResearchBook chiếm bao nhiêu và phần nào dọn được. Bấm <b>Dọn dẹp</b> để
+            lấy lại chỗ mà không mất gì. Sao lưu toàn bộ hoặc xuất một notebook (.zip) ở tab Chi phí &amp; sao lưu.
+          </>
+        ),
+      },
+      {
+        icon: Smartphone,
+        title: "Mở trên điện thoại",
+        body: (
+          <>
+            Bật ở <b>Cài đặt → Điện thoại</b>, đặt mật khẩu. Điện thoại cùng WiFi quét mã QR là dùng được.
+          </>
+        ),
+      },
+      {
+        icon: Keyboard,
+        title: "Phím tắt",
+        body: (
+          <>
+            <kbd>N</kbd> tạo notebook, <kbd>A</kbd> thêm nguồn, <kbd>C</kbd> tới ô hỏi, <kbd>/</kbd> tìm,{" "}
+            <kbd>[</kbd> <kbd>]</kbd> ẩn / hiện cột. Nhấn <kbd>?</kbd> để xem tất cả.
+          </>
+        ),
+      },
+    ],
   },
 ];
 
 const TIPS = [
-  "Câu hỏi càng cụ thể, câu trả lời càng sát: nêu rõ chương, mục hay khái niệm bạn muốn hỏi.",
-  "Tắt bớt nguồn không liên quan để AI tập trung và tốn ít token hơn.",
-  "Tài liệu dài nhiều chương (giáo trình, sách, báo cáo, luận văn…): chọn bộ đọc hiểu “đọc theo ngữ cảnh” (Voyage Context 4) để AI tìm đúng đoạn hơn.",
-  "Câu trả lời chưa ưng ý? Đổi model ở góc dưới ô chat rồi hỏi lại. Gặp lỗi thì bấm tên một model khác ngay dưới thông báo lỗi.",
-  "Muốn chuyển notebook sang máy khác: Tuỳ chỉnh → Xuất .zip, rồi nhập lại ở Cài đặt → Chi phí & sao lưu.",
+  "Hỏi càng cụ thể càng sát: nêu rõ chương, mục hay khái niệm bạn muốn hỏi.",
+  "Tắt bớt nguồn không liên quan để AI tập trung hơn và tốn ít token hơn.",
+  "Câu trả lời chưa ưng ý? Đổi model ở góc dưới ô chat rồi hỏi lại.",
+  "Chuyển notebook sang máy khác: Tuỳ chỉnh → Xuất .zip, rồi nhập ở Cài đặt → Chi phí & sao lưu.",
 ];
 
 export function AboutPanel() {
@@ -256,12 +329,12 @@ export function AboutPanel() {
         </div>
       </section>
 
-      {/* 2. Hướng dẫn sử dụng */}
-      <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-7">
+      {/* 2. Hướng dẫn dùng sổ tay */}
+      <section id="huong-dan" className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-serif text-[21px] font-medium tracking-tight text-fg">Bắt đầu trong 5 phút</h2>
-            <p className="mt-1 text-sm text-fg-3">Làm lần lượt các bước dưới đây. Bấm vào ảnh để xem to.</p>
+            <h2 className="font-serif text-[21px] font-medium tracking-tight text-fg">Hướng dẫn dùng sổ tay</h2>
+            <p className="mt-1 text-sm text-fg-3">Đọc theo chương hoặc nhảy tới phần cần. Bấm vào ảnh để xem to.</p>
           </div>
           <Link
             to="/?welcome=1"
@@ -270,38 +343,71 @@ export function AboutPanel() {
             <Wand2 className="size-4 text-accent-text" /> Mở hướng dẫn từng bước
           </Link>
         </div>
-        <ol className="mt-6 space-y-8">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:gap-6">
-              <div className="flex gap-3.5">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-white tabular-nums">
-                  {i + 1}
-                </span>
-                <div className="min-w-0 pt-0.5">
-                  <h3 className="flex items-center gap-2 text-[15px] font-medium text-fg">
-                    <s.icon className="size-4 shrink-0 text-accent-text" aria-hidden /> {s.title}
-                  </h3>
-                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-fg-2 [&_b]:font-medium [&_b]:text-fg [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-subtle [&_kbd]:px-1.5 [&_kbd]:font-mono [&_kbd]:text-[11px] [&_kbd]:text-fg-2">{s.body}</p>
-                </div>
-              </div>
-              {s.img && (
-                <figure className={s.img.narrow ? "md:max-w-[22rem] md:justify-self-center" : ""}>
-                  <button
-                    type="button"
-                    onClick={() => setZoom({ src: IMG(s.img!.src), alt: s.img!.alt })}
-                    className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-subtle shadow-[0_1px_3px_rgba(25,24,21,0.08)] transition hover:border-line-strong hover:shadow-[0_4px_14px_rgba(25,24,21,0.12)]"
-                    aria-label={`Xem to ảnh: ${s.img.alt}`}
-                  >
-                    <img src={IMG(s.img.src)} alt={s.img.alt} loading="lazy" decoding="async" className="block h-auto w-full" />
-                  </button>
-                  <figcaption className="mt-1.5 text-center text-xs text-fg-3">{s.img.caption}</figcaption>
-                </figure>
-              )}
-            </li>
-          ))}
-        </ol>
 
-        <div className="mt-8 rounded-xl border border-line bg-subtle/45 p-4 sm:p-5">
+        <nav aria-label="Các chương" className="mt-4 flex flex-wrap gap-2">
+          {CHAPTERS.map((c, i) => (
+            <a
+              key={c.id}
+              href={`#${c.id}`}
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById(c.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle/50 px-3 py-1 text-[13px] text-fg-2 transition hover:border-line-strong hover:text-fg"
+            >
+              <span className="tabular-nums text-accent-text">{i + 1}</span> {c.title}
+            </a>
+          ))}
+        </nav>
+
+        <div className="mt-7 space-y-10">
+          {CHAPTERS.map((c, ci) => (
+            <div key={c.id} id={c.id} className="scroll-mt-20">
+              <div className="border-b border-line pb-2">
+                <h3 className="font-serif text-[18px] font-medium tracking-tight text-fg">
+                  <span className="mr-2 text-accent-text tabular-nums">{ci + 1}.</span>
+                  {c.title}
+                </h3>
+                <p className="mt-0.5 text-[13px] text-fg-3">{c.lead}</p>
+              </div>
+              <ol className="mt-5 space-y-7">
+                {c.steps.map((s) => (
+                  <li
+                    key={s.title}
+                    className={s.img ? "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:gap-6" : ""}
+                  >
+                    <div className="flex gap-3">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text">
+                        <s.icon className="size-4" aria-hidden />
+                      </span>
+                      <div className="min-w-0 pt-0.5">
+                        <h4 className="text-[15px] font-medium text-fg">{s.title}</h4>
+                        <p className="mt-1 text-[13.5px] leading-relaxed text-fg-2 [&_b]:font-medium [&_b]:text-fg [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-subtle [&_kbd]:px-1.5 [&_kbd]:font-mono [&_kbd]:text-[11px] [&_kbd]:text-fg-2">
+                          {s.body}
+                        </p>
+                      </div>
+                    </div>
+                    {s.img && (
+                      <figure className={s.img.narrow ? "md:max-w-[22rem] md:justify-self-center" : ""}>
+                        <button
+                          type="button"
+                          onClick={() => setZoom({ src: IMG(s.img!.src), alt: s.img!.alt })}
+                          className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-subtle shadow-[0_1px_3px_rgba(25,24,21,0.08)] transition hover:border-line-strong hover:shadow-[0_4px_14px_rgba(25,24,21,0.12)]"
+                          aria-label={`Xem to ảnh: ${s.img.alt}`}
+                        >
+                          <img src={IMG(s.img.src)} alt={s.img.alt} loading="lazy" decoding="async" className="block h-auto w-full" />
+                        </button>
+                        <figcaption className="mt-1.5 text-center text-xs text-fg-3">{s.img.caption}</figcaption>
+                      </figure>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-10 rounded-xl border border-line bg-subtle/45 p-4 sm:p-5">
           <h3 className="text-[14px] font-medium text-fg">Mẹo nhỏ</h3>
           <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-fg-2">
             {TIPS.map((t) => (

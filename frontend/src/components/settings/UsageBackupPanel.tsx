@@ -8,7 +8,7 @@ import type { BudgetStatus, UsageRange, UsageSummary } from "../../api/types";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { QuotaGroups, hasAnyQuota, useNow, useResetWatcher } from "../common/QuotaBars";
 import { ErrorState, Spinner } from "../common/Status";
-import { Button, toast } from "../common/ui";
+import { Button, askConfirm, toast } from "../common/ui";
 import { numberFmt } from "../../i18n/vi";
 import { formatUsd } from "../../lib/cost";
 import { useRemoteView } from "../remote/RemoteLoginGate";
@@ -386,7 +386,7 @@ function LimitRow({
   );
 }
 
-function Switch({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Switch({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
       id={id}
@@ -626,7 +626,10 @@ type ModelUsage = UsageSummary["by_model"][number];
  * model chưa có giá ở cuối.
  */
 function ModelUsageList({ rows }: { rows: ModelUsage[] }) {
-  const sorted = [...rows].sort((a, b) => (b.cost_usd ?? -1) - (a.cost_usd ?? -1) || b.calls - a.calls);
+  // Dòng "Không rõ/Đã xóa" (model đã ngừng, gộp sẵn ở máy chủ) luôn ở cuối.
+  const sorted = [...rows].sort(
+    (a, b) => Number(!!a.unknown) - Number(!!b.unknown) || (b.cost_usd ?? -1) - (a.cost_usd ?? -1) || b.calls - a.calls,
+  );
   const maxCost = Math.max(...sorted.map((m) => m.cost_usd ?? 0), 0);
   return (
     <div>
@@ -634,7 +637,8 @@ function ModelUsageList({ rows }: { rows: ModelUsage[] }) {
       {sorted.length === 0 ? (
         <p className="text-sm text-fg-3">Không có dữ liệu.</p>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+        // Khung cao cố định, cuộn bên trong: nhiều model không kéo dài cả trang.
+        <ul className="max-h-[25.5rem] divide-y divide-line overflow-y-auto overscroll-contain rounded-xl border border-line">
           {sorted.map((m) => {
             const priced = m.cost_usd != null;
             const cost = priced ? formatUsd(m.cost_usd) : "Chưa có giá";
@@ -643,16 +647,24 @@ function ModelUsageList({ rows }: { rows: ModelUsage[] }) {
             const outTok = m.output_tokens ?? 0;
             return (
               <li
-                key={`${m.provider ?? ""}|${m.model_id ?? ""}`}
+                key={m.unknown ? "unknown" : `${m.provider ?? ""}|${m.model_id ?? ""}`}
                 className="flex items-start gap-3 px-3.5 py-2.5 transition-colors hover:bg-subtle/40"
                 title={m.model_id ?? undefined}
               >
                 <span className="mt-0.5">
-                  <ProviderLogo id={m.provider ?? ""} label={m.provider_label} kind={m.provider_kind} size="sm" decorative />
+                  {m.unknown ? (
+                    <span className="inline-flex size-5 items-center justify-center rounded-md bg-subtle text-fg-3">
+                      <Trash2 className="size-3.5" aria-hidden />
+                    </span>
+                  ) : (
+                    <ProviderLogo id={m.provider ?? ""} label={m.provider_label} kind={m.provider_kind} size="sm" decorative />
+                  )}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="truncate text-[13px] font-medium text-fg">{m.label}</span>
+                    <span className={`truncate text-[13px] font-medium ${m.unknown ? "italic text-fg-2" : "text-fg"}`}>
+                      {m.label}
+                    </span>
                     <span className={`shrink-0 text-[13px] tabular-nums ${priced ? "font-semibold text-fg" : "text-fg-3"}`}>
                       {cost}
                     </span>
@@ -785,6 +797,28 @@ function BackupSection() {
 
   const fmtSize = (n: number) => `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
 
+  const remove = async (name?: string) => {
+    const all = name === undefined;
+    const count = backups.data?.backups.length ?? 0;
+    const ok = await askConfirm({
+      title: all ? `Xoá cả ${count} bản sao lưu?` : "Xoá bản sao lưu này?",
+      message: all
+        ? "Lỡ hỏng dữ liệu hay cập nhật lỗi thì sẽ không còn bản nào để khôi phục. Muốn giữ thì tải về máy trước."
+        : `Xoá "${name}". Muốn giữ thì tải về máy trước.`,
+      confirmLabel: all ? "Xoá tất cả" : "Xoá",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const r = all ? await api.deleteAllBackups() : await api.deleteBackup(name);
+      toast(`Đã xoá, giải phóng ${fmtSize(r.freed_bytes)}`);
+      qc.setQueryData(["backups"], (old: { folder: string } | undefined) => old && { ...old, backups: r.backups });
+      void qc.invalidateQueries({ queryKey: ["storage"] });
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
+
   return (
     <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
       <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
@@ -806,7 +840,16 @@ function BackupSection() {
       </div>
       {backups.data && backups.data.backups.length > 0 && (
         <div className="mt-5">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">Bản sao lưu gần đây</h3>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">Bản sao lưu gần đây</h3>
+            <button
+              type="button"
+              onClick={() => void remove()}
+              className="cursor-pointer rounded-lg px-2 py-1 text-xs font-medium text-fg-3 transition hover:bg-danger-soft hover:text-danger"
+            >
+              Xoá tất cả
+            </button>
+          </div>
           <ul className="divide-y divide-line rounded-xl border border-line text-sm">
             {backups.data.backups.map((b) => (
               <li key={b.name} className="flex items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-subtle/40">
@@ -828,6 +871,15 @@ function BackupSection() {
                 >
                   <Download className="size-4" />
                 </a>
+                <button
+                  type="button"
+                  onClick={() => void remove(b.name)}
+                  className="shrink-0 cursor-pointer rounded-lg p-1.5 text-fg-3 transition hover:bg-danger-soft hover:text-danger"
+                  aria-label={`Xoá ${b.name}`}
+                  title="Xoá"
+                >
+                  <Trash2 className="size-4" />
+                </button>
               </li>
             ))}
           </ul>
