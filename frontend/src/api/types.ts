@@ -433,7 +433,12 @@ export interface ProviderSettings {
   has_key: boolean;
   key_hint: string | null;
   from_system: boolean;
+  /** Đã có key (và endpoint, với hãng cần endpoint riêng). */
   available: boolean;
+  /** Hãng cần thêm endpoint riêng của bạn (Microsoft Foundry). */
+  needs_endpoint?: boolean;
+  endpoint?: string | null;
+  endpoint_from_system?: boolean;
   /** false = đang tắt tạm (key vẫn giữ; model không hiện trong notebook và không được gọi). */
   enabled?: boolean;
   note: string | null;

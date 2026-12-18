@@ -50,7 +50,7 @@ def orphan_packages() -> list[str]:
     """Thư viện đã cài mà không ai cần (tên chuẩn hoá). Chỉ dùng cho bản cài bằng npm."""
     from . import addons
 
-    keep = set(KEEP) | addons._closure(addons._requirement_names(BACKEND_DIR / "requirements.txt"))
+    keep = set(KEEP) | addons._closure(addons._requirement_specs(BACKEND_DIR / "requirements.txt"))
     for a in addons.ADDONS:
         if addons._packages_ready(a):
             keep |= set(addons._requirement_names(BACKEND_DIR / a.requirements))

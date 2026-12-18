@@ -93,6 +93,10 @@ Chỉ cần **một** hãng; có nhiều key thì chọn được nhiều model 
 | Z.ai (GLM) | https://z.ai/manage-apikey/apikey-list | `ZAI_API_KEY` | Dùng "Standard API Key" (key GLM Coding Plan không dùng được) |
 | MiniMax | https://platform.minimax.io/user-center/basic-information/interface-key | `MINIMAX_API_KEY` | Key trả theo lượng dùng; MiniMax M3.1 Flash rất rẻ |
 | Meta (Muse) | https://dev.meta.ai/ | `META_API_KEY` | Meta Model API; cần phương thức thanh toán, chưa mở ở một số nước; không hiện nội dung suy luận |
+| Command Code | https://commandcode.ai/studio | `COMMANDCODE_API_KEY` | Một key dùng model của nhiều hãng (GPT, Gemini, DeepSeek, Kimi…), giá gốc không cộng thêm; cần gói Provider/Pro/GOAT trở lên hoặc nạp tín dụng (gói Go không có API) |
+| Perplexity | https://www.perplexity.ai/account/api/keys | `PERPLEXITY_API_KEY` | Orchestrator API: một key dùng model của nhiều hãng, không tìm web; model OpenAI / Claude cần nạp tích luỹ từ $50 (Tier 1) |
+| Mistral AI | https://console.mistral.ai/api-keys | `MISTRAL_API_KEY` | Mistral 5 Flash / Nano rất rẻ, luôn suy luận |
+| Microsoft AI (MAI) | https://ai.azure.com | `MAI_API_KEY` + `MAI_BASE_URL` | Qua Microsoft Foundry (cần tài khoản Azure): deploy MAI-Code-2-Flash / MAI-Thinking-1, dán key **và endpoint** của resource; tên model = tên deployment |
 
 Không bắt buộc: các hãng dưới đây **chỉ dùng để AI đọc hiểu nguồn** (embedding), không dùng để trò chuyện. Mỗi sổ tay tự chọn bộ đọc hiểu; mặc định là bộ chạy trên máy (miễn phí). Gemini, OpenAI và OpenRouter dùng luôn key ở bảng trên.
 

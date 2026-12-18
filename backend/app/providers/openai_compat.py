@@ -1,5 +1,6 @@
 """Nhà cung cấp dùng API kiểu OpenAI Chat Completions: DeepSeek, Groq, xAI (Grok), OpenRouter,
-Moonshot AI (Kimi), Alibaba Cloud (Qwen), Z.ai (GLM), MiniMax và Meta (Muse).
+Moonshot AI (Kimi), Alibaba Cloud (Qwen), Z.ai (GLM), MiniMax, Meta (Muse), Command Code,
+Microsoft AI (MAI), Perplexity và Mistral AI.
 
 Các hãng cùng định dạng (POST {base}/chat/completions, SSE "data: {...}" kết thúc bằng
 "data: [DONE]"), chỉ khác vài chi tiết - tra tài liệu chính thức tháng 11/2026:
@@ -72,11 +73,51 @@ Meta - Muse (Meta Model API, https://dev.meta.ai/docs)
     - Mọi model LUÔN suy luận: reasoning_effort minimal..max ("none" -> 400). Chat Completions
       KHÔNG trả nội dung suy luận (chỉ số token). Không gửi stop / n / logprobs / penalty.
     - Lỗi OpenAI: 401 invalid_api_key, 402 billing_error (chưa thanh toán / hết tiền), 429.
+Command Code - Provider API (https://commandcode.ai/docs/provider, tra 18/12/2026)
+    - Cổng bên thứ 3 có xét duyệt: một key gọi model của nhiều hãng. Base
+      https://api.commandcode.ai/provider/v1, key Bearer (cùng key với CLI). Cần gói Provider / Pro /
+      GOAT / Max hoặc trả theo lượng dùng; gói Go không có API (403 upgrade_required).
+    - Model Claude chỉ gọi qua /messages (gửi vào /chat/completions -> 400 unsupported_model) nên
+      không có trong danh sách; GET /models (không cần key) ghi supported_endpoints của từng model.
+    - BẮT BUỘC header CommandCode-Session-Id, cùng một giá trị cho cả cuộc trò chuyện (từ 23/12/2026
+      thiếu -> 400 session_id_required). Suy luận ở delta.reasoning_content.
+    - Không có API kiểm tra key miễn phí (/key, /me... đều 404): kiểm tra bằng "Chạy thử".
+    - Lỗi: 401 authentication_error, permission_error MODEL_NOT_IN_PLAN (gói không có model),
+      400 "insufficient credits" (hết tín dụng), 429 RATE_LIMITED (hết hạn mức 5 giờ / tuần).
+Microsoft AI - MAI qua Microsoft Foundry (https://learn.microsoft.com/azure/foundry/foundry-models/
+how-to/use-foundry-models-mai-thinking, tra 18/12/2026)
+    - Mỗi người một endpoint: https://<tên-resource>.services.ai.azure.com, gọi {endpoint}/mai/v1/
+      chat/completions. Key gửi ở header "api-key" (KHÔNG phải Bearer - Bearer dành cho token Entra ID).
+    - "model" = TÊN DEPLOYMENT tự đặt khi deploy trong Foundry (mặc định trùng tên model).
+    - Foundry bán MAI-Code-2-Flash và MAI-Thinking-1 (MAI-Code-2 bản lớn chỉ có trong GitHub Copilot).
+    - MAI-Code-2-Flash: reasoning_effort low..max; MAI-Thinking-1 luôn suy luận, không nhận mức
+      và không trả nội dung suy luận. Token tối đa: max_completion_tokens (gồm cả suy luận).
+    - Lỗi: 400 (tham số sai hoặc bộ lọc an toàn chặn), 401 key sai, 403 không có quyền, 404 sai
+      endpoint / tên deployment, 429 tốc độ. Luồng bị chặn giữa chừng: error.type = SafetyBlockedError.
+Perplexity - Orchestrator API (https://docs.perplexity.ai/docs/orchestrator, tra 18/12/2026)
+    - Base https://api.perplexity.ai/orchestrator/v1, key Bearer. Một key gọi model của nhiều hãng, tên
+      model có tiền tố (perplexity/hydra-1-flash, openai/gpt-6-luna...). KHÔNG tìm web (đúng ý app: chỉ
+      trả lời từ nguồn) - tìm web là Agent API, không dùng ở đây. Sonar Chat Completions đã ngừng 27/9/2026.
+    - reasoning_effort none..max (mỗi model nhận một phần, sai -> 400). Suy luận ở delta.reasoning_content.
+      Usage cần stream_options.include_usage. Kiểm tra key: GET /models (liệt kê model theo hạng tài khoản).
+    - Hạng sử dụng: model OpenAI / Claude / Gemini 4 cần Tier 1 (nạp tích luỹ $50) trở lên -> 402.
+    - Lỗi OpenAI: 401 invalid_api_key, 402 hết tín dụng / chưa đủ hạng, 404 model, 429 rate_limit_error.
+Mistral AI (https://docs.mistral.ai, tra 18/12/2026)
+    - Base https://api.mistral.ai/v1, API riêng của Mistral (giống OpenAI nhưng khác vài chỗ). Ảnh gửi dạng
+      {"type": "image_url", "image_url": "data:..."} (chuỗi, không phải object). max_tokens.
+    - Suy luận: reasoning_effort. Mistral 5 Flash / Nano luôn suy luận: low | high | max ("none" -> 400),
+      chỉ nhận temperature 1 (không gửi). Mistral Large 4: low | medium | high. Mistral Small 4: none | high.
+    - Khi suy luận, delta.content là DANH SÁCH chunk: {"type": "thinking", "thinking": [{"type": "text",
+      "text": ...}]} rồi {"type": "text", "text": ...}; sau đó là chuỗi bình thường -> đổi về
+      reasoning_content / content trước khi đọc.
+    - Lỗi: 401 {"detail": "..."} hoặc {"message": "..."} (không có object error), 422 tham số sai, 429.
 """
 
 from __future__ import annotations
 
 import base64
+import hashlib
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -661,5 +702,275 @@ class MetaProvider(OpenAICompatProvider):
         return super().error_code(err, status)
 
 
-__all__ = ["DeepSeekProvider", "GroqProvider", "KimiProvider", "MetaProvider", "MiniMaxProvider", "OpenAICompatProvider",
-           "OpenRouterProvider", "QwenProvider", "XAIProvider", "ZaiProvider"]
+class CommandCodeProvider(OpenAICompatProvider):
+    id = "commandcode"
+    label = "Command Code"
+    key_env = "COMMANDCODE_API_KEY"
+    base_url = "https://api.commandcode.ai/provider/v1"
+    reasoning_fields = ("reasoning_content", "reasoning")
+    attachment_types = ("image/png", "image/jpeg", "image/webp")
+
+    def key_check_request(self):
+        return None  # Command Code không có API kiểm tra key miễn phí (/models không cần key)
+
+    def build_request(self, messages, system, model: ModelInfo, max_output_tokens):
+        url, headers, body = super().build_request(messages, system, model, max_output_tokens)
+        _drop_images(body, model)
+        headers["CommandCode-Session-Id"] = session_id(messages)
+        return url, headers, body
+
+    async def list_remote_models(self) -> list[dict[str, Any]]:
+        out = await super().list_remote_models()
+        # Chỉ model gọi được qua Chat Completions (model Claude chỉ có ở /messages).
+        return [m for m in out if m.pop("_chat", True)]
+
+    async def lookup_model(self, model_name: str) -> dict[str, Any] | None:
+        # Tên model không phân biệt hoa/thường; lưu đúng tên chuẩn mà Command Code liệt kê.
+        for m in await self.list_remote_models():
+            if str(m.get("model")).lower() == model_name.lower():
+                return m
+        return None
+
+    def remote_model(self, m: dict) -> dict[str, Any]:
+        out = super().remote_model(m)
+        out["context_window"] = m.get("context_length") or out["context_window"]
+        # Không chắc cổng chuyển tiếp tham số suy luận cho từng hãng: không gửi (model dùng mức mặc định).
+        out["supports_reasoning"] = False
+        routes = m.get("supported_endpoints")
+        if isinstance(routes, list):
+            out["_chat"] = "/chat/completions" in routes
+        return out
+
+    def error_code(self, err: dict, status: int | None) -> str:
+        etype = str(err.get("type") or "")
+        code = str(err.get("code") or "")
+        low = str(err.get("message") or "").lower()
+        if etype == "authentication_error":
+            return "auth"
+        if etype == "permission_error" or "model_not_in_plan" in low or code == "upgrade_required":
+            return "permission"  # gói hiện tại không có model này / không có API (gói Go)
+        if "insufficient credits" in low or "purchase more credits" in low:
+            return "quota"
+        if code == "RATE_LIMITED" or etype == "rate_limit_error":
+            return "rate_limit"
+        if code == "unsupported_model":
+            return "model_not_found"
+        return super().error_code(err, status)
+
+
+def session_id(messages: list[ChatMessage]) -> str:
+    """Mã phiên Command Code: ổn định trong cả cuộc trò chuyện (lịch sử luôn gửi lại từ tin đầu).
+
+    Băm tin nhắn đầu tiên của người dùng - không lộ nội dung, không cần lưu gì thêm."""
+    first = next((m.text for m in messages if m.role == "user"), "")
+    digest = hashlib.sha256(f"researchbook:{first}".encode("utf-8")).hexdigest()
+    return f"rb-{digest[:32]}"
+
+
+MAI_PATH = "/mai/v1"
+_MAI_URL = re.compile(r"https://[A-Za-z0-9.-]+(?::\d+)?(?:/[A-Za-z0-9._~/-]*)?")
+_MAI_SUFFIX = re.compile(r"/(?:mai|openai|models)(?:/.*)?$", re.IGNORECASE)
+
+
+def mai_endpoint(url: str) -> str:
+    """Endpoint Foundry người dùng dán (có / không có /mai/v1, /openai/v1...) -> gốc resource.
+
+    Trả "" nếu không phải địa chỉ https hợp lệ."""
+    url = (url or "").strip().rstrip("/")
+    if not _MAI_URL.fullmatch(url):
+        return ""
+    return _MAI_SUFFIX.sub("", url).rstrip("/")
+
+
+class MAIProvider(OpenAICompatProvider):
+    """Model của Microsoft AI (MAI-Code-2-Flash, MAI-Thinking-1...) qua Microsoft Foundry: cần API key VÀ
+    endpoint của resource Foundry (mỗi người một địa chỉ, lưu ở MAI_BASE_URL)."""
+
+    id = "mai"
+    label = "Microsoft AI (MAI)"
+    key_env = "MAI_API_KEY"
+    endpoint_env = "MAI_BASE_URL"
+    base_url = ""
+    reasoning_fields = ("reasoning_content",)
+    attachment_types = ("image/png", "image/jpeg", "image/webp")
+
+    def __init__(self, api_key: str | None, *, timeout: float = 300, base_url: str | None = None):
+        super().__init__(api_key, timeout=timeout)
+        self.set_endpoint(base_url)
+
+    def set_endpoint(self, url: str | None) -> None:
+        root = mai_endpoint(url or "")
+        self.endpoint = root
+        self.base_url = f"{root}{MAI_PATH}" if root else ""
+
+    @property
+    def available(self) -> bool:
+        return bool(self.api_key) and bool(self.base_url)
+
+    def headers(self) -> dict[str, str]:
+        return {"api-key": self.api_key, "accept": "text/event-stream"}
+
+    def key_check_request(self):
+        return None  # Foundry không có API kiểm tra key cho /mai/v1: kiểm tra bằng "Chạy thử"
+
+    def build_request(self, messages, system, model: ModelInfo, max_output_tokens):
+        url, headers, body = super().build_request(messages, system, model, max_output_tokens)
+        _drop_images(body, model)
+        return url, headers, body
+
+    async def list_remote_models(self) -> list[dict[str, Any]]:
+        return []  # tên model là tên deployment bạn tự đặt trong Foundry: không có danh sách chung
+
+    async def lookup_model(self, model_name: str) -> dict[str, Any] | None:
+        # Không hỏi trước được Foundry: nhận đúng tên deployment bạn gõ, "Chạy thử" để kiểm tra.
+        return {"model": model_name, "label": model_name, "supports_reasoning": None}
+
+    def error_code(self, err: dict, status: int | None) -> str:
+        etype = str(err.get("type") or "")
+        code = str(err.get("code") or "")
+        low = str(err.get("message") or "").lower()
+        if etype == "SafetyBlockedError" or code == "content_filter":
+            return "refused"
+        if status == 404 or code == "DeploymentNotFound":
+            return "model_not_found"  # sai endpoint hoặc sai tên deployment
+        if code in ("invalid_api_key", "Unauthorized", "401") or "access denied" in low and "key" in low:
+            return "auth"
+        return super().error_code(err, status)
+
+
+class PerplexityProvider(OpenAICompatProvider):
+    id = "perplexity"
+    label = "Perplexity"
+    key_env = "PERPLEXITY_API_KEY"
+    base_url = "https://api.perplexity.ai/orchestrator/v1"
+    reasoning_fields = ("reasoning_content",)
+    attachment_types = ("image/png", "image/jpeg", "image/webp")
+
+    def build_request(self, messages, system, model: ModelInfo, max_output_tokens):
+        url, headers, body = super().build_request(messages, system, model, max_output_tokens)
+        _drop_images(body, model)
+        return url, headers, body
+
+    def remote_model(self, m: dict) -> dict[str, Any]:
+        out = super().remote_model(m)
+        pricing = m.get("pricing") or {}
+        try:
+            out["price"] = {"input": float(pricing["input"]), "output": float(pricing["output"])}
+            if pricing.get("cache_read") is not None:
+                out["price"]["cached_input"] = float(pricing["cache_read"])
+        except (KeyError, TypeError, ValueError):
+            pass
+        # Mức suy luận mỗi model nhận khác nhau (sai -> 400): model tự thêm thì không gửi mức.
+        out["supports_reasoning"] = False
+        return out
+
+    def error_code(self, err: dict, status: int | None) -> str:
+        etype = str(err.get("type") or "")
+        low = str(err.get("message") or "").lower()
+        if etype == "invalid_api_key":
+            return "auth"
+        if status == 402 and "tier" in low:
+            return "permission"  # model cần hạng tài khoản cao hơn (nạp thêm mới mở)
+        if status == 402 or "credit" in low:
+            return "quota"
+        if status == 404 or "invalid model" in low:
+            return "model_not_found"
+        if etype == "rate_limit_error":
+            return "rate_limit"
+        return super().error_code(err, status)
+
+
+class MistralProvider(OpenAICompatProvider):
+    id = "mistral"
+    label = "Mistral AI"
+    key_env = "MISTRAL_API_KEY"
+    base_url = "https://api.mistral.ai/v1"
+    max_tokens_field = "max_tokens"
+    reasoning_fields = ("reasoning_content",)
+    include_usage_option = False  # Mistral luôn gửi usage ở chunk cuối
+    attachment_types = ("image/png", "image/jpeg", "image/webp")
+
+    def build_request(self, messages, system, model: ModelInfo, max_output_tokens):
+        url, headers, body = super().build_request(messages, system, model, max_output_tokens)
+        _drop_images(body, model)
+        for msg in body["messages"]:  # Mistral: image_url là chuỗi data URL
+            if isinstance(msg["content"], list):
+                for part in msg["content"]:
+                    if part.get("type") == "image_url" and isinstance(part.get("image_url"), dict):
+                        part["image_url"] = part["image_url"]["url"]
+        return url, headers, body
+
+    async def parse_events(self, events, model: str):
+        async for ev in super().parse_events(_mistral_chunks(events), model):
+            yield ev
+
+    def remote_model(self, m: dict) -> dict[str, Any]:
+        out = super().remote_model(m)
+        caps = m.get("capabilities") or {}
+        out["context_window"] = m.get("max_context_length") or out["context_window"]
+        if isinstance(caps, dict):
+            out["vision"] = bool(caps.get("vision"))
+            out["_chat"] = caps.get("completion_chat", True) is not False
+        return out
+
+    async def list_remote_models(self) -> list[dict[str, Any]]:
+        out = await super().list_remote_models()
+        return [m for m in out if m.pop("_chat", True)]  # bỏ model nhúng / OCR / kiểm duyệt
+
+    def classify_http_error(self, status, payload, raw, model, retry_after) -> ProviderError:
+        if isinstance(payload, dict) and not isinstance(payload.get("error"), (dict, str)):
+            # Mistral: {"detail": "..."} hoặc {"message": "...", "type": ..., "code": ...} ở cấp ngoài cùng.
+            msg = payload.get("message") or payload.get("detail")
+            if isinstance(msg, list):  # 422: danh sách lỗi kiểm tra tham số
+                msg = "; ".join(str(x.get("msg") if isinstance(x, dict) else x) for x in msg)
+            err = {"message": str(msg or ""), "type": payload.get("type"), "code": payload.get("code")}
+            return self.error(self.error_code(err, status), model, detail=f"HTTP {status}: {raw[:500]}",
+                              retry_after=retry_after)
+        return super().classify_http_error(status, payload, raw, model, retry_after)
+
+    def error_code(self, err: dict, status: int | None) -> str:
+        low = str(err.get("message") or "").lower()
+        if status == 401 or "unauthorized" in low:
+            return "auth"
+        if status == 422:
+            return "bad_request"
+        if "invalid model" in low or ("model" in low and "not found" in low):
+            return "model_not_found"
+        if "too large for model" in low or "context length" in low:
+            return "context_too_long"
+        return super().error_code(err, status)
+
+
+async def _mistral_chunks(events):
+    """delta.content dạng danh sách chunk (khi suy luận) -> reasoning_content + content dạng chuỗi."""
+    import json
+
+    async for ev in events:
+        data = loads(ev.data) if ev.data.strip() != "[DONE]" else None
+        changed = False
+        if data:
+            for choice in data.get("choices") or []:
+                delta = choice.get("delta") or {}
+                content = delta.get("content")
+                if not isinstance(content, list):
+                    continue
+                thinking, text = [], []
+                for part in content:
+                    if not isinstance(part, dict):
+                        continue
+                    if part.get("type") == "thinking":
+                        for t in part.get("thinking") or []:
+                            if isinstance(t, dict) and isinstance(t.get("text"), str):
+                                thinking.append(t["text"])
+                    elif part.get("type") == "text" and isinstance(part.get("text"), str):
+                        text.append(part["text"])
+                delta["content"] = "".join(text)
+                if thinking:
+                    delta["reasoning_content"] = "".join(thinking)
+                changed = True
+        yield SSEEvent(ev.event, json.dumps(data, ensure_ascii=False)) if changed else ev
+
+
+__all__ = ["CommandCodeProvider", "DeepSeekProvider", "GroqProvider", "KimiProvider", "MAIProvider", "MetaProvider",
+           "MiniMaxProvider", "MistralProvider", "OpenAICompatProvider", "OpenRouterProvider", "PerplexityProvider",
+           "QwenProvider", "XAIProvider", "ZaiProvider", "mai_endpoint"]

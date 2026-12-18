@@ -3,7 +3,7 @@
     "Danh sách model của từng nhà cung cấp (tối đa 20 model mỗi hãng, xếp theo ngày ra mắt từ mới đến cũ). Model ĐẦU TIÊN của mỗi hãng là model đại diện mặc định; bộ chọn model trong notebook chỉ hiện model đại diện (mỗi hãng một dòng). Đổi model đại diện, thêm model tuỳ chỉnh và nhập API key trong Cài đặt (biểu tượng bánh răng) → AI & API key. ResearchBook tự đọc lại file này khi thay đổi (không cần khởi động lại).",
     "Chỉ model của nhà cung cấp đã có API key (nhập trong Cài đặt hoặc backend/.env) mới hiện ra.",
     "default: model mặc định của chat (bỏ trống = model đầu tiên dùng được). studio_default: model gợi ý cho Studio (bỏ trống = model đầu tiên có \"cheap\": true). ocr_default: model đọc chữ PDF scan / ảnh (bỏ trống = model \"vision\" rẻ nhất đọc được PDF).",
-    "Mỗi model: provider (gemini | openai | anthropic | deepseek | xai | openrouter | groq | kimi | qwen | zai | minimax | meta), model (tên model của hãng), label (tên hiển thị), context_window (token), max_output_tokens,",
+    "Mỗi model: provider (gemini | openai | anthropic | deepseek | xai | openrouter | groq | kimi | qwen | zai | minimax | meta | commandcode | mai | perplexity | mistral), model (tên model của hãng), label (tên hiển thị), context_window (token), max_output_tokens,",
     "supports_reasoning (true/false), reasoning_levels (mức cho phép trong số off/low/medium/high), default_reasoning, streaming, price_note (ghi chú giá, tuỳ chọn), cheap (gợi ý cho tác vụ đơn giản), vision (đọc được ảnh/PDF scan - dùng cho OCR).",
     "reasoning_map (tuỳ chọn): ghi đè giá trị gửi cho hãng theo từng mức. Mặc định: OpenAI off->none, low/medium/high giữ nguyên (reasoning.effort);",
     "Anthropic off->disabled, còn lại là output_config.effort; có thể dùng \"between_tools\", \"omit\", hoặc một số = budget_tokens cho model cũ;",
@@ -11,6 +11,8 @@
     "DeepSeek off->thinking disabled, low->low, medium->high, high->max (reasoning_effort). Groq: reasoning_effort none/low/medium/high; model không phải gpt-oss cần options.groq_reasoning_format = \"parsed\" để thấy phần suy luận.",
     "xAI (Grok): reasoning_effort none/low/medium/high - chỉ Grok 4.3 tắt được suy luận; Grok 4.20 (không suy luận) không nhận mức suy luận (supports_reasoning: false). OpenRouter: model ghi dạng \"hãng/tên\" (vd. openai/gpt-6.1-terra); reasoning.effort none/low/medium/high (model bắt buộc suy luận thì không có mức off); chi phí lấy theo số OpenRouter báo về.",
     "Kimi (Moonshot AI), Z.ai GLM-5.4 và GLM-5.3, MiniMax M3.1 Flash và Meta Muse luôn suy luận (không có mức off): reasoning_effort (Kimi: low/high/max; Z.ai: low/high/max; MiniMax: low..max; Meta: minimal..max). Qwen: reasoning_effort (none = tắt) cho qwen4-max / qwen3.8-*, qwen3.7-* dùng \"enabled\"/\"disabled\" (enable_thinking). Z.ai GLM-5.2: \"disabled\" = tắt suy luận. MiniMax M3: \"disabled\" = tắt, \"adaptive\" = tự điều chỉnh. Meta Muse không gửi nội dung suy luận về (chỉ số token).",
+    "Command Code (commandcode): cổng API một key cho nhiều hãng; model ghi đúng tên Command Code liệt kê (vd. deepseek/deepseek-v4.1-flash, gpt-6.1-sol); model Claude của Command Code chỉ có ở API kiểu Anthropic nên không dùng được ở đây. Không gửi mức suy luận (model dùng mức mặc định). Microsoft AI (mai): model ghi đúng TÊN DEPLOYMENT trong Microsoft Foundry (mặc định trùng tên model, vd. MAI-Code-2-Flash); cần nhập thêm endpoint trong Cài đặt. MAI-Code-2-Flash: reasoning_effort low..max (MAI-Code-2 bản lớn chỉ có trong GitHub Copilot, chưa bán trên Foundry); MAI-Thinking-1 không nhận mức suy luận.",
+    "Perplexity (perplexity): Orchestrator API, một key gọi model của nhiều hãng, KHÔNG tìm web (chỉ trả lời từ nguồn); model ghi có tiền tố (vd. perplexity/hydra-1-flash, openai/gpt-6-luna); model OpenAI / Claude cần hạng Tier 1. reasoning_effort none..max tuỳ model (ghi reasoning_map). Mistral (mistral): reasoning_effort; Mistral 5 Flash / Nano: low/high/max (luôn suy luận), Large 4: low/medium/high, Small 4: none/high.",
     "options.fallbacks (Anthropic): \"default\" = tự chuyển sang model dự phòng khi bộ lọc an toàn từ chối. options.show_thinking: false = không xin tóm tắt suy luận. options.explicit_cache (OpenAI GPT-5.6+): true = đánh dấu cache phần nguồn.",
     "Model không có mức off (vd. Claude Opus 5.5, GPT-6.1 Sol, Gemini 3.8 Flash) là vì hãng không cho tắt suy luận ở model đó.",
     "options.max_request_tokens: giới hạn token MỖI REQUEST của gói bạn dùng (Groq miễn phí: 8000 token/phút). App tự gửi ít nguồn hơn cho vừa. Nếu bạn dùng gói trả phí của Groq, xoá dòng này để dùng đủ context 131K.",
@@ -2131,6 +2133,580 @@
         "cached_input": 0.15
       },
       "price_note": "$1.25 / $4.25 mỗi 1M token",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "label": "DeepSeek V4.1 Flash",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 0.3,
+        "output": 1.2,
+        "cached_input": 0.006
+      },
+      "price_note": "Giờ cao điểm $0.30 / $1.20, thấp điểm $0.15 / $0.60 mỗi 1M token; model mặc định của Command Code",
+      "cheap": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "gpt-6.1-sol",
+      "label": "GPT-6.1 Sol",
+      "context_window": 1050000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 10.0,
+        "cached_input": 0.1,
+        "cache_write": 2.5
+      },
+      "price_note": "$2 / $10 mỗi 1M token (giá gốc của hãng, không cộng thêm)",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "gpt-6.1-terra",
+      "label": "GPT-6.1 Terra",
+      "context_window": 1050000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 1.0,
+        "output": 5.0,
+        "cached_input": 0.05,
+        "cache_write": 1.25
+      },
+      "price_note": "$1 / $5 mỗi 1M token (giá gốc của hãng, không cộng thêm)",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "gpt-6-luna",
+      "label": "GPT-6 Luna",
+      "context_window": 1050000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 0.1,
+        "output": 0.5,
+        "cached_input": 0.01,
+        "cache_write": 0.125
+      },
+      "price_note": "$0.10 / $0.50 mỗi 1M token (giá gốc của hãng, không cộng thêm)",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "google/gemini-4-neon",
+      "label": "Gemini 4 Neon",
+      "context_window": 1000000,
+      "max_output_tokens": 65536,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 3.0,
+        "output": 15.0,
+        "cached_input": 0.15
+      },
+      "price_note": "$3 / $15 mỗi 1M token (giá gốc của hãng, không cộng thêm)",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "google/gemini-3.8-flash",
+      "label": "Gemini 3.8 Flash",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 1.5,
+        "output": 7.5,
+        "cached_input": 0.15
+      },
+      "price_note": "$1.50 / $7.50 mỗi 1M token; cần gói GOAT trở lên",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "moonshotai/Kimi-K3.1-Pro",
+      "label": "Kimi K3.1 Pro",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 10.0,
+        "cached_input": 0.2
+      },
+      "price_note": "$2 / $10 mỗi 1M token (giá gốc của hãng, không cộng thêm)",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "zai-org/GLM-5.4",
+      "label": "GLM-5.4",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 1.4,
+        "output": 4.4,
+        "cached_input": 0.26
+      },
+      "price_note": "$1.40 / $4.40 mỗi 1M token (giá gốc của hãng, không cộng thêm)",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "Qwen/Qwen4-Max",
+      "label": "Qwen 4 Max",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 1.5,
+        "output": 4.5,
+        "cached_input": 0.075,
+        "cache_write": 1.875
+      },
+      "price_note": "$1.50 / $4.50 mỗi 1M token (giá gốc của hãng, không cộng thêm)",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "minimax/minimax-m4",
+      "label": "MiniMax M4",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 0.8,
+        "output": 3.1,
+        "cached_input": 0.05
+      },
+      "price_note": "$0.80 / $3.10 mỗi 1M token (giá gốc của hãng, không cộng thêm)"
+    },
+    {
+      "provider": "commandcode",
+      "model": "deepseek/deepseek-v4-pro",
+      "label": "DeepSeek V4 Pro",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 1.32,
+        "output": 3.96,
+        "cached_input": 0.044
+      },
+      "price_note": "Giờ cao điểm $1.32 / $3.96, thấp điểm $0.66 / $1.98 mỗi 1M token"
+    },
+    {
+      "provider": "commandcode",
+      "model": "xai/grok-4.7",
+      "label": "Grok 4.7",
+      "context_window": 500000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 6.0,
+        "cached_input": 0.5
+      },
+      "price_note": "$2 / $6 mỗi 1M token; cần gói GOAT trở lên",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "meta/muse-spark-1.3",
+      "label": "Muse Spark 1.3",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 1.25,
+        "output": 4.25,
+        "cached_input": 0.15
+      },
+      "price_note": "$1.25 / $4.25 mỗi 1M token; cần gói GOAT trở lên",
+      "vision": true
+    },
+    {
+      "provider": "commandcode",
+      "model": "xiaomi/mimo-v2.6-pro",
+      "label": "MiMo V2.6 Pro",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 0.435,
+        "output": 0.87,
+        "cached_input": 0.0036
+      },
+      "price_note": "$0.435 / $0.87 mỗi 1M token"
+    },
+    {
+      "provider": "commandcode",
+      "model": "mistral/mistral-large-4",
+      "label": "Mistral Large 4",
+      "context_window": 524288,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 1.36,
+        "output": 4.18,
+        "cached_input": 0.14
+      },
+      "price_note": "$1.36 / $4.18 mỗi 1M token (giá gốc của hãng, không cộng thêm)"
+    },
+    {
+      "provider": "mai",
+      "model": "MAI-Code-2-Flash",
+      "label": "MAI Code 2 Flash (xem trước)",
+      "context_window": 1050000,
+      "max_output_tokens": 64000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "streaming": true,
+      "price": {
+        "input": 0.05,
+        "output": 0.25,
+        "cached_input": 0.005
+      },
+      "price_note": "$0.05 / $0.25 mỗi 1M token (Global Standard), cache $0.005; đầu vào tối đa 922K token",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "mai",
+      "model": "MAI-Thinking-1",
+      "label": "MAI Thinking 1 (xem trước)",
+      "context_window": 262144,
+      "max_output_tokens": 64000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 8.0,
+        "cached_input": 0.2
+      },
+      "price_note": "$2 / $8 mỗi 1M token; luôn suy luận (không chọn mức, không gửi nội dung suy luận về)"
+    },
+    {
+      "provider": "perplexity",
+      "model": "perplexity/hydra-1-flash",
+      "label": "Hydra 1 Flash",
+      "context_window": 1048576,
+      "max_output_tokens": 32768,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.15,
+        "output": 0.5,
+        "cached_input": 0.03
+      },
+      "price_note": "$0.15 / $0.50 mỗi 1M token; model của Perplexity, mọi hạng tài khoản đều dùng được",
+      "cheap": true
+    },
+    {
+      "provider": "perplexity",
+      "model": "perplexity/glm-5.3",
+      "label": "GLM-5.3",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "reasoning_map": {
+        "low": "low",
+        "medium": "high",
+        "high": "max"
+      },
+      "streaming": true,
+      "price": {
+        "input": 1.4,
+        "output": 4.4,
+        "cached_input": 0.26
+      },
+      "price_note": "$1.40 / $4.40 mỗi 1M token"
+    },
+    {
+      "provider": "perplexity",
+      "model": "perplexity/glm-5.3-flash",
+      "label": "GLM-5.3 Flash",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "reasoning_map": {
+        "low": "low",
+        "medium": "high",
+        "high": "max"
+      },
+      "streaming": true,
+      "price": {
+        "input": 0.15,
+        "output": 0.5,
+        "cached_input": 0.03
+      },
+      "price_note": "$0.15 / $0.50 mỗi 1M token",
+      "cheap": true
+    },
+    {
+      "provider": "perplexity",
+      "model": "perplexity/kimi-k3",
+      "label": "Kimi K3",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "reasoning_map": {
+        "low": "low",
+        "medium": "high",
+        "high": "max"
+      },
+      "streaming": true,
+      "price": {
+        "input": 3.0,
+        "output": 15.0,
+        "cached_input": 0.3
+      },
+      "price_note": "$3 / $15 mỗi 1M token"
+    },
+    {
+      "provider": "perplexity",
+      "model": "perplexity/deepseek-v4.1-flash-1214",
+      "label": "DeepSeek V4.1 Flash 1214",
+      "context_window": 262144,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 0.3,
+        "output": 1.2,
+        "cached_input": 0.006
+      },
+      "price_note": "$0.30 / $1.20 mỗi 1M token",
+      "cheap": true
+    },
+    {
+      "provider": "perplexity",
+      "model": "google/gemini-3.8-flash",
+      "label": "Gemini 3.8 Flash",
+      "context_window": 1048576,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 0.75,
+        "output": 3.75,
+        "cached_input": 0.075
+      },
+      "price_note": "$0.75 / $3.75 mỗi 1M token (giá tới 31/12/2026)",
+      "vision": true
+    },
+    {
+      "provider": "perplexity",
+      "model": "xai/grok-4.7",
+      "label": "Grok 4.7",
+      "context_window": 500000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 6.0,
+        "cached_input": 0.5,
+        "long_context_threshold": 200000,
+        "long_input": 4.0,
+        "long_output": 12.0
+      },
+      "price_note": "$2 / $6 mỗi 1M token (prompt từ 200K: $4 / $12)",
+      "vision": true
+    },
+    {
+      "provider": "perplexity",
+      "model": "openai/gpt-6-luna",
+      "label": "GPT-6 Luna",
+      "context_window": 1050000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.1,
+        "output": 0.5,
+        "cached_input": 0.01,
+        "long_context_threshold": 272000,
+        "long_input": 0.2,
+        "long_output": 0.75
+      },
+      "price_note": "$0.10 / $0.50 mỗi 1M token; cần hạng Tier 1 (nạp tích luỹ $50)",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "perplexity",
+      "model": "anthropic/claude-sonnet-5-5",
+      "label": "Claude Sonnet 5.5",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 10.0,
+        "cached_input": 0.1
+      },
+      "price_note": "$2 / $10 mỗi 1M token; cần hạng Tier 1 (nạp tích luỹ $50)",
+      "vision": true
+    },
+    {
+      "provider": "mistral",
+      "model": "mistral-5-flash",
+      "label": "Mistral 5 Flash (xem trước)",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "reasoning_map": {
+        "low": "low",
+        "medium": "high",
+        "high": "max"
+      },
+      "streaming": true,
+      "price": {
+        "input": 0.21,
+        "output": 0.6,
+        "cached_input": 0.025
+      },
+      "price_note": "$0.21 / $0.60 mỗi 1M token; luôn suy luận",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "mistral",
+      "model": "mistral-5-nano",
+      "label": "Mistral 5 Nano (xem trước)",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "reasoning_map": {
+        "low": "low",
+        "medium": "high",
+        "high": "max"
+      },
+      "streaming": true,
+      "price": {
+        "input": 0.105,
+        "output": 0.3,
+        "cached_input": 0.0125
+      },
+      "price_note": "$0.105 / $0.30 mỗi 1M token; luôn suy luận",
+      "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "mistral",
+      "model": "mistral-large-4",
+      "label": "Mistral Large 4",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 0.7,
+        "output": 2.1,
+        "cached_input": 0.07
+      },
+      "price_note": "$0.70 / $2.10 mỗi 1M token; luôn suy luận",
+      "vision": true
+    },
+    {
+      "provider": "mistral",
+      "model": "mistral-small-2603",
+      "label": "Mistral Small 4",
+      "context_window": 262144,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "high"
+      ],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.15,
+        "output": 0.6
+      },
+      "price_note": "$0.15 / $0.60 mỗi 1M token; bật / tắt suy luận",
+      "cheap": true,
       "vision": true
     }
   ],

@@ -1,8 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import {
   BookOpen,
   BookOpenCheck,
   BrainCircuit,
+  ChevronLeft,
+  ChevronRight,
   FileDown,
   FilePlus2,
   Gauge,
@@ -53,7 +55,7 @@ const FEATURES = [
   {
     icon: Sparkles,
     title: "Nhiều hãng AI, một chỗ",
-    text: "Gemini, OpenAI, Claude, DeepSeek, Grok, Kimi, Qwen, GLM, MiniMax, Meta Muse, OpenRouter, Groq hoặc cổng API bên thứ 3.",
+    text: "Gemini, OpenAI, Claude, DeepSeek, Grok, Kimi, Qwen, GLM, MiniMax, Meta Muse, Mistral, Microsoft MAI, OpenRouter, Groq, Perplexity, Command Code hoặc cổng API bên thứ 3.",
   },
   {
     icon: BrainCircuit,
@@ -290,6 +292,33 @@ const TIPS = [
 export function AboutPanel() {
   const remoteView = useRemoteView();
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
+  // Mỗi chương là một trang riêng: bấm nhãn chương để xem, không phải cuộn qua cả 4 chương.
+  const [active, setActive] = useState(0);
+  const guideRef = useRef<HTMLElement>(null);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const chapter = CHAPTERS[active];
+
+  const openChapter = (i: number, { focus = false, scroll = false } = {}) => {
+    setActive(i);
+    if (focus) tabRefs.current[i]?.focus();
+    // Từ nút "Chương tiếp" ở cuối trang: đưa đầu phần hướng dẫn về lại tầm nhìn.
+    if (scroll && guideRef.current && guideRef.current.getBoundingClientRect().top < 0) {
+      guideRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const onTabKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const last = CHAPTERS.length - 1;
+    const next =
+      e.key === "ArrowRight" ? (active === last ? 0 : active + 1)
+      : e.key === "ArrowLeft" ? (active === 0 ? last : active - 1)
+      : e.key === "Home" ? 0
+      : e.key === "End" ? last
+      : null;
+    if (next === null) return;
+    e.preventDefault();
+    openChapter(next, { focus: true });
+  };
 
   return (
     <div className="space-y-6">
@@ -330,11 +359,11 @@ export function AboutPanel() {
       </section>
 
       {/* 2. Hướng dẫn dùng sổ tay */}
-      <section id="huong-dan" className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-7">
+      <section ref={guideRef} id="huong-dan" className="rb-card scroll-mt-20 rounded-2xl border border-line bg-surface p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-serif text-[21px] font-medium tracking-tight text-fg">Hướng dẫn dùng sổ tay</h2>
-            <p className="mt-1 text-sm text-fg-3">Đọc theo chương hoặc nhảy tới phần cần. Bấm vào ảnh để xem to.</p>
+            <p className="mt-1 text-sm text-fg-3">Chọn một chương để xem. Bấm vào ảnh để xem to.</p>
           </div>
           <Link
             to="/?welcome=1"
@@ -344,67 +373,105 @@ export function AboutPanel() {
           </Link>
         </div>
 
-        <nav aria-label="Các chương" className="mt-4 flex flex-wrap gap-2">
-          {CHAPTERS.map((c, i) => (
-            <a
-              key={c.id}
-              href={`#${c.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById(c.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle/50 px-3 py-1 text-[13px] text-fg-2 transition hover:border-line-strong hover:text-fg"
-            >
-              <span className="tabular-nums text-accent-text">{i + 1}</span> {c.title}
-            </a>
-          ))}
-        </nav>
+        <div role="tablist" aria-label="Các chương" onKeyDown={onTabKey} className="mt-4 flex flex-wrap gap-2">
+          {CHAPTERS.map((c, i) => {
+            const selected = i === active;
+            return (
+              <button
+                key={c.id}
+                ref={(el) => {
+                  tabRefs.current[i] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`tab-${c.id}`}
+                aria-selected={selected}
+                aria-controls={`chuong-${c.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => openChapter(i)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  selected
+                    ? "border-accent/50 bg-accent-soft font-medium text-accent-text"
+                    : "border-line bg-subtle/50 text-fg-2 hover:border-line-strong hover:text-fg"
+                }`}
+              >
+                <span className={`tabular-nums ${selected ? "" : "text-accent-text"}`}>{i + 1}</span> {c.title}
+              </button>
+            );
+          })}
+        </div>
 
-        <div className="mt-7 space-y-10">
-          {CHAPTERS.map((c, ci) => (
-            <div key={c.id} id={c.id} className="scroll-mt-20">
-              <div className="border-b border-line pb-2">
-                <h3 className="font-serif text-[18px] font-medium tracking-tight text-fg">
-                  <span className="mr-2 text-accent-text tabular-nums">{ci + 1}.</span>
-                  {c.title}
-                </h3>
-                <p className="mt-0.5 text-[13px] text-fg-3">{c.lead}</p>
-              </div>
-              <ol className="mt-5 space-y-7">
-                {c.steps.map((s) => (
-                  <li
-                    key={s.title}
-                    className={s.img ? "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:gap-6" : ""}
-                  >
-                    <div className="flex gap-3">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text">
-                        <s.icon className="size-4" aria-hidden />
-                      </span>
-                      <div className="min-w-0 pt-0.5">
-                        <h4 className="text-[15px] font-medium text-fg">{s.title}</h4>
-                        <p className="mt-1 text-[13.5px] leading-relaxed text-fg-2 [&_b]:font-medium [&_b]:text-fg [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-subtle [&_kbd]:px-1.5 [&_kbd]:font-mono [&_kbd]:text-[11px] [&_kbd]:text-fg-2">
-                          {s.body}
-                        </p>
-                      </div>
-                    </div>
-                    {s.img && (
-                      <figure className={s.img.narrow ? "md:max-w-[22rem] md:justify-self-center" : ""}>
-                        <button
-                          type="button"
-                          onClick={() => setZoom({ src: IMG(s.img!.src), alt: s.img!.alt })}
-                          className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-subtle shadow-[0_1px_3px_rgba(25,24,21,0.08)] transition hover:border-line-strong hover:shadow-[0_4px_14px_rgba(25,24,21,0.12)]"
-                          aria-label={`Xem to ảnh: ${s.img.alt}`}
-                        >
-                          <img src={IMG(s.img.src)} alt={s.img.alt} loading="lazy" decoding="async" className="block h-auto w-full" />
-                        </button>
-                        <figcaption className="mt-1.5 text-center text-xs text-fg-3">{s.img.caption}</figcaption>
-                      </figure>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ))}
+        <div
+          key={chapter.id}
+          role="tabpanel"
+          id={`chuong-${chapter.id}`}
+          aria-labelledby={`tab-${chapter.id}`}
+          className="mt-7"
+        >
+          <div className="border-b border-line pb-2">
+            <h3 className="font-serif text-[18px] font-medium tracking-tight text-fg">
+              <span className="mr-2 text-accent-text tabular-nums">{active + 1}.</span>
+              {chapter.title}
+            </h3>
+            <p className="mt-0.5 text-[13px] text-fg-3">{chapter.lead}</p>
+          </div>
+          <ol className="mt-5 space-y-7">
+            {chapter.steps.map((s) => (
+              <li
+                key={s.title}
+                className={s.img ? "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:gap-6" : ""}
+              >
+                <div className="flex gap-3">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text">
+                    <s.icon className="size-4" aria-hidden />
+                  </span>
+                  <div className="min-w-0 pt-0.5">
+                    <h4 className="text-[15px] font-medium text-fg">{s.title}</h4>
+                    <p className="mt-1 text-[13.5px] leading-relaxed text-fg-2 [&_b]:font-medium [&_b]:text-fg [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-subtle [&_kbd]:px-1.5 [&_kbd]:font-mono [&_kbd]:text-[11px] [&_kbd]:text-fg-2">
+                      {s.body}
+                    </p>
+                  </div>
+                </div>
+                {s.img && (
+                  <figure className={s.img.narrow ? "md:max-w-[22rem] md:justify-self-center" : ""}>
+                    <button
+                      type="button"
+                      onClick={() => setZoom({ src: IMG(s.img!.src), alt: s.img!.alt })}
+                      className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-subtle shadow-[0_1px_3px_rgba(25,24,21,0.08)] transition hover:border-line-strong hover:shadow-[0_4px_14px_rgba(25,24,21,0.12)]"
+                      aria-label={`Xem to ảnh: ${s.img.alt}`}
+                    >
+                      <img src={IMG(s.img.src)} alt={s.img.alt} loading="lazy" decoding="async" className="block h-auto w-full" />
+                    </button>
+                    <figcaption className="mt-1.5 text-center text-xs text-fg-3">{s.img.caption}</figcaption>
+                  </figure>
+                )}
+              </li>
+            ))}
+          </ol>
+
+          {/* Chuyển chương ở cuối trang: đọc hết chương này thì sang chương kế, không phải cuộn lên. */}
+          <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-4">
+            {active > 0 ? (
+              <button
+                type="button"
+                onClick={() => openChapter(active - 1, { scroll: true })}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[13px] text-fg-2 transition hover:bg-subtle hover:text-fg"
+              >
+                <ChevronLeft className="size-4" aria-hidden /> {CHAPTERS[active - 1].title}
+              </button>
+            ) : (
+              <span />
+            )}
+            {active < CHAPTERS.length - 1 && (
+              <button
+                type="button"
+                onClick={() => openChapter(active + 1, { scroll: true })}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-medium text-accent-text transition hover:bg-accent-soft"
+              >
+                Tiếp: {CHAPTERS[active + 1].title} <ChevronRight className="size-4" aria-hidden />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="mt-10 rounded-xl border border-line bg-subtle/45 p-4 sm:p-5">

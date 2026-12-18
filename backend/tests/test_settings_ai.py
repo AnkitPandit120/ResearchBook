@@ -108,7 +108,8 @@ def test_settings_lists_providers_without_leaking_keys(client, reg):
     body = client.get("/api/settings/ai").json()
     assert "TOPSECRET" not in json.dumps(body)
     by = {p["id"]: p for p in body["providers"]}
-    assert set(by) == {"gemini", "openai", "anthropic", "deepseek", "xai", "openrouter", "groq", "kimi", "qwen", "zai", "minimax", "meta"}
+    assert set(by) == {"gemini", "openai", "anthropic", "deepseek", "xai", "openrouter", "groq", "kimi", "qwen", "zai", "minimax", "meta",
+                       "commandcode", "mai", "perplexity", "mistral"}
     assert by["xai"]["has_key"] and by["xai"]["key_hint"] == "…9999" and by["xai"]["available"]
     assert by["xai"]["selected_model"] == "xai:grok-a"  # model đầu tiên = đại diện mặc định
     assert [m["id"] for m in by["xai"]["models"]] == ["xai:grok-a", "xai:grok-b"]

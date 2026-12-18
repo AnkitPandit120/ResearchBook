@@ -21,6 +21,7 @@ from ..schemas import (
     CustomProviderIn,
     CustomProviderTest,
     CustomProviderTestResult,
+    EndpointUpdate,
     ImportModelsIn,
     ImportModelsResult,
     KeyResult,
@@ -48,6 +49,10 @@ KEY_URLS = {
     "zai": "https://z.ai/manage-apikey/apikey-list",
     "minimax": "https://platform.minimax.io/user-center/basic-information/interface-key",
     "meta": "https://dev.meta.ai/",
+    "commandcode": "https://commandcode.ai/studio",
+    "mai": "https://ai.azure.com/",
+    "perplexity": "https://www.perplexity.ai/account/api/keys",
+    "mistral": "https://console.mistral.ai/api-keys",
 }
 # Lưu ý hiện dưới tên hãng (vùng / loại key dễ nhầm).
 PROVIDER_NOTES = {
@@ -61,6 +66,15 @@ PROVIDER_NOTES = {
                "Trung Quốc không dùng được ở đây.",
     "meta": "Meta Model API (dev.meta.ai) cần thêm phương thức thanh toán và chưa mở ở một số nước. Muse luôn "
             "suy luận nhưng Meta không gửi nội dung phần suy luận về.",
+    "commandcode": "Cổng API của Command Code: một key gọi model của nhiều hãng (GPT, Gemini, DeepSeek, Kimi...). "
+                   "Cần gói Provider, Pro, GOAT trở lên hoặc nạp tín dụng; gói Go không dùng API được. Model Claude "
+                   "của Command Code chỉ có ở API kiểu Anthropic nên không có trong danh sách này.",
+    "mai": "Model MAI chạy trên Microsoft Foundry (cần tài khoản Azure): deploy model trong Foundry rồi dán API key "
+           "và endpoint của resource. Tên model phải trùng tên deployment bạn đặt (mặc định là tên model, vd. "
+           "MAI-Code-2-Flash); đặt tên khác thì thêm bằng \"Thêm model tuỳ chỉnh\".",
+    "perplexity": "Dùng Orchestrator API của Perplexity: một key gọi model của nhiều hãng, KHÔNG tìm web (AI chỉ "
+                  "trả lời từ nguồn của bạn). Model OpenAI và Claude cần hạng Tier 1 (nạp tích luỹ từ 50 USD).",
+    "mistral": "Mistral 5 Flash và Nano đang ở bản xem trước, luôn suy luận.",
 }
 VERIFY_TIMEOUT = 20
 
@@ -71,6 +85,7 @@ def _provider_out(registry: ModelRegistry, pid: str) -> ProviderSettingsOut:
     rep = registry.representative(pid, models)
     note = PROVIDER_NOTES.get(pid)
     custom_kind = getattr(p, "kind", None) if getattr(p, "custom", False) else None
+    endpoint_env = getattr(p, "endpoint_env", None)
     return ProviderSettingsOut(
         id=pid,
         label=p.label,
@@ -82,6 +97,9 @@ def _provider_out(registry: ModelRegistry, pid: str) -> ProviderSettingsOut:
         key_hint=keystore.hint(p.api_key),
         from_system=keystore.is_system(p.key_env),
         available=p.available,
+        needs_endpoint=bool(endpoint_env),
+        endpoint=(getattr(p, "endpoint", "") or None) if endpoint_env else None,
+        endpoint_from_system=bool(endpoint_env) and keystore.is_system(endpoint_env),
         enabled=registry.is_enabled(pid),
         note=note,
         key_url=KEY_URLS.get(pid),
@@ -129,16 +147,16 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
 
     verified = False
     check = getattr(provider, "key_check_request", None)
-    if body.verify and check is not None:
+    checkable = check is not None and check() is not None  # hãng có API kiểm tra key miễn phí
+    if body.verify and checkable:
         # Kiểm tra trên một bản sao provider với key mới (không tốn token), chưa đụng key đang dùng.
         probe = type(provider)(key, timeout=VERIFY_TIMEOUT, base_url=getattr(provider, "base_url", None))
         transport = getattr(provider, "transport", None)
         if transport is not None:
             probe.transport = transport  # type: ignore[attr-defined]
         try:
-            if probe.key_check_request() is not None:  # type: ignore[attr-defined]
-                await asyncio.wait_for(probe.verify_key(), VERIFY_TIMEOUT + 5)
-                verified = True
+            await asyncio.wait_for(probe.verify_key(), VERIFY_TIMEOUT + 5)
+            verified = True
         except _Abort as exc:
             if exc.err.code in ("auth", "permission"):
                 return KeyResult(ok=False, verified=True,
@@ -159,7 +177,9 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
         _restart_embedding()
     if verified:
         message = f"Đã lưu key của {provider.label} (đã kiểm tra: key hợp lệ)."
-    elif not body.verify:
+    elif getattr(provider, "endpoint_env", None) and not provider.available:
+        message = f"Đã lưu key của {provider.label}. Hãy dán thêm endpoint bên dưới để dùng được model."
+    elif not body.verify or not checkable:
         message = f"Đã lưu key của {provider.label} (chưa kiểm tra). Bấm \"Chạy thử\" để kiểm tra."
     else:
         message = (f"Đã lưu key của {provider.label}, nhưng chưa kiểm tra được với {provider.label} "
@@ -180,6 +200,42 @@ async def delete_key(provider_id: str, registry: ModelRegistry = Depends(get_reg
     await registry.set_key(provider_id, None)
     return KeyResult(ok=True, verified=False, message=f"Đã xoá key của {provider.label}.",
                      provider=_provider_out(registry, provider_id))
+
+
+# ------------------------------------------------------------------ endpoint riêng (Microsoft Foundry)
+
+
+@router.put("/ai/{provider_id}/endpoint", response_model=KeyResult)
+async def set_endpoint(provider_id: str, body: EndpointUpdate, registry: ModelRegistry = Depends(get_registry)):
+    """Lưu endpoint của hãng cần địa chỉ riêng cho từng người (MAI: resource Microsoft Foundry).
+
+    Endpoint không phải bí mật: lưu vào backend/.env (MAI_BASE_URL) và trả lại nguyên văn."""
+    provider = _provider_or_404(registry, provider_id)
+    env = getattr(provider, "endpoint_env", None)
+    if not env:
+        raise HTTPException(404, f"{provider.label} không cần endpoint riêng.")
+    if keystore.is_system(env):
+        raise HTTPException(409, f"Endpoint của {provider.label} được đặt sẵn trong cài đặt của Windows nên không "
+                                 "sửa ở đây được.")
+    from ..providers.openai_compat import mai_endpoint
+
+    raw = body.endpoint.strip()
+    clean = mai_endpoint(raw) if raw else ""
+    if raw and not clean:
+        raise HTTPException(422, "Endpoint phải là địa chỉ https, ví dụ https://ten-resource.services.ai.azure.com")
+    try:
+        keystore.write(env, clean or None)
+    except (keystore.KeyError_, OSError) as exc:
+        raise HTTPException(500, "Không lưu được endpoint trên máy này. Hãy thử lại.") from exc
+    await provider.aclose()
+    provider.set_endpoint(clean)  # type: ignore[attr-defined]
+    if not clean:
+        message = f"Đã xoá endpoint của {provider.label}."
+    elif provider.api_key:
+        message = f"Đã lưu endpoint của {provider.label}. Bấm \"Chạy thử\" cạnh một model để kiểm tra key và tên deployment."
+    else:
+        message = f"Đã lưu endpoint của {provider.label}. Hãy dán thêm API key ở trên."
+    return KeyResult(ok=True, verified=False, message=message, provider=_provider_out(registry, provider_id))
 
 
 # Hãng chat dùng chung key với bộ đọc hiểu (embedding): đổi key / bật lại thì sổ tay đang dùng hãng đó đọc tiếp.

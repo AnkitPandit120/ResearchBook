@@ -291,7 +291,9 @@ class HTTPProvider(LLMProvider):
         info = model
         model_name = info.model
         if not self.available:
-            yield StreamEvent.make_error(self.error("missing_key", model_name))
+            # Có key mà vẫn chưa dùng được: thiếu endpoint riêng (vd. Microsoft Foundry).
+            code = "missing_endpoint" if self.api_key else "missing_key"
+            yield StreamEvent.make_error(self.error(code, model_name))
             return
 
         plan = map_reasoning(self.id, info, reasoning_level)

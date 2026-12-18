@@ -8,6 +8,17 @@ from __future__ import annotations
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.4",
+        "title": "Thêm Mistral, Perplexity, Command Code, Microsoft AI; logo màu",
+        "items": [
+            "Thêm Mistral AI: Mistral 5 Flash và Nano, Mistral Large 4, Mistral Small 4.",
+            "Thêm Perplexity: một key gọi được model của nhiều hãng.",
+            "Thêm Command Code: một key gọi được model của nhiều hãng với giá gốc của hãng. Cần gói có API của Command Code hoặc nạp tín dụng.",
+            "Thêm Microsoft AI (MAI): MAI-Code-2-Flash và MAI-Thinking-1.",
+            "Sửa một số lỗi và tối ưu hóa trải nghiệm người dùng.",
+        ],
+    },
+    {
         "version": "1.9.3",
         "title": "Quản lý lưu trữ, dọn dẹp, nén dữ liệu",
         "items": [

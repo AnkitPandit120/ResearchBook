@@ -57,7 +57,7 @@ HISTORY_MAX_CHARS_PER_MESSAGE = 8000
 # Lỗi mà đổi sang model (thường là hãng) khác có thể giải quyết.
 RETRY_OTHER_MODEL_CODES = frozenset({
     "quota", "rate_limit", "overloaded", "server", "timeout", "model_not_found",
-    "permission", "auth", "missing_key", "context_too_long", "refused", "interrupted", "connection",
+    "permission", "auth", "missing_key", "missing_endpoint", "context_too_long", "refused", "interrupted", "connection",
     "too_large_for_plan",
 })
 MAX_THINKING_CHARS = 200_000

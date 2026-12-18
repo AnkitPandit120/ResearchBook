@@ -16,6 +16,9 @@ MESSAGES: dict[str, str] = {
         "Chưa có API key cho {provider}. Hãy thêm key trong Cài đặt (biểu tượng bánh răng) → AI & "
         "API key."
     ),
+    "missing_endpoint": (
+        "Chưa có endpoint của {provider}. Hãy dán endpoint (địa chỉ resource) trong Cài đặt → AI & API key."
+    ),
     "auth": (
         "API key của {provider} không hợp lệ, đã hết hạn hoặc đã bị thu hồi. Hãy nhập lại key trong "
         "Cài đặt → AI & API key (biến {key_env})."

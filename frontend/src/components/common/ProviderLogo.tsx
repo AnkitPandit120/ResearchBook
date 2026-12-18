@@ -6,50 +6,63 @@ import type { CustomKind } from "../../api/types";
  * Logo thương hiệu của nhà cung cấp AI (thẻ nhà cung cấp trong Cài đặt, ô chọn model của notebook).
  *
  * File SVG nằm sẵn trong public/logos nên chạy offline, không gọi CDN:
- * - Lobe Icons (@lobehub/icons-static-svg@1.103.0, MIT): gemini, deepseek, openai,
- *   anthropic, grok, openrouter, groq; bản 1.104.0: kimi-color, qwen-color, zai, minimax-color, muse,
- *   voyage, cohere-color, jina (hãng chỉ dùng để đọc hiểu nguồn).
- * - Simple Icons (simple-icons@16.38.0, CC0): claude (bông hoa nhiều cánh).
+ * - Lobe Icons (@lobehub/icons-static-svg, MIT): bản màu gemini-color, claude-color, deepseek-color,
+ *   muse-color, microsoft-color, perplexity-color, mistral-color (1.107.0); kimi-color, qwen-color, zai, minimax-color, voyage,
+ *   cohere-color, jina (1.104.0); anthropic (chữ "A\", 1.103.0).
+ * - Hãng chỉ có logo đơn sắc (OpenAI, xAI, Groq, OpenRouter, Command Code): "-color.svg" là hình logo
+ *   của Lobe Icons đặt trên ô vuông màu thương hiệu, giống icon ứng dụng của hãng (OpenAI: hoa đen
+ *   trên nền trắng; Groq: cam #F43E01; OpenRouter: xanh chanh #C8FF00 trên nền đen; xAI và Command
+ *   Code: trắng trên đen - đúng màu chính thức của hai hãng).
  * Logo thuộc về hãng tương ứng. Ánh xạ theo mã nhà cung cấp (id cố định ở backend), không theo
  * tên model đại diện.
  *
  * - Anthropic chính chủ dùng logo Claude.
  * - Nhà cung cấp tuỳ chỉnh "Anthropic Compatible" dùng logo chữ "A\" của Anthropic (chuẩn API).
- * - "OpenAI Compatible" dùng chung logo OpenAI.
+ * - "OpenAI Compatible" dùng hoa OpenAI đảo màu (trắng trên nền đen) để phân biệt với OpenAI chính chủ.
  *
- * Logo đơn sắc (hiện màu đen khi dùng qua <img>): ở giao diện tối được đảo sang trắng - đen và trắng
- * đều là màu chính thức của các logo đơn sắc này. Logo có màu thương hiệu (Kimi, Qwen, MiniMax) giữ
- * nguyên màu; riêng phần đen của Kimi được tô trắng ở giao diện tối (xem COLOR_LOGOS).
+ * Logo đơn sắc còn lại (Z.ai, Voyage, Jina; hiện màu đen khi dùng qua <img>): ở giao diện tối được đảo
+ * sang trắng. Logo màu giữ nguyên màu; riêng phần đen của Kimi / Cohere đặt trên ô nền trắng.
  */
 const LOGO_FILES: Record<string, string> = {
-  gemini: "gemini.svg",
-  deepseek: "deepseek.svg",
-  openai: "openai.svg",
-  anthropic: "claude.svg",
-  xai: "grok.svg",
-  openrouter: "openrouter.svg",
-  groq: "groq.svg",
+  gemini: "gemini-color.svg",
+  deepseek: "deepseek-color.svg",
+  openai: "openai-color.svg",
+  anthropic: "claude-color.svg",
+  xai: "grok-color.svg",
+  openrouter: "openrouter-color.svg",
+  groq: "groq-color.svg",
   kimi: "kimi-color.svg",
   qwen: "qwen-color.svg",
   zai: "zai.svg",
   minimax: "minimax-color.svg",
-  meta: "muse.svg",
+  meta: "muse-color.svg",
+  commandcode: "commandcode-color.svg",
+  mai: "microsoft-color.svg",
+  perplexity: "perplexity-color.svg",
+  mistral: "mistral-color.svg",
   voyage: "voyage.svg",
   cohere: "cohere-color.svg",
   jina: "jina.svg",
 };
 
-/**
- * Logo có màu thương hiệu: KHÔNG đảo màu ở giao diện tối (đảo sẽ làm sai màu hãng). Ô logo dùng nền
- * sáng cố định cho logo có phần màu đen (Kimi) để luôn đọc được.
- */
-const COLOR_LOGOS = new Set(["kimi-color.svg", "qwen-color.svg", "minimax-color.svg", "cohere-color.svg"]);
+/** Logo đơn sắc (đen): đảo sang trắng ở giao diện tối. Mọi logo khác là logo màu, giữ nguyên màu. */
+const MONO_LOGOS = new Set(["zai.svg", "voyage.svg", "jina.svg", "anthropic.svg"]);
+/** Logo có phần màu đen: đặt trên ô nền trắng cố định để luôn đọc được ở giao diện tối. */
 const LIGHT_TILE_LOGOS = new Set(["kimi-color.svg", "cohere-color.svg"]);
+/** Logo dạng ô vuông màu (icon ứng dụng của hãng): phủ kín khung logo. */
+const TILE_LOGOS = new Set([
+  "openai-color.svg",
+  "grok-color.svg",
+  "groq-color.svg",
+  "openrouter-color.svg",
+  "commandcode-color.svg",
+  "openai-compatible.svg",
+]);
 
 /** Logo theo loại API của nhà cung cấp tuỳ chỉnh. */
 const CUSTOM_LOGO_FILES: Record<CustomKind, string> = {
   anthropic: "anthropic.svg",
-  openai: "openai.svg",
+  openai: "openai-compatible.svg",
 };
 
 /** Chữ viết tắt (dự phòng khi logo không tải được) và màu của nó. */
@@ -66,24 +79,30 @@ const FALLBACK_COLORS: Record<string, string> = {
   zai: "bg-[#ececea] text-[#2b2b28] dark:bg-[#33322f] dark:text-[#e5e3dd]",
   minimax: "bg-[#fdebf2] text-[#c4155f] dark:bg-[#3b1a28] dark:text-[#f58db3]",
   meta: "bg-[#e6f2ff] text-[#0065c4] dark:bg-[#15263b] dark:text-[#7cbcff]",
+  commandcode: "bg-[#ececea] text-[#1a1a18] dark:bg-[#33322f] dark:text-[#e5e3dd]",
+  mai: "bg-[#e6f4fc] text-[#0067b8] dark:bg-[#15263b] dark:text-[#7cc4f5]",
+  perplexity: "bg-[#e3f6f8] text-[#127a88] dark:bg-[#132d31] dark:text-[#7fd6e2]",
+  mistral: "bg-[#fff0e3] text-[#c2410c] dark:bg-[#3a2416] dark:text-[#ffb27a]",
   voyage: "bg-[#e6f1f1] text-[#0b4a52] dark:bg-[#142b2e] dark:text-[#8fd3da]",
   cohere: "bg-[#eaf1ec] text-[#39594d] dark:bg-[#1d2b25] dark:text-[#9fc9b4]",
   jina: "bg-[#fdeee8] text-[#c2410c] dark:bg-[#3a2219] dark:text-[#f5a27a]",
 };
 
-const SHORT: Record<string, string> = { xai: "xAI", openrouter: "OR", zai: "Z", minimax: "MM", meta: "Mu" };
+const SHORT: Record<string, string> = {
+  xai: "xAI", openrouter: "OR", zai: "Z", minimax: "MM", meta: "Mu", commandcode: "⌘", mai: "MS", perplexity: "Px", mistral: "Mi",
+};
 const initials = (id: string, label: string) => SHORT[id] ?? label.replace(/[^A-Za-z0-9]/g, "").slice(0, 2);
 
 export const isCustomProviderId = (id: string) => id.startsWith("custom-");
 
 /** Kích thước: "md" cho thẻ nhà cung cấp (ô 36px, logo 28px), "sm" cho ô chọn model (ô 20px, logo 14px). */
 const SIZES = {
-  md: { box: "size-9 rounded-xl", img: "size-7", px: 28, text: "text-[12px]", plug: "size-4" },
-  sm: { box: "size-5 rounded-md", img: "size-3.5", px: 14, text: "text-[8.5px]", plug: "size-3" },
+  md: { box: "size-9 rounded-xl", img: "size-7", tile: "size-full", px: 28, tilePx: 36, text: "text-[12px]", plug: "size-4" },
+  sm: { box: "size-5 rounded-md", img: "size-3.5", tile: "size-full", px: 14, tilePx: 20, text: "text-[8.5px]", plug: "size-3" },
 } as const;
 
 interface ProviderLogoProps {
-  /** Mã nhà cung cấp: gemini, openai, anthropic, deepseek, xai, openrouter, groq, custom-... */
+  /** Mã nhà cung cấp: gemini, openai, anthropic, deepseek, xai, openrouter, groq, commandcode, mai, custom-... */
   id: string;
   /** Tên hiển thị (dùng cho alt và chữ viết tắt dự phòng). */
   label: string;
@@ -116,21 +135,22 @@ export function ProviderLogo({ id, label, kind, size = "md", decorative }: Provi
   }
 
   if (src && failedSrc !== src) {
-    const color = !!file && COLOR_LOGOS.has(file);
+    const mono = !!file && MONO_LOGOS.has(file);
     const lightTile = !!file && LIGHT_TILE_LOGOS.has(file);
+    const tile = !!file && TILE_LOGOS.has(file);
     return (
       <span
-        className={`flex shrink-0 items-center justify-center ${lightTile ? "bg-white" : "bg-raised"} ${sz.box} ${frame}`}
+        className={`flex shrink-0 items-center justify-center overflow-hidden ${lightTile ? "bg-white" : "bg-raised"} ${sz.box} ${frame}`}
       >
         <img
           src={src}
           alt={decorative ? "" : alt}
-          width={sz.px}
-          height={sz.px}
+          width={tile ? sz.tilePx : sz.px}
+          height={tile ? sz.tilePx : sz.px}
           draggable={false}
           decoding="async"
           onError={() => setFailedSrc(src)}
-          className={`object-contain select-none ${color ? "" : "dark:invert"} ${sz.img}`}
+          className={`object-contain select-none ${mono ? "dark:invert" : ""} ${tile ? sz.tile : sz.img}`}
         />
       </span>
     );

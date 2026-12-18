@@ -187,6 +187,11 @@ export const api = {
     }),
   deleteKey: (provider: string) =>
     request<KeyResult>(`/settings/ai/${encodeURIComponent(provider)}/key`, { method: "DELETE" }),
+  setEndpoint: (provider: string, endpoint: string) =>
+    request<KeyResult>(`/settings/ai/${encodeURIComponent(provider)}/endpoint`, {
+      method: "PUT",
+      body: JSON.stringify({ endpoint }),
+    }),
   setProviderEnabled: (provider: string, enabled: boolean) =>
     request<ProviderSettings>(`/settings/ai/${encodeURIComponent(provider)}/enabled`, {
       method: "PUT",

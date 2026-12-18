@@ -759,7 +759,10 @@ class ProviderSettingsOut(BaseModel):
     has_key: bool
     key_hint: str | None          # 4 ký tự cuối, KHÔNG BAO GIỜ trả cả key
     from_system: bool             # key đặt bằng biến môi trường của Windows (không sửa ở đây được)
-    available: bool               # đã có key
+    available: bool               # đã có key (và endpoint, với hãng cần endpoint riêng)
+    needs_endpoint: bool = False  # hãng cần thêm endpoint riêng của bạn (Microsoft Foundry)
+    endpoint: str | None = None   # endpoint đã lưu (không phải bí mật)
+    endpoint_from_system: bool = False  # endpoint đặt bằng biến môi trường của Windows
     enabled: bool = True          # False = người dùng gạt TẮT TẠM (vẫn giữ key)
     note: str | None = None       # ghi chú thêm cho giao diện
     key_url: str | None = None    # trang lấy key
@@ -773,6 +776,12 @@ class AIConfigResponse(BaseModel):
     errors: list[str]
     env_file: str
     max_custom: int
+
+
+class EndpointUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str = Field(default="", max_length=300)  # "" = xoá endpoint
 
 
 class KeyUpdate(BaseModel):

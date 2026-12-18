@@ -275,10 +275,10 @@ def _models() -> dict:
     for a in addons.ADDONS:
         try:
             if addons._packages_ready(a):
-                names |= addons._closure(addons._requirement_names(BACKEND_DIR / a.requirements))
+                names |= addons._closure(addons._requirement_specs(BACKEND_DIR / a.requirements))
         except Exception:  # noqa: BLE001 - đo dung lượng không được làm hỏng trang
             log.debug("Không đo được bộ cài %s", a.id, exc_info=True)
-    core = addons._closure(addons._requirement_names(BACKEND_DIR / "requirements.txt"))
+    core = addons._closure(addons._requirement_specs(BACKEND_DIR / "requirements.txt"))
     return {"models_bytes": sum(_dir_size(d) for d in model_dirs),
             "libraries_bytes": sum(addons._dist_size(n) for n in names - core)}
 

@@ -92,51 +92,84 @@ def _norm(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def _requirement_names(path: Path) -> list[str]:
-    names = []
+_SPEC = re.compile(r"\s*([A-Za-z0-9._-]+)\s*(?:\[([^\]]*)\])?")
+_EXTRA_MARKER = re.compile(r"""\bextra\s*==\s*["']([^"']+)["']""")
+
+
+def _split_spec(spec: str) -> tuple[str, frozenset[str]] | None:
+    """'pypdf[crypto]>=5 ; python_version > "3"' -> ('pypdf', {'crypto'}). Tên và extra đều chuẩn hoá (PEP 503 / 685)."""
+    m = _SPEC.match(spec)
+    if not m:
+        return None
+    extras = frozenset(_norm(e.strip()) for e in (m.group(2) or "").split(",") if e.strip())
+    return _norm(m.group(1)), extras
+
+
+def _requirement_specs(path: Path) -> list[str]:
+    """Các dòng của tệp requirements dạng 'tên' hoặc 'tên[extra,...]' (bỏ phiên bản, điều kiện máy, chú thích).
+    GIỮ extra: thư viện kéo vào qua extra (vd. cryptography của pypdf[crypto]) cũng là thư viện cần dùng."""
+    specs = []
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
-        return names
+        return specs
     for line in lines:
         line = line.split("#", 1)[0].strip()
         if line and not line.startswith("-"):
-            m = re.match(r"[A-Za-z0-9._-]+", line)
-            if m:
-                names.append(_norm(m.group(0)))
-    return list(dict.fromkeys(names))   # một thư viện có thể ghi nhiều dòng (theo máy)
+            parsed = _split_spec(line)
+            if parsed:
+                name, extras = parsed
+                specs.append(f"{name}[{','.join(sorted(extras))}]" if extras else name)
+    return list(dict.fromkeys(specs))   # một thư viện có thể ghi nhiều dòng (theo máy)
 
 
-def _requires(name: str) -> list[str]:
+def _requirement_names(path: Path) -> list[str]:
+    return list(dict.fromkeys(s.split("[", 1)[0] for s in _requirement_specs(path)))
+
+
+def _requires(name: str, extras: frozenset[str] = frozenset()) -> list[str]:
+    """Thư viện mà `name` (cài kèm các extra `extras`) khai báo cần, dạng 'tên' / 'tên[extra]'.
+    Dòng có điều kiện `extra == "x"` chỉ tính khi x nằm trong extras; điều kiện khác (hệ điều hành, phiên bản
+    Python) không xét - giữ thừa an toàn hơn gỡ nhầm."""
     try:
         reqs = metadata.distribution(name).requires or []
     except metadata.PackageNotFoundError:
         return []
     out = []
     for r in reqs:
-        if "extra ==" in r:
+        spec, _, marker = r.partition(";")
+        wanted = {_norm(e) for e in _EXTRA_MARKER.findall(marker)}
+        if wanted and not wanted & extras:
             continue
-        m = re.match(r"[A-Za-z0-9._-]+", r)
-        if m:
-            out.append(_norm(m.group(0)))
+        parsed = _split_spec(spec)
+        if parsed:
+            dep, dep_extras = parsed
+            out.append(f"{dep}[{','.join(sorted(dep_extras))}]" if dep_extras else dep)
     return out
 
 
 def _closure(roots: list[str]) -> set[str]:
-    """Các thư viện ĐÃ CÀI mà roots cần (gồm cả roots)."""
-    seen: set[str] = set()
+    """Tên các thư viện ĐÃ CÀI mà roots cần (gồm cả roots). roots dạng 'tên' hoặc 'tên[extra,...]': phụ thuộc
+    của extra được tính (pypdf[crypto] -> cryptography -> cffi -> pycparser)."""
+    seen: set[tuple[str, str]] = set()   # (thư viện, extra; "" = phần chính) đã duyệt
+    found: set[str] = set()
     stack = list(roots)
     while stack:
-        name = stack.pop()
-        if name in seen:
+        parsed = _split_spec(stack.pop())
+        if parsed is None:
+            continue
+        name, extras = parsed
+        todo = [e for e in ("", *sorted(extras)) if (name, e) not in seen]
+        if not todo:
             continue
         try:
             metadata.distribution(name)
         except metadata.PackageNotFoundError:
             continue
-        seen.add(name)
-        stack.extend(_requires(name))
-    return seen
+        seen.update((name, e) for e in todo)
+        found.add(name)
+        stack.extend(_requires(name, frozenset(e for e in todo if e)))
+    return found
 
 
 def _installed_names() -> set[str]:
@@ -146,13 +179,13 @@ def _installed_names() -> set[str]:
 def _removable(addon: Addon) -> list[str]:
     """Thư viện gỡ được khi gỡ add-on: thuộc add-on này và KHÔNG thư viện nào khác đang cài cần tới (thư viện lõi,
     add-on khác, bộ công cụ kiểm thử...)."""
-    mine = _closure(_requirement_names(BACKEND_DIR / addon.requirements))
+    mine = _closure(_requirement_specs(BACKEND_DIR / addon.requirements))
     if any(o.id != addon.id and o.requirements == addon.requirements and installed(o) for o in ADDONS):
         return []   # bộ cài khác dùng chung thư viện vẫn đang cài
     others = [n for n in _installed_names() if n not in mine]
     # requirements-dev.txt chỉ có ở thư mục mã nguồn (bộ kiểm thử dùng trực tiếp httpx2...), không có trong bản npm.
-    keep = _closure(others + _requirement_names(BACKEND_DIR / "requirements.txt")
-                    + _requirement_names(BACKEND_DIR / "requirements-dev.txt") + ["pip", "setuptools", "wheel"])
+    keep = _closure(others + _requirement_specs(BACKEND_DIR / "requirements.txt")
+                    + _requirement_specs(BACKEND_DIR / "requirements-dev.txt") + ["pip", "setuptools", "wheel"])
     return sorted(mine - keep)
 
 
@@ -393,7 +426,7 @@ def status(addon: Addon, foreign: list[dict] | None = None, states: dict[str, bo
     switch_from = next((o.title for o in _alternatives(addon) if states[o.id]), None) if not is_installed else None
     size = 0
     if is_installed:
-        size = sum(_dist_size(n) for n in _closure(_requirement_names(BACKEND_DIR / addon.requirements)))
+        size = sum(_dist_size(n) for n in _closure(_requirement_specs(BACKEND_DIR / addon.requirements)))
         size += sum(_dir_size(d) for d in _data_dirs(addon))
     return {
         "id": addon.id,

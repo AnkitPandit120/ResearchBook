@@ -43,6 +43,13 @@ Z.ai (GLM) - thinking = {"type": "enabled"|"disabled"} + reasoning_effort (glm-5
 MiniMax - M3.1-Flash: reasoning_effort low..max (không tắt được); M3: native "disabled" =
     thinking {"type": "disabled"}, "adaptive" = để model tự quyết (M3 bỏ qua reasoning_effort).
 Meta (Muse) - luôn suy luận: reasoning_effort minimal | low | medium | high | xhigh | max.
+Microsoft AI (MAI) - MAI-Code-2-Flash: reasoning_effort low | medium | high | xhigh | max (không
+    tắt được). MAI-Thinking-1 không nhận mức (models.json: supports_reasoning = false).
+Command Code (cổng bên thứ 3): models.json không bật mức suy luận (model dùng mặc định của hãng).
+Perplexity (Orchestrator API): reasoning_effort none..max, mỗi model nhận một phần -> models.json ghi
+    reasoning_map theo model; model không ghi thì không gửi.
+Mistral AI: reasoning_effort. Mistral 5 Flash / Nano: low | high | max (luôn suy luận); Large 4: low |
+    medium | high; Small 4: none | high.
 
 Model không hỗ trợ suy luận (supports_reasoning = false) -> không gửi tham số nào.
 """
@@ -69,6 +76,9 @@ NATIVE_DEFAULTS: dict[str, dict[str, Any]] = {
     "zai": {"off": "disabled", "low": "low", "medium": "high", "high": "max"},
     "minimax": {"off": "disabled", "low": "low", "medium": "medium", "high": "high"},
     "meta": {"low": "low", "medium": "medium", "high": "high"},
+    "mai": {"low": "low", "medium": "medium", "high": "high"},
+    "perplexity": {"off": "none", "low": "low", "medium": "medium", "high": "high"},
+    "mistral": {"off": "none", "low": "low", "medium": "medium", "high": "high"},
 }
 DEEPSEEK_EFFORTS = ("disabled", "none", "low", "high", "max")
 GROQ_EFFORTS = ("none", "default", "low", "medium", "high")
@@ -79,6 +89,9 @@ QWEN_EFFORTS = ("none", "low", "medium", "high", "xhigh", "enabled", "disabled")
 ZAI_EFFORTS = ("disabled", "none", "minimal", "low", "medium", "high", "xhigh", "max")
 MINIMAX_EFFORTS = ("disabled", "adaptive", "low", "medium", "high", "xhigh", "max")
 META_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")
+MAI_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+PERPLEXITY_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+MISTRAL_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 
 OPENAI_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 ANTHROPIC_EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -128,7 +141,8 @@ def validate_native(provider: str, value: Any) -> str | None:
     for name, allowed in (("deepseek", DEEPSEEK_EFFORTS), ("groq", GROQ_EFFORTS),
                           ("xai", XAI_EFFORTS), ("openrouter", OPENROUTER_EFFORTS), ("kimi", KIMI_EFFORTS),
                           ("qwen", QWEN_EFFORTS), ("zai", ZAI_EFFORTS), ("minimax", MINIMAX_EFFORTS),
-                          ("meta", META_EFFORTS)):
+                          ("meta", META_EFFORTS), ("mai", MAI_EFFORTS),
+                          ("perplexity", PERPLEXITY_EFFORTS), ("mistral", MISTRAL_EFFORTS)):
         if provider == name:
             return None if value in allowed else f"{name} chỉ nhận: " + ", ".join(allowed)
     return None if isinstance(value, (str, int)) else "phải là chuỗi hoặc số"
@@ -172,6 +186,7 @@ def _groq(native: Any, show: bool, model: ModelInfo):
 
 
 def _xai(native: Any, show: bool):
+    """xAI / Perplexity / Mistral: reasoning_effort, "none" = không suy luận."""
     thinks = native != "none"
     return {"reasoning_effort": native}, show and thinks, None
 
@@ -186,7 +201,7 @@ def _openrouter(native: Any, show: bool):
 
 
 def _effort_only(native: Any, show: bool):
-    """Kimi / Meta: luôn suy luận, chỉ chọn mức (reasoning_effort)."""
+    """Kimi / Meta / MAI: luôn suy luận, chỉ chọn mức (reasoning_effort)."""
     return {"reasoning_effort": native}, show, None
 
 def _qwen(native: Any, show: bool):
@@ -252,6 +267,7 @@ _BUILDERS = {
     "openai": _openai, "anthropic": _anthropic, "gemini": _gemini,
     "deepseek": _deepseek, "groq": _groq, "xai": _xai, "openrouter": _openrouter,
     "kimi": _effort_only, "qwen": _qwen, "zai": _zai, "minimax": _minimax, "meta": _effort_only,
+    "mai": _effort_only, "perplexity": _xai, "mistral": _xai,
 }
 
 

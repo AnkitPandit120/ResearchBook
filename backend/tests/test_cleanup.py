@@ -23,6 +23,55 @@ def test_orphan_packages_are_only_unneeded_ones(monkeypatch):
     assert "onnxruntime" in cleanup.orphan_packages() and "fastapi" not in cleanup.orphan_packages()
 
 
+class _Dist:
+    def __init__(self, requires):
+        self.requires = requires
+
+
+def test_closure_follows_requested_extras(monkeypatch, tmp_path):
+    """Thư viện kéo vào qua extra (pypdf[crypto] -> cryptography -> cffi) là thư viện cần dùng: trước đây bị coi là
+    mồ côi và bị gỡ sau cập nhật, làm hỏng "Mở từ điện thoại" (No module named 'cryptography')."""
+    dists = {
+        "pypdf": ['cryptography>=43 ; extra == "crypto"', 'pycryptodome ; extra == "cryptodome"',
+                  'typing-extensions ; python_version < "3.11"'],
+        "cryptography": ["cffi>=1.14 ; platform_python_implementation != 'PyPy'", 'pytest ; extra == "test"'],
+        "cffi": ["pycparser"],
+        "pycparser": [],
+        "pycryptodome": [],
+        "typing-extensions": [],
+        "pytest": [],
+        "justext": ["lxml[html-clean]>=4.4.2"],
+        "lxml": ['lxml-html-clean ; extra == "html_clean"', 'cssselect ; extra == "cssselect"'],
+        "lxml-html-clean": [],
+        "cssselect": [],
+    }
+
+    def distribution(name):
+        if name not in dists:
+            raise addons.metadata.PackageNotFoundError(name)
+        return _Dist(dists[name])
+
+    monkeypatch.setattr(addons.metadata, "distribution", distribution)
+    req = tmp_path / "requirements.txt"
+    req.write_text("pypdf[crypto]>=5.0,<8.0  # comment\njustext\n-r other.txt\n", encoding="utf-8")
+    assert addons._requirement_specs(req) == ["pypdf[crypto]", "justext"]
+    assert addons._requirement_names(req) == ["pypdf", "justext"]
+    # extra được yêu cầu: tính cả phụ thuộc của nó; extra không yêu cầu (cryptodome, test, cssselect): bỏ.
+    assert addons._closure(addons._requirement_specs(req)) == {
+        "pypdf", "cryptography", "cffi", "pycparser", "typing-extensions", "justext", "lxml", "lxml-html-clean"}
+    # Không có extra: như cũ.
+    assert addons._closure(["pypdf"]) == {"pypdf", "typing-extensions"}
+    # Gặp lại cùng thư viện với extra mới: vẫn duyệt phần của extra đó.
+    assert addons._closure(["lxml", "lxml[cssselect]"]) == {"lxml", "cssselect"}
+
+
+def test_core_requirements_keep_cryptography():
+    """Trên môi trường thật: cryptography (HTTPS cho điện thoại) thuộc thư viện lõi, không bao giờ là mồ côi."""
+    pytest.importorskip("cryptography")
+    core = addons._closure(addons._requirement_specs(addons.BACKEND_DIR / "requirements.txt"))
+    assert {"cryptography", "cffi", "pypdf"} <= core
+
+
 def test_compact_database_only_when_much_free_space(tmp_path, monkeypatch):
     db = tmp_path / "x.db"
     conn = sqlite3.connect(db)

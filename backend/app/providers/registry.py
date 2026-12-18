@@ -28,8 +28,9 @@ from .errors import friendly_message
 from .gemini import GeminiProvider
 from .model_info import LEVELS, ModelInfo, nearest_level
 from .openai import OpenAIProvider
-from .openai_compat import (DeepSeekProvider, GroqProvider, KimiProvider, MetaProvider, MiniMaxProvider,
-                            OpenRouterProvider, QwenProvider, XAIProvider, ZaiProvider)
+from .openai_compat import (CommandCodeProvider, DeepSeekProvider, GroqProvider, KimiProvider, MAIProvider, MetaProvider,
+                            MiniMaxProvider, MistralProvider, OpenRouterProvider, PerplexityProvider, QwenProvider,
+                            XAIProvider, ZaiProvider)
 from .pricing import parse_price
 from .reasoning import validate_native
 
@@ -48,6 +49,10 @@ PROVIDER_CLASSES: dict[str, type[LLMProvider]] = {
     "zai": ZaiProvider,
     "minimax": MiniMaxProvider,
     "meta": MetaProvider,
+    "commandcode": CommandCodeProvider,
+    "mai": MAIProvider,
+    "perplexity": PerplexityProvider,
+    "mistral": MistralProvider,
 }
 MAX_MODELS_PER_PROVIDER = 20
 SETTINGS_HINT = "Cài đặt (biểu tượng bánh răng) → AI & API key"
@@ -472,10 +477,8 @@ class ModelRegistry:
             )
         provider = self.providers[info.provider]
         if not provider.available:
-            raise ModelError(
-                "missing_key",
-                friendly_message("missing_key", provider=provider.label, key_env=provider.key_env),
-            )
+            code = "missing_endpoint" if provider.api_key else "missing_key"
+            raise ModelError(code, friendly_message(code, provider=provider.label, key_env=provider.key_env))
         if info.provider in self._disabled:
             raise ModelError(
                 "provider_disabled",

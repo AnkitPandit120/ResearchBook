@@ -182,7 +182,9 @@ function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number
       ? { icon: Lock, text: "Đặt từ Windows", cls: "text-fg-2" }
       : p.available
         ? { icon: CircleCheck, text: "Đã có key", cls: "text-ok" }
-        : p.has_key
+        : p.has_key && p.needs_endpoint && !p.endpoint
+          ? { icon: TriangleAlert, text: "Thiếu endpoint", cls: "text-warn" }
+          : p.has_key
           ? { icon: TriangleAlert, text: "Chưa dùng được", cls: "text-warn" }
           : { icon: CircleDashed, text: "Chưa có key", cls: "text-fg-3" };
   const StatusIcon = status.icon;
@@ -241,6 +243,7 @@ function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number
             </p>
           )}
           {p.custom_kind ? <CustomProviderInfo p={p} /> : <KeySection p={p} />}
+          {p.needs_endpoint && <EndpointSection p={p} />}
           {p.models.length > 0 && <ModelSection p={p} />}
           {p.custom_kind && <ImportModelsSection p={p} maxCustom={maxCustom} />}
           <CustomModelSection p={p} maxCustom={maxCustom} />
@@ -401,6 +404,95 @@ function KeySection({ p }: { p: ProviderSettings }) {
         </form>
       )}
 
+      {result && (
+        <p
+          role="status"
+          className={`mt-2 flex items-start gap-1.5 text-xs leading-relaxed ${result.ok ? "text-ok" : "text-danger"}`}
+        >
+          {result.ok ? <CircleCheck className="mt-px size-3.5 shrink-0" /> : <TriangleAlert className="mt-px size-3.5 shrink-0" />}
+          {result.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ endpoint riêng (Microsoft Foundry)
+
+function EndpointSection({ p }: { p: ProviderSettings }) {
+  const apply = useApplyProvider();
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState<"save" | "delete" | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const send = async (endpoint: string, kind: "save" | "delete") => {
+    setBusy(kind);
+    setResult(null);
+    try {
+      const r = await api.setEndpoint(p.id, endpoint);
+      setResult({ ok: r.ok, text: r.message });
+      if (r.ok) {
+        setValue("");
+        apply(r.provider);
+      }
+    } catch (err) {
+      setResult({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (value.trim()) void send(value.trim(), "save");
+  };
+
+  return (
+    <div>
+      <label htmlFor={`endpoint-${p.id}`} className="mb-1.5 block text-xs font-medium text-fg-2">
+        Endpoint
+      </label>
+      {p.endpoint_from_system ? (
+        <p className="rounded-xl border border-line bg-subtle/50 px-3 py-2.5 text-xs leading-relaxed text-fg-2">
+          Endpoint <span className="font-mono">{p.endpoint}</span> được đặt sẵn trong cài đặt của Windows trên máy này
+          nên không sửa ở đây được.
+        </p>
+      ) : (
+        <form onSubmit={save} className="flex flex-col gap-2 sm:flex-row">
+          <input
+            id={`endpoint-${p.id}`}
+            type="url"
+            inputMode="url"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={p.endpoint ? `${p.endpoint} · dán endpoint mới để thay` : "https://ten-resource.services.ai.azure.com"}
+            className="h-9 min-w-0 flex-1 rounded-xl border border-line-strong/80 bg-raised px-3 font-mono text-[12.5px] text-fg outline-none transition placeholder:font-sans placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
+          />
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" disabled={!value.trim() || busy !== null} className="flex-1 sm:flex-none">
+              {busy === "save" && <Loader2 className="size-4 animate-spin" />}
+              Lưu endpoint
+            </Button>
+            {p.endpoint && (
+              <Button
+                variant="ghost"
+                onClick={() => void send("", "delete")}
+                disabled={busy !== null}
+                aria-label="Xoá endpoint"
+                title="Xoá endpoint"
+              >
+                {busy === "delete" ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
+      <p className="mt-1.5 text-[11.5px] leading-relaxed text-fg-3">
+        Lấy ở Microsoft Foundry → resource của bạn → <span className="font-medium text-fg-2">Keys and Endpoint</span>{" "}
+        (dạng https://ten-resource.services.ai.azure.com). Dán cả đường dẫn có /mai/v1 cũng được.
+      </p>
       {result && (
         <p
           role="status"
@@ -1132,6 +1224,10 @@ const PLACEHOLDER: Record<string, string> = {
   zai: "glm-5.3",
   minimax: "MiniMax-M3.1-Flash",
   meta: "muse-spark-1.3",
+  commandcode: "deepseek/deepseek-v4.1-flash",
+  mai: "tên deployment, vd. MAI-Code-2-Flash",
+  perplexity: "hãng/tên-model, vd. perplexity/glm-5.3",
+  mistral: "mistral-small-latest",
 };
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
