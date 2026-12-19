@@ -187,7 +187,6 @@
  "Cần đăng nhập.": "Please sign in.",
  "Cổng API": "API gateway",
  "Cổng API của Command Code: một key gọi model của nhiều hãng (GPT, Gemini, DeepSeek, Kimi...). Cần gói Provider, Pro, GOAT trở lên hoặc nạp tín dụng; gói Go không dùng API được. Model Claude của Command Code chỉ có ở API kiểu Anthropic nên không có trong danh sách này.": "Command Code's API gateway: one key for models from many providers (GPT, Gemini, DeepSeek, Kimi...). Requires the Provider, Pro or GOAT plan or higher, or prepaid credits; the Go plan can't use the API. Command Code's Claude models are only available through its Anthropic-style API, so they aren't in this list.",
- "Cổng API ngoài máy này phải dùng https:// để API key không bị lộ trên đường truyền. http:// chỉ dùng cho model chạy ngay trên máy (localhost, 127.0.0.1).": "An API gateway outside this computer must use https:// so the API key is not exposed in transit. http:// is only for models running on this computer (localhost, 127.0.0.1).",
  "Cổng API từ chối key này: key sai, đã hết hạn hoặc bị thu hồi. Hãy kiểm tra lại API key.": "The API gateway rejected this key: it's wrong, expired or revoked. Please check your API key.",
  "Cổng có {n} model.": {
   "one": "The gateway has {n} model.",

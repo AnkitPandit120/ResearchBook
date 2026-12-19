@@ -178,7 +178,6 @@
  "Cần đăng nhập.": "请先登录。",
  "Cổng API": "API 网关",
  "Cổng API của Command Code: một key gọi model của nhiều hãng (GPT, Gemini, DeepSeek, Kimi...). Cần gói Provider, Pro, GOAT trở lên hoặc nạp tín dụng; gói Go không dùng API được. Model Claude của Command Code chỉ có ở API kiểu Anthropic nên không có trong danh sách này.": "Command Code 的 API 网关：一个密钥即可调用多家服务商的模型（GPT、Gemini、DeepSeek、Kimi...）。需要 Provider、Pro、GOAT 或更高套餐，或预充值额度；Go 套餐无法使用 API。Command Code 的 Claude 模型仅通过其 Anthropic 风格的 API 提供，因此不在此列表中。",
- "Cổng API ngoài máy này phải dùng https:// để API key không bị lộ trên đường truyền. http:// chỉ dùng cho model chạy ngay trên máy (localhost, 127.0.0.1).": "本机以外的 API 网关必须使用 https://，以免 API 密钥在传输中泄露。http:// 仅用于在本机运行的模型（localhost、127.0.0.1）。",
  "Cổng API từ chối key này: key sai, đã hết hạn hoặc bị thu hồi. Hãy kiểm tra lại API key.": "API 网关拒绝了此密钥：密钥错误、已过期或已被撤销。请检查你的 API 密钥。",
  "Cổng có {n} model.": "该网关共有 {n} 个模型。",
  "Cổng không cung cấp danh sách model.": "该网关不提供模型列表。",

@@ -433,18 +433,6 @@ def restore_models(provider_id: str, registry: ModelRegistry = Depends(get_regis
 # ------------------------------------------------------------------ nhà cung cấp tuỳ chỉnh (bên thứ 3)
 
 
-def _is_loopback_host(host: str) -> bool:
-    import ipaddress
-
-    host = (host or "").strip("[]").lower()
-    if host == "localhost" or host.endswith(".localhost"):
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
-
 def _check_base_url(url: str, kind: str) -> str:
     from urllib.parse import urlsplit
 
@@ -457,9 +445,6 @@ def _check_base_url(url: str, kind: str) -> str:
                                     "https://api.example.com/v1"))
     if "@" in parts.netloc:
         raise HTTPException(422, tr("Base URL không được chứa tên đăng nhập hay mật khẩu; nhập API key ở ô riêng."))
-    if parts.scheme == "http" and not _is_loopback_host(parts.hostname):
-        raise HTTPException(422, tr("Cổng API ngoài máy này phải dùng https:// để API key không bị lộ trên đường "
-                                    "truyền. http:// chỉ dùng cho model chạy ngay trên máy (localhost, 127.0.0.1)."))
     return clean
 
 

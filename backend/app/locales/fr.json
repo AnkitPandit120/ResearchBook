@@ -187,7 +187,6 @@
  "Cần đăng nhập.": "Connexion requise.",
  "Cổng API": "Passerelle API",
  "Cổng API của Command Code: một key gọi model của nhiều hãng (GPT, Gemini, DeepSeek, Kimi...). Cần gói Provider, Pro, GOAT trở lên hoặc nạp tín dụng; gói Go không dùng API được. Model Claude của Command Code chỉ có ở API kiểu Anthropic nên không có trong danh sách này.": "Passerelle API de Command Code : une seule clé pour les modèles de nombreux fournisseurs (GPT, Gemini, DeepSeek, Kimi...). Nécessite l'offre Provider, Pro, GOAT ou supérieure, ou des crédits prépayés ; l'offre Go ne donne pas accès à l'API. Les modèles Claude de Command Code ne sont disponibles que via son API de type Anthropic, ils ne figurent donc pas dans cette liste.",
- "Cổng API ngoài máy này phải dùng https:// để API key không bị lộ trên đường truyền. http:// chỉ dùng cho model chạy ngay trên máy (localhost, 127.0.0.1).": "Une passerelle API extérieure à cet ordinateur doit utiliser https:// pour que la clé API ne soit pas exposée en transit. http:// est réservé aux modèles exécutés sur cet ordinateur (localhost, 127.0.0.1).",
  "Cổng API từ chối key này: key sai, đã hết hạn hoặc bị thu hồi. Hãy kiểm tra lại API key.": "La passerelle API a refusé cette clé : elle est incorrecte, expirée ou révoquée. Vérifiez votre clé API.",
  "Cổng có {n} model.": {
   "one": "La passerelle propose {n} modèle.",

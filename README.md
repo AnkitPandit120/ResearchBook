@@ -155,7 +155,7 @@ cũng dừng gọi AI ngay.
   thông tin xác thực (API key) và dữ liệu cần cho từng tác vụ tới đúng nhà cung cấp đó: câu hỏi và các đoạn liên quan khi
   hỏi đáp / Studio, trang scan khi AI đọc chữ, văn bản các đoạn khi đọc hiểu bằng API của một hãng. Muốn tài liệu không
   rời khỏi máy, dùng **Bộ đọc hiểu chạy trên máy** và tránh OCR qua API cho tài liệu nhạy cảm. Giao diện chỉ hiện 4 ký tự
-  cuối của key; key lưu cho cổng tuỳ chỉnh chỉ được gửi tới đúng địa chỉ đã lưu (cổng ngoài máy phải dùng `https://`).
+  cuối của key; key lưu cho cổng tuỳ chỉnh chỉ được gửi tới đúng địa chỉ đã lưu.
 - Mật khẩu notebook bảo vệ thao tác trong ứng dụng, **không mã hoá** tệp dữ liệu. Bản sao lưu `.zip` chứa cả nội dung
   notebook có mật khẩu: hãy cất giữ cẩn thận, và bảo vệ thư mục dữ liệu bằng tài khoản máy riêng / mã hoá ổ đĩa.
 - ResearchBook chỉ mở cho chính máy tính đó (`127.0.0.1`); điện thoại chỉ truy cập được khi bạn bật **Mở từ điện thoại**

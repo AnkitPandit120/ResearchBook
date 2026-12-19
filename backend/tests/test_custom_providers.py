@@ -311,13 +311,13 @@ def test_builtin_provider_key_never_used_for_custom_gateway(client, reg):
     assert _key_sent(gw, secret) == 0 and not gw.calls
 
 
-def test_base_url_requires_https_except_loopback_and_no_credentials(client, reg):
+def test_base_url_allows_http_but_no_credentials(client, reg):
     url = "/api/settings/ai/custom/test"
-    for bad in ("http://gw.example.com/v1", "http://192.168.1.10:8080/v1", "https://user:pass@gw.example.com/v1",
-                "https://token@gw.example.com/v1"):
+    for bad in ("https://user:pass@gw.example.com/v1", "https://token@gw.example.com/v1", "http://u:p@192.168.1.10/v1"):
         r = client.post(url, json={"kind": "openai", "base_url": bad, "api_key": GOOD_KEY})
         assert r.status_code == 422, (bad, r.text)
         assert _create(client, base_url=bad).status_code == 422
-    for ok in ("http://127.0.0.1:11434/v1", "http://localhost:1234/v1", "http://[::1]:8000/v1"):
+    for ok in ("http://gw.example.com/v1", "http://192.168.1.10:8080/v1", "http://127.0.0.1:11434/v1",
+               "http://localhost:1234/v1", "http://[::1]:8000/v1"):
         r = client.post(url, json={"kind": "openai", "base_url": ok, "api_key": GOOD_KEY})
         assert r.status_code == 200, (ok, r.text)
