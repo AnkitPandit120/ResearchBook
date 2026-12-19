@@ -1417,7 +1417,12 @@ async function main(argv) {
       // Máy chủ MCP cho trợ lý AI (Claude, Codex, Antigravity...): stdout chỉ dành cho JSON-RPC.
       // rsbook mcp config [ứng dụng]: in cấu hình dán sẵn cho Claude, Codex, Antigravity...
       if (rest[1] === "config") return require("./mcp.js").printConfig(rest[2]);
-      return require("./mcp.js").run();
+      // Không process.exit() khi xong: trên Windows, thoát ngay lúc kết nối fetch còn đang đóng làm Node sập
+      // ("Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)"). Đặt mã thoát rồi để Node tự kết thúc khi hết việc.
+      return require("./mcp.js").run().then((code) => {
+        process.exitCode = code;
+        return new Promise(() => {});
+      });
     case "help":
       return help();
     default:

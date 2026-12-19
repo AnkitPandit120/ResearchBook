@@ -1,6 +1,6 @@
 {
   "name": "researchbook",
-  "version": "1.9.5",
+  "version": "1.9.6",
   "description": "Local NotebookLM alternative: chat with your PDF, Word, PowerPoint and web pages with clickable citations, plus an MCP server for Claude, Codex, Antigravity. Sổ tay nghiên cứu AI chạy trên máy, hỏi đáp có trích dẫn. Gõ rsbook để mở.",
   "keywords": [
     "notebooklm",

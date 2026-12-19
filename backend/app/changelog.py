@@ -11,6 +11,17 @@ from .i18n import N_
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.6",
+        "title": N_("Nối ResearchBook với trợ lý AI qua MCP"),
+        "items": [
+            N_("Trợ lý AI như Claude, Codex, Antigravity, Cursor, Gemini CLI tìm, đọc và trích dẫn tài liệu trong sổ tay "
+               "của bạn (MCP). Gõ rsbook mcp config để lấy cấu hình dán sẵn cho từng ứng dụng."),
+            N_("Trợ lý AI còn tạo được notebook, thêm nguồn, hỏi đáp và chạy Studio giúp bạn. Notebook có mật khẩu không "
+               "mở được qua trợ lý AI."),
+            N_("Sửa một số lỗi và tối ưu hóa trải nghiệm người dùng."),
+        ],
+    },
+    {
         "version": "1.9.5",
         "title": N_("Giao diện 5 ngôn ngữ, trả lời bằng tiếng Anh và tiếng Pháp"),
         "items": [
