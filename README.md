@@ -1,24 +1,27 @@
-# ResearchBook
+# ResearchBook – Hỏi đáp tài liệu với AI và kiểm tra trích dẫn
 
 [![npm](https://img.shields.io/npm/v/researchbook?color=CA7A5E&label=npm)](https://www.npmjs.com/package/researchbook)
 [![npm downloads](https://img.shields.io/npm/dm/researchbook?color=CA7A5E&label=t%E1%BA%A3i%2Fth%C3%A1ng)](https://www.npmjs.com/package/researchbook)
 [![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-CA7A5E)](#cài-đặt)
 [![MCP](https://img.shields.io/badge/MCP-Claude%20%C2%B7%20Codex%20%C2%B7%20Antigravity-CA7A5E)](#dùng-với-trợ-lý-ai-mcp)
-[![License: MIT](https://img.shields.io/badge/license-MIT-CA7A5E)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-CA7A5E)](https://github.com/researchbook-team/ResearchBook/blob/main/LICENSE)
 
-**Sổ tay nghiên cứu chạy ngay trên máy của bạn.** Đưa tài liệu vào, hỏi đáp với AI và nhận câu trả lời có trích dẫn
-trỏ đúng đoạn gốc; tạo tóm tắt, bài kiểm tra, thẻ ghi nhớ, sơ đồ tư duy, podcast. Giống NotebookLM, nhưng dữ liệu nằm
-trên máy bạn và bạn dùng API key AI của chính mình.
+**ResearchBook** là sổ tay nghiên cứu AI mã nguồn mở, một lựa chọn thay thế NotebookLM trên Windows, macOS và Linux.
+Thêm PDF, Word, PowerPoint hoặc trang web, đặt câu hỏi bằng tiếng Việt rồi bấm vào trích dẫn `[1]`
+để kiểm tra đoạn gốc. Sổ tay được lưu trên máy. Khi bạn hỏi AI, ResearchBook gửi câu hỏi và các đoạn
+liên quan tới nhà cung cấp bạn chọn bằng API key của bạn.
 
-*English: a local NotebookLM alternative — chat with your PDFs and documents with citations, plus an MCP server for
-Claude, Codex and Antigravity. See [English](#english) below.*
+**ResearchBook is a local-first, open-source NotebookLM alternative.** Chat with PDFs, check citations
+against the original text, or search your notebooks from Claude Code, Codex and Antigravity via the built-in MCP server.
+
+[Cài đặt](#cài-đặt) · [English quick start](#english) · [Cấu hình MCP](#dùng-với-trợ-lý-ai-mcp) ·
+[GitHub](https://github.com/researchbook-team/ResearchBook) · [npm](https://www.npmjs.com/package/researchbook)
 
 - 📚 **Nguồn đa dạng**: PDF (kể cả bản scan), Word, PowerPoint, Excel, ảnh, TXT/Markdown, văn bản dán, trang web.
-- 💬 **Hỏi đáp có trích dẫn**: mỗi ý có số `[1]`, bấm vào là thấy đúng đoạn trong tài liệu. AI chỉ trả lời trong phạm
-  vi tài liệu của bạn.
+- 💬 **Hỏi đáp theo nguồn**. Chọn tài liệu cần so sánh và mở từng trích dẫn để đối chiếu câu trả lời.
 - 🎓 **Studio**: tóm tắt, ôn tập & câu hỏi, mục lục chủ đề, dòng thời gian, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ,
   tóm tắt âm thanh (nghe như podcast).
-- 🔒 **Riêng tư**: tài liệu, ghi chú và API key ở trên máy bạn; không cần tài khoản.
+- 🔒 **Lưu trữ trên máy**. Không cần tài khoản ResearchBook. Xem [dữ liệu gửi tới dịch vụ AI](#dữ-liệu-và-quyền-riêng-tư).
 - 🌍 **5 ngôn ngữ giao diện** (Tiếng Việt, English, Français, 简体中文, Español). AI trả lời bằng tiếng Việt, tiếng Anh
   hoặc tiếng Pháp.
 - 🪶 **Nhẹ**: bản cài khoảng 90 MB, chạy được trên máy cấu hình thấp; Windows, macOS và Linux.
@@ -51,6 +54,12 @@ Những lần sau chỉ cần gõ `rsbook`.
 2. **Tạo notebook** ở trang đầu (phím `N`), mỗi notebook cho một chủ đề: một môn học, một dự án, một luận văn…
 3. **Thêm nguồn** (phím `A`) hoặc kéo thả tệp vào notebook, rồi đặt câu hỏi.
 
+### Hỏi đáp PDF có trích dẫn
+
+Thêm hai bài báo vào cùng một notebook rồi hỏi *“Hai nghiên cứu chọn mẫu khác nhau thế nào?
+Trích dẫn phần phương pháp của từng bài.”* Bấm từng số `[1]`, `[2]` trong câu trả lời để đọc lại
+đoạn tương ứng. Với PDF scan, hãy [kiểm tra cấu hình OCR](#gặp-sự-cố) nếu chưa đọc được chữ.
+
 ## Hãng AI hỗ trợ
 
 Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax ·
@@ -62,7 +71,8 @@ chi phí (**Cài đặt → Chi phí & sao lưu**) để không bị bất ngờ
 
 ## Tính năng chính
 
-**Hỏi đáp**
+### Hỏi đáp
+
 - Trích dẫn `[n]` cho từng ý; rê chuột để xem nhanh, bấm để mở đúng đoạn trong nguồn.
 - Hỏi theo tên chương / phần / điều ("chương 3 nói gì?", "Article 5", "chapitre deux") thì AI đọc trọn phần đó.
 - Phong cách trả lời: mặc định, hướng dẫn học tập, hoặc tự viết chỉ dẫn riêng; độ dài ngắn / vừa / dài / linh hoạt.
@@ -70,13 +80,19 @@ chi phí (**Cài đặt → Chi phí & sao lưu**) để không bị bất ngờ
   Hỏi khác ngôn ngữ tài liệu (vd. hỏi tiếng Pháp về tài liệu tiếng Việt), AI tự dịch câu hỏi để tìm đúng đoạn.
 - Gợi ý câu hỏi tiếp theo, lưu câu trả lời vào ghi chú, đổi model và thử lại ngay trong khung chat.
 
-**Đọc hiểu theo ý nghĩa**
+### Tìm kiếm theo từ khoá và ngữ nghĩa (RAG)
+
+ResearchBook tìm các đoạn liên quan trước khi gửi câu hỏi cho AI. Tìm theo từ khoá (BM25) hỗ trợ
+tiếng Việt có dấu và không dấu. Khi bật bộ đọc hiểu, ứng dụng kết hợp kết quả này với tìm kiếm theo ngữ nghĩa.
+
 - Hỏi bằng lời của bạn, AI vẫn tìm đúng đoạn dù không trùng từ ("kinh đô" vẫn ra đoạn viết "thủ đô").
-- Chạy miễn phí ngay trên máy với **Bộ cài → Bộ đọc hiểu chạy trên máy**: bản **Cơ bản** (tiếng Việt, tiếng Anh, tiếng
-  Pháp; tải ~70 MB) hoặc **Đa ngôn ngữ** (thêm tiếng Trung, Nhật, Hàn, Nga…; tải ~110 MB). Hoặc dùng bộ đọc hiểu của
+- Chạy miễn phí ngay trên máy với **Bộ cài → Bộ đọc hiểu chạy trên máy**. Chọn [Cơ bản](https://www.npmjs.com/package/researchbook-e5-vien)
+  (tiếng Việt, Anh và Pháp) hoặc [Đa ngôn ngữ](https://www.npmjs.com/package/researchbook-e5-multi)
+  (thêm tiếng Trung, Nhật, Hàn, Nga…). ResearchBook tự tải mô hình. Bạn cũng có thể dùng bộ đọc hiểu của
   Gemini, OpenAI, Voyage AI, Cohere, Jina AI cho tài liệu dài.
 
-**Sắp xếp và an toàn**
+### Sắp xếp và an toàn
+
 - Ghim notebook, biểu tượng và mô tả, thư mục cho nguồn, bật / tắt từng nguồn.
 - Đặt mật khẩu cho notebook; xuất / nhập notebook dạng `.zip`; sao lưu một nút bấm (tự sao lưu trước mỗi lần cập nhật).
 - **Mở từ điện thoại** trong cùng WiFi: quét mã QR, nhập mật khẩu, kết nối được mã hoá (**Cài đặt → Điện thoại**).
@@ -153,8 +169,9 @@ cũng dừng gọi AI ngay.
   `~/.researchbook`). Cập nhật không làm mất dữ liệu; `rsbook uninstall` chỉ xoá những gì ResearchBook tạo ra.
 - **Nơi lưu khác nơi xử lý.** ResearchBook lưu sổ tay và cấu hình trên máy. Khi dùng dịch vụ AI bên ngoài, ứng dụng gửi
   thông tin xác thực (API key) và dữ liệu cần cho từng tác vụ tới đúng nhà cung cấp đó: câu hỏi và các đoạn liên quan khi
-  hỏi đáp / Studio, trang scan khi AI đọc chữ, văn bản các đoạn khi đọc hiểu bằng API của một hãng. Muốn tài liệu không
-  rời khỏi máy, dùng **Bộ đọc hiểu chạy trên máy** và tránh OCR qua API cho tài liệu nhạy cảm. Giao diện chỉ hiện 4 ký tự
+  hỏi đáp / Studio, trang scan khi AI đọc chữ, văn bản các đoạn khi đọc hiểu bằng API của một hãng.
+  **Bộ đọc hiểu chạy trên máy** chỉ xử lý phần tìm kiếm. Nếu cần giữ tài liệu trên máy, hãy tránh gửi nội dung
+  tới dịch vụ AI bên ngoài qua chat, Studio, OCR hoặc API nhúng. Giao diện chỉ hiện 4 ký tự
   cuối của key; key lưu cho cổng tuỳ chỉnh chỉ được gửi tới đúng địa chỉ đã lưu.
 - Mật khẩu notebook bảo vệ thao tác trong ứng dụng, **không mã hoá** tệp dữ liệu. Bản sao lưu `.zip` chứa cả nội dung
   notebook có mật khẩu: hãy cất giữ cẩn thận, và bảo vệ thư mục dữ liệu bằng tài khoản máy riêng / mã hoá ổ đĩa.
@@ -178,27 +195,36 @@ cũng dừng gọi AI ngay.
 | Điện thoại không mở được | Điện thoại và máy tính phải cùng WiFi; cho phép ResearchBook qua tường lửa (mạng *Riêng tư*) |
 | Lỗi khác | **Cài đặt → Giới thiệu → Tạo tệp báo lỗi** (hoặc `rsbook report`) rồi gửi kèm khi báo lỗi |
 
-Báo lỗi hoặc góp ý: mở một [issue](../../issues) trên GitHub.
+Báo lỗi hoặc góp ý bằng cách mở một [issue trên GitHub](https://github.com/researchbook-team/ResearchBook/issues).
 
 ## English
 
-**ResearchBook** is a NotebookLM-style research notebook that runs on your own computer (Windows, macOS, Linux). Add
-PDFs (including scans), Word, PowerPoint, Excel, images, text and web pages; ask questions and get answers with
-clickable citations to the exact passage; generate summaries, quizzes, flashcards, mind maps and audio overviews. Your
-documents and API keys stay on your machine; you bring your own key (Google Gemini has a free tier; OpenAI, Anthropic,
-Mistral, DeepSeek, OpenRouter and many more are supported).
+### Chat with PDFs and check citations
+
+Install **ResearchBook** on Windows, macOS or Linux with [Node.js](https://nodejs.org) 18 or later.
 
 ```
 npm i -g researchbook
 rsbook
 ```
 
-Requires [Node.js](https://nodejs.org) 18+. The first run downloads what it needs and opens the app in your browser.
+The first run downloads what it needs and opens the app in your browser.
 Click the flag button at the top to switch the interface to English, French, Chinese or Spanish; in a notebook,
 **Customize → Answer language** makes the AI answer in English or French. The terminal menu has a **Language** item too
 (or run `rsbook lang en`).
 
-**Use it from AI assistants (MCP):** `rsbook mcp` is a local MCP server, so Claude Code / Claude Desktop, OpenAI Codex,
+1. Add your API key for Gemini, OpenAI, Anthropic or another supported provider.
+2. Create a notebook and add two research papers. You can also add Word, PowerPoint, Excel, images, text and web pages.
+3. Ask *“How did each study select participants? Cite the methods section of each paper.”* Click a citation
+   to check the original passage. Use Studio to turn your sources into summaries, quizzes, flashcards, mind maps or audio overviews.
+
+**Local storage and search.** Notebooks are stored on your computer. ResearchBook combines keyword search
+with optional semantic search (local E5 embeddings or an API) for retrieval-augmented generation (RAG).
+When you use a cloud AI provider, it receives your question and relevant excerpts. Cloud OCR also sends scanned pages.
+
+### MCP server for Claude Code, Codex and Antigravity
+
+`rsbook mcp` is a local MCP server, so Claude Code / Claude Desktop, OpenAI Codex,
 Google Antigravity, Cursor, VS Code or Gemini CLI can list your notebooks, search passages with page numbers, read
 sources, add files or URLs and save notes. Run `rsbook mcp config` to print a ready-to-paste config for each app, or configure
 `"command": "rsbook", "args": ["mcp"]` yourself (on Windows: `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`).
@@ -207,10 +233,11 @@ It can also search all notebooks at once and run Studio (summaries, FAQs, quizze
 ## Dành cho người phát triển
 
 Chạy từ mã nguồn (`start.bat`), cấu hình nâng cao, bảo mật chi tiết, cấu trúc mã, kiểm thử và phát hành:
-[docs/development.md](docs/development.md). Quy ước đa ngôn ngữ: [docs/i18n.md](docs/i18n.md).
+[docs/development.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/development.md).
+Xem [quy ước đa ngôn ngữ](https://github.com/researchbook-team/ResearchBook/blob/main/docs/i18n.md).
 
 ## Giấy phép
 
-ResearchBook là phần mềm mã nguồn mở theo giấy phép [MIT](LICENSE): bạn được dùng, sao chép, sửa đổi và phân phối lại
+ResearchBook là phần mềm mã nguồn mở theo giấy phép [MIT](https://github.com/researchbook-team/ResearchBook/blob/main/LICENSE). Bạn được dùng, sao chép, sửa đổi và phân phối lại
 miễn phí (kể cả cho mục đích thương mại), chỉ cần giữ thông báo bản quyền và nội dung giấy phép.
-*Open source under the [MIT License](LICENSE).*
+*Open source under the [MIT License](https://github.com/researchbook-team/ResearchBook/blob/main/LICENSE).*

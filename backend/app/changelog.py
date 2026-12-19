@@ -11,6 +11,21 @@ from .i18n import N_
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.7",
+        "title": N_("Bảo mật tốt hơn cho API key, trợ lý AI và sao lưu"),
+        "items": [
+            N_("API key đã lưu cho cổng API tuỳ chỉnh chỉ được gửi tới đúng địa chỉ đã lưu. Đổi địa chỉ thì cần nhập lại "
+               "key."),
+            N_("Trợ lý AI tìm kiếm trong sổ tay hoàn toàn trên máy, không gửi câu hỏi cho hãng AI, và chỉ lấy tệp trong các "
+               "thư mục quen thuộc như Tài liệu, Tải về, Màn hình."),
+            N_("Trang web làm nguồn: mặc định chỉ nhận trang trên Internet. Trang trong mạng nội bộ cần được cho phép trong "
+               "cấu hình."),
+            N_("Bản sao lưu không còn mang theo phiên đăng nhập của điện thoại; tạo nhiều bản sao lưu cùng lúc không còn "
+               "bị lỗi."),
+            N_("Sửa một số lỗi và tối ưu hóa trải nghiệm người dùng."),
+        ],
+    },
+    {
         "version": "1.9.6",
         "title": N_("Nối ResearchBook với trợ lý AI qua MCP"),
         "items": [

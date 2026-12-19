@@ -1,8 +1,17 @@
 {
   "name": "researchbook-e5-multi",
   "version": "1.0.0",
-  "description": "Mô hình đọc hiểu đa ngôn ngữ cho ResearchBook: multilingual-e5-small (ONNX, lượng tử hoá), bản gốc không cắt từ vựng. Gói dữ liệu, không có mã chạy.",
+  "description": "Quantized multilingual-e5-small ONNX embeddings for local semantic search in ResearchBook. Mô hình tìm kiếm đa ngôn ngữ với bộ từ vựng đầy đủ.",
   "license": "MIT",
-  "keywords": ["researchbook", "embedding", "e5", "onnx", "multilingual"],
+  "keywords": ["researchbook", "multilingual-e5-small", "e5", "onnx", "embedding", "semantic-search", "multilingual"],
+  "homepage": "https://github.com/researchbook-team/ResearchBook/tree/main/packages/researchbook-e5-multi#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/researchbook-team/ResearchBook.git",
+    "directory": "packages/researchbook-e5-multi"
+  },
+  "bugs": {
+    "url": "https://github.com/researchbook-team/ResearchBook/issues"
+  },
   "files": ["model_quantized.onnx", "tokenizer.json", "manifest.json", "README.md"]
 }
