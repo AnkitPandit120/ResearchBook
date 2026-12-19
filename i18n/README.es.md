@@ -99,7 +99,7 @@ Haz clic en `[1]`, `[2]` en la respuesta para leer los pasajes originales. La in
 ### 🔎 Búsqueda por palabras clave + semántica (RAG)
 
 - Los pasajes se localizan antes de enviar nada a la IA: la búsqueda por palabras clave (BM25) gestiona tildes, erratas, plurales y abreviaturas en inglés, francés y vietnamita.
-- La búsqueda semántica encuentra el pasaje correcto aunque las palabras no coincidan. Úsala gratis y sin conexión con el lector local: [Básico](https://www.npmjs.com/package/researchbook-e5-vien) (inglés, vietnamita, francés) o [Multilingüe](https://www.npmjs.com/package/researchbook-e5-multi) (añade chino, japonés, coreano, ruso…), o usa embeddings de Gemini, OpenAI, Voyage AI, Cohere o Jina AI.
+- La búsqueda semántica encuentra el pasaje correcto aunque las palabras no coincidan. Úsala gratis y sin conexión con el lector local: [Básico](https://www.npmjs.com/package/researchbook-e5-vien) (inglés, vietnamita, francés) o [Avanzado](https://www.npmjs.com/package/researchbook-e5-multi) (añade chino, español, japonés, coreano, ruso…; recomendado para documentos en chino o español), o usa embeddings de Gemini, OpenAI, Voyage AI, Cohere o Jina AI.
 - Los cuadernos pequeños se envían completos; los grandes pasan automáticamente a la búsqueda.
 
 ### 🎓 Studio
@@ -217,7 +217,7 @@ Abre `http://127.0.0.1:8000`. Todo (cuadernos, notas, claves API, copias de segu
 
 **¿Funciona sin conexión?** La lectura, la organización y la búsqueda local funcionan sin conexión. Las respuestas y Studio necesitan el proveedor de IA que hayas configurado (o un modelo local detrás de una pasarela compatible con OpenAI).
 
-**¿Qué idiomas admite?** La interfaz está disponible en inglés, vietnamita, francés, chino y español. La IA responde en inglés, vietnamita o francés; el lector Multilingüe busca en documentos en muchos más idiomas.
+**¿Qué idiomas admite?** La interfaz está disponible en inglés, vietnamita, francés, chino y español. La IA responde en los cinco idiomas (o en el de tu pregunta); el lector Avanzado busca en documentos en muchos más idiomas.
 
 **¿Puede mi asistente leer cuadernos protegidos con contraseña?** No. Esos cuadernos solo están disponibles en la aplicación web.
 

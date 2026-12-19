@@ -1,15 +1,18 @@
 """Studio → Tóm tắt âm thanh (kiểu podcast): AI viết kịch bản nói từ nguồn, Gemini đọc thành giọng, nén MP3.
 
 1. Kịch bản: chạy như mọi tác vụ Studio (prompts.audio_instructions) - "Trò chuyện" giữa hai người dẫn (nam dẫn dắt,
-   nữ giải thích; tên theo ngôn ngữ đầu ra: Minh / Lan, James / Emma, Hugo / Léa), hoặc "Một người đọc"; độ dài theo
-   số phút (~150 từ / phút). Trích dẫn [số] giữ trong kịch bản (bấm được khi đọc) nhưng bị bỏ khi đọc thành tiếng.
+   nữ giải thích; tên theo ngôn ngữ đầu ra: Minh / Lan, James / Emma, Hugo / Léa, 小明 / 小雅, Carlos / Lucía), hoặc
+   "Một người đọc"; độ dài theo số phút (~150 từ / phút; tiếng Trung tính theo chữ Hán: ~250 chữ / phút). Trích dẫn [số] giữ trong kịch bản (bấm được khi đọc) nhưng bị bỏ khi đọc thành tiếng.
    Giọng chọn theo VAI ("Minh" = người dẫn nam, "Lan" = người giải thích nữ, "narrator" = một người đọc - giữ tên khoá
    cũ để ghi chú / tuỳ chọn đã lưu vẫn đúng), nên đổi ngôn ngữ không phải chọn lại giọng. Giọng dựng sẵn của Gemini
-   đọc được nhiều thứ tiếng (Việt, Anh, Pháp...): chỉ dẫn giọng đọc (STYLE_HINTS) viết bằng chính ngôn ngữ đó.
+   đọc được nhiều thứ tiếng (Việt, Anh, Pháp, Trung, Tây Ban Nha... - tự nhận ngôn ngữ của chữ): chỉ dẫn giọng đọc
+   (STYLE_HINTS) viết bằng chính ngôn ngữ đó. Tên người nói gửi cho Gemini luôn là chữ Latin không dấu (SPEAKER_IDS:
+   "Xiaoming" thay cho "小明") cho chắc khớp cấu hình nhiều giọng.
 2. Đọc: Gemini 3.8 Flash TTS / Flash-Lite TTS qua Interactions API (POST /v1beta/interactions, tài liệu "Speech
    generation" của Google AI Studio, 12/2026): tối đa 2 giọng một lần gọi, 8.192 token vào, ~11 phút âm thanh ra; trả
    PCM 16-bit mono 24 kHz. Kịch bản chia thành các đợt ~2.500 ký tự (ngắt ở ranh giới lượt lời), gọi song song có giới
-   hạn, ghép PCM theo đúng thứ tự.
+   hạn, ghép PCM theo đúng thứ tự. Tiếng Trung: mỗi chữ Hán ~ một âm tiết (đọc lâu hơn một chữ cái nhiều) nên mỗi
+   đợt chỉ ~1.000 chữ (CHARS_PER_CALL), để không vượt giới hạn ~11 phút âm thanh của một lần gọi.
 3. Nén MP3 64 kbps mono (lameenc): 10 phút ≈ 4,8 MB.
 
 Chi phí (USD / 1 triệu token, Standard): Flash TTS $0,50 vào / $9 ra, Flash-Lite TTS $0,50 / $6, tới hết 31/12/2026;
@@ -40,8 +43,12 @@ SAMPLE_RATE = 24_000
 BITRATE_KBPS = 64
 AUDIO_TOKENS_PER_SECOND = 25
 WORDS_PER_MINUTE = 150
+# Tiếng Trung không cách từ: độ dài kịch bản tính theo chữ Hán (giọng đọc podcast ~220-260 chữ / phút).
+ZH_CHARS_PER_MINUTE = 250
 LENGTHS = (2, 5, 10)
 MAX_CHARS_PER_CALL = 2_500
+# Số ký tự mỗi đợt theo ngôn ngữ (mặc định MAX_CHARS_PER_CALL ~ 2-3 phút âm thanh với chữ Latin).
+CHARS_PER_CALL: dict[str, int] = {"zh": 1_000}
 CONCURRENCY = 3
 RETRIES = 3
 TIMEOUT = 240
@@ -52,7 +59,11 @@ HOST_NAMES: dict[str, tuple[str, str]] = {
     "vi": ("Minh", "Lan"),
     "en": ("James", "Emma"),
     "fr": ("Hugo", "Léa"),  # i18n-ignore: tên người trong kịch bản
+    "zh": ("小明", "小雅"),
+    "es": ("Carlos", "Lucía"),  # i18n-ignore: tên người trong kịch bản
 }
+# Tên người nói gửi cho Gemini khi tên trong kịch bản không viết bằng chữ Latin (mặc định: tên bỏ dấu, "Lea").
+SPEAKER_IDS: dict[str, tuple[str, str]] = {"zh": ("Xiaoming", "Xiaoya")}
 PRICE_CHANGE = dt.date(2027, 1, 1)
 
 
@@ -98,6 +109,16 @@ STYLE_HINTS: dict[str, dict[str, str]] = {  # i18n-ignore
         # i18n-ignore
         "narration": "un récit clair et chaleureux, en français standard, au rythme posé, en appuyant sur les idées "
                      "importantes",
+    },
+    "zh": {
+        "dialogue": "用标准普通话进行自然、亲切的播客对话，语气轻松，语速适中",
+        "narration": "用标准普通话清晰、温暖地讲述，语速适中，重点处稍作强调",
+    },
+    "es": {
+        # i18n-ignore
+        "dialogue": "una conversación de pódcast natural y cercana, en español neutro, relajada y a un ritmo moderado",
+        # i18n-ignore
+        "narration": "un relato claro y cálido, en español neutro, a un ritmo moderado, destacando las ideas clave",
     },
 }
 
@@ -159,6 +180,11 @@ def parse_turns(script: str, style: str) -> list[tuple[str | None, str]]:
     return turns
 
 
+def call_limit(lang: str | None) -> int:
+    """Số ký tự tối đa mỗi đợt gọi TTS cho kịch bản viết bằng tiếng lang."""
+    return CHARS_PER_CALL.get(lang or "", MAX_CHARS_PER_CALL)
+
+
 def batches(turns: list[tuple[str | None, str]], limit: int = MAX_CHARS_PER_CALL) -> list[list[tuple[str | None, str]]]:
     """Chia lượt lời thành các đợt gọi <= limit ký tự (không cắt giữa một lượt, trừ lượt quá dài thì cắt theo câu)."""
     out: list[list[tuple[str | None, str]]] = []
@@ -179,11 +205,15 @@ def batches(turns: list[tuple[str | None, str]], limit: int = MAX_CHARS_PER_CALL
 
 def _split_sentences(text: str, limit: int) -> list[str]:
     parts, cur = [], ""
-    for sent in re.split(r"(?<=[.!?…])\s+", text):
+    # Câu tiếng Trung kết thúc bằng dấu toàn khổ (。！？), không có dấu cách sau.
+    for sent in re.split(r"(?<=[.!?…])\s+|(?<=[。！？；])", text):
+        if not sent:
+            continue
         if cur and len(cur) + len(sent) + 1 > limit:
             parts.append(cur)
             cur = ""
-        cur = f"{cur} {sent}".strip()
+        # Câu tiếng Trung nối liền, không thêm dấu cách.
+        cur = f"{cur}{sent}" if cur.endswith(("。", "！", "？", "；")) else f"{cur} {sent}".strip()
     if cur:
         parts.append(cur)
     return parts
@@ -193,7 +223,10 @@ def _split_sentences(text: str, limit: int) -> list[str]:
 
 
 def script_lang(script: str) -> str:
-    """Ngôn ngữ của kịch bản đã lưu, đoán theo tên người dẫn (ghi chú cũ chưa ghi meta "lang"): mặc định tiếng Việt."""
+    """Ngôn ngữ của kịch bản đã lưu (ghi chú cũ chưa ghi meta "lang"), đoán theo tên người dẫn; bài "Một người đọc"
+    (không có tên) thì đoán theo chữ. Mặc định tiếng Việt."""
+    from ..services.langdetect import detect  # noqa: PLC0415
+
     counts = {lang: 0 for lang in HOST_NAMES}
     for line in script.splitlines():
         m = _TURN.match(line)
@@ -202,13 +235,18 @@ def script_lang(script: str) -> str:
                 if _fold(m.group(1)) in {_fold(n) for n in names}:
                     counts[lang] += 1
     best = max(counts, key=counts.get)
-    return best if counts[best] else "vi"
+    if counts[best]:
+        return best
+    found = detect(script[:4_000])
+    return found if found in HOST_NAMES else "vi"
 
 def speaker_id(role: str, lang: str | None) -> str:
     """Tên người nói gửi cho Gemini (theo ngôn ngữ, không dấu cho chắc: "Lea"). Tên gợi đúng giọng / quốc tịch hơn
     là dùng tên vai tiếng Việt cho kịch bản tiếng Anh, tiếng Pháp."""
-    names = HOST_NAMES.get(lang or "vi", HOST_NAMES["vi"])
     i = HOSTS.index(role) if role in HOSTS else 0
+    if lang in SPEAKER_IDS:
+        return SPEAKER_IDS[lang][i]
+    names = HOST_NAMES.get(lang or "vi", HOST_NAMES["vi"])
     return _fold(names[i]).capitalize()
 
 def request_body(model: str, batch: list[tuple[str | None, str]], style: str, voices: dict[str, str],

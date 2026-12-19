@@ -416,10 +416,10 @@ FOLLOWUP_MAX_TERMS = 4  # câu hỏi có ít từ có nghĩa hơn mức này đ�
 def contextual_query(question: str, history: Sequence[ChatMessage]) -> str:
     """Câu tra cứu cho câu hỏi: câu hỏi tiếp nối ngắn ("còn chương sau?", "tại sao vậy?") thường thiếu
     từ khoá -> ghép thêm câu hỏi trước đó của người dùng để tìm đúng chủ đề đang nói."""
-    from ..services.vi_text import query_terms
+    from ..services.vi_text import term_count
 
     prev = next((m.content for m in reversed(history) if m.role == "user" and m.content.strip()), None)
-    if not prev or len(query_terms(question)) >= FOLLOWUP_MAX_TERMS:
+    if not prev or term_count(question) >= FOLLOWUP_MAX_TERMS:
         return question
     return f"{prev}\n{question}"
 

@@ -15,6 +15,8 @@ So khớp theo CỤM liền nhau, trên chữ đã bỏ dấu và viết thườ
 "chương 12" = "chương mười hai" = "chương XII", "thứ 3" = "thứ ba", "chapter 2" = "chapter two", "chapitre
 vingt et un" = "chapitre 21". Số thứ tự đứng TRƯỚC từ chỉ cấu trúc (tiếng Anh / Pháp) cũng vậy: "third chapter",
 "3rd chapter", "troisième partie", "3e partie", "IIIe partie", "1er chapitre" = chapter 3 / partie 3 / chapitre 1.
+Tiếng Tây Ban Nha cũng vậy ("capítulo tercero", "tercer capítulo", "4.ª parte", "artículo 1.º"); tiếng Trung: mỗi chữ
+Hán là một từ, "第三章" = "第3章" = 章 3, "第二部分" = 部分 2, "第十一条" = 条 11.
 Không khớp nhãn nào theo đúng chữ thì thử theo NGHĨA của từ chỉ cấu trúc (viết tắt, tiếng khác): "ch. 6", "chap 5",
 "art. 4" khớp "Chapter 6", "Chapitre cinq", "Article 4"; hỏi "chapter 2" về tài liệu Việt khớp "Chương 2", hỏi
 "chương 2" về tài liệu Anh khớp "Chapter 2". Khớp thì đưa nguyên nguồn / mục ấy vào ngữ cảnh, trong ngân sách;
@@ -35,6 +37,7 @@ import sqlite3
 import unicodedata
 from dataclasses import dataclass, field
 
+from ..services.vi_text import HAN_CLASS
 from .base import Scope
 
 TITLE_SCAN_CHARS = 1500     # đọc chừng này ký tự đầu tài liệu để lấy khối tiêu đề
@@ -47,8 +50,13 @@ FOCUS_WINDOW_SHARE = 0.25
 FOCUS_MAX_TOKENS = 64_000
 FOCUS_UNKNOWN_WINDOW = 32_000
 
-_TOKEN = re.compile(r"[a-z0-9]+")
-_TOC = re.compile(r"^(muc luc|noi dung chinh|contents|table of contents|table des matieres|sommaire)$")
+# Chữ Latin / chữ số liền nhau là một từ; mỗi chữ Hán là một từ (tiếng Trung không có dấu cách giữa các từ).
+_TOKEN = re.compile(f"[a-z0-9]+|[{HAN_CLASS}]")
+_TOC = re.compile(r"^(muc luc|noi dung chinh|contents|table of contents|table des matieres|sommaire|indice|"
+                  r"indice general|tabla de contenidos?|contenidos?|sumario|目 录|目 次)$")
+# Số thứ tự tiếng Tây Ban Nha viết bằng chữ số: "1.º", "4.ª", "2º", "3.er" -> "1er", "4er", "2er", "3er" (như "1er"
+# tiếng Pháp).
+_ORDINAL_MARK = re.compile(r"(\d)\s?\.?\s?[ºª]|(\d)\.(?=er\b)", re.IGNORECASE)
 # Từ chỉ cấu trúc (đã bỏ dấu): số đứng ngay sau được quy về chữ số. Không gồm từ hay đi với số theo nghĩa khác
 # (câu/cậu, đề/để, hỏi/hồi, bảng/bằng, hình): với các từ đó chỉ số viết bằng chữ số mới khớp.
 _VI_STRUCTURE = frozenset({
@@ -69,14 +77,33 @@ _EN_FR_STRUCTURE = frozenset({
     # viết tắt
     "ch", "chap", "chapt", "sec", "sect", "art", "vol", "fig", "pt", "para", "tab",
 })
-STRUCTURE_WORDS = _VI_STRUCTURE | _EN_FR_STRUCTURE
+# Tiếng Tây Ban Nha (đã bỏ dấu). "dia" (día) trùng "địa" / "đĩa" gõ không dấu: sau "dia" chỉ quy đổi chữ số và số
+# tiếng Tây Ban Nha ("địa vị" không thành "día 6"). Không có "cap" (cap.) vì trùng "cấp" ("cấp 3").
+_ES_STRUCTURE = frozenset({
+    "capitulo", "parte", "libro", "tomo", "volumen", "seccion", "leccion", "articulo", "anexo", "apendice", "semana",
+    "sesion", "episodio", "acto", "escena", "tabla", "cuadro", "figura", "grafico", "paso", "etapa", "fase", "nivel",
+    "dia", "jornada", "unidad", "titulo", "ejercicio", "problema", "pregunta", "tema", "modulo", "parrafo",
+    "clausula",
+})
+_ES_DIGITS_ONLY = frozenset({"dia"})
+# Các từ có số thứ tự đứng TRƯỚC ("third chapter", "troisième partie", "tercer capítulo").
+_LATIN_STRUCTURE = _EN_FR_STRUCTURE | _ES_STRUCTURE
+# Tiếng Trung: "第三章", "第3章", "第二部分", "第五条"... -> [章, 3], [部分, 2], [条, 5] (xem _zh_pass). Từ hai chữ
+# được gộp thành một từ; nhãn không có "第" chỉ quy đổi khi số viết bằng chữ số ("表3", "图2", "附录1").
+_ZH_STRUCTURE_2 = frozenset({"部分", "单元", "附录"})
+_ZH_STRUCTURE_1 = frozenset("章 节 条 款 项 编 卷 册 课 回 篇 讲 周 天 日 集 幕 场 级 步 题 部 期 季 段 表 图".split())
+_ZH_STRUCTURE = _ZH_STRUCTURE_2 | _ZH_STRUCTURE_1
+STRUCTURE_WORDS = _VI_STRUCTURE | _LATIN_STRUCTURE | _ZH_STRUCTURE
 # Nghĩa chung của từ chỉ cấu trúc (viết tắt, tiếng khác) - chỉ dùng khi không nhãn nào khớp theo đúng chữ.
 _CANON = {w: group.split()[0] for group in (
-    "chapter chapitre chap chapt ch chuong", "part partie pt phan", "section sec sect muc", "article art dieu",
-    "volume vol tome quyen", "book livre", "lesson lecon bai", "unit unite", "appendix annex annexe",
-    "week semaine tuan", "session seance buoi", "act acte", "table tableau tab", "figure fig", "step etape",
-    "level niveau", "day jour", "title titre", "paragraph paragraphe para", "clause khoan",
-    "exercise exercice", "problem probleme",
+    "chapter chapitre chap chapt ch chuong capitulo 章 回", "part partie pt phan parte 部分 编 部 篇",
+    "section sec sect muc seccion 节", "article art dieu articulo 条", "volume vol tome quyen tomo volumen 卷 册",
+    "book livre libro", "lesson lecon bai leccion 课 讲", "unit unite unidad 单元",
+    "appendix annex annexe anexo apendice 附录", "week semaine tuan semana 周", "session seance buoi sesion",
+    "act acte acto 幕", "table tableau tab tabla cuadro 表", "figure fig figura 图", "step etape paso 步",
+    "level niveau nivel 级", "day jour", "title titre titulo", "paragraph paragraphe para parrafo 段",
+    "clause khoan clausula 款", "exercise exercice ejercicio 题", "problem probleme problema",
+    "episode episodio 集", "scene escena 场", "question pregunta", "module modulo",
 ) for w in group.split()}
 _VI_UNITS = {"khong": 0, "mot": 1, "nhat": 1, "hai": 2, "ba": 3, "bon": 4, "tu": 4, "nam": 5, "lam": 5,
              "sau": 6, "bay": 7, "tam": 8, "chin": 9}
@@ -104,8 +131,33 @@ _FR_TENS = {"vingt": 20, "vingts": 20, "trente": 30, "quarante": 40, "cinquante"
             "septante": 70, "huitante": 80, "octante": 80, "nonante": 90}
 _FR_TENS_ORD = {"vingtieme": 20, "trentieme": 30, "quarantieme": 40, "cinquantieme": 50, "soixantieme": 60,
                 "septantieme": 70, "huitantieme": 80, "octantieme": 80, "nonantieme": 90}
-# "3rd", "21st", "4th"; "3e", "3eme", "1er", "1re", "1ere", "2nd", "2nde"
-_DIGIT_ORDINAL = re.compile(r"^(\d{1,3})(?:st|nd|rd|th|e|eme|er|re|ere|nde)$")
+# Tiếng Tây Ban Nha (đã bỏ dấu): 0-29 viết liền (dieciséis, veintiuno), 31-99 = treinta y uno...; số thứ tự primero /
+# primer / primera, tercero / tercer, décimo tercero / decimotercero, vigésimo primero...
+_ES_UNITS = {w: i for i, w in enumerate(
+    "cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete "
+    "dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete "
+    "veintiocho veintinueve".split())}
+_ES_UNITS.update({"un": 1, "una": 1, "veintiun": 21, "veintiuna": 21})
+_ES_TENS = {"treinta": 30, "cuarenta": 40, "cincuenta": 50, "sesenta": 60, "setenta": 70, "ochenta": 80,
+            "noventa": 90}
+_ES_ORD = {}
+for _i, _w in enumerate("primer segund tercer cuart quint sext septim octav noven decim undecim duodecim".split(), 1):
+    _ES_ORD.update({_w + "o": _i, _w + "a": _i})
+_ES_ORD.update({"primer": 1, "tercer": 3, "setimo": 7, "setima": 7, "nono": 9, "nona": 9})
+for _i, _w in enumerate("primer segund tercer cuart quint sext septim octav noven".split(), 1):
+    _ES_ORD.update({"decimo" + _w + "o": 10 + _i, "decimo" + _w + "a": 10 + _i})  # decimotercero, decimoséptima
+_ES_ORD.update({"decimotercer": 13, "decimoctavo": 18, "decimoctava": 18})
+_ES_TENS_ORD = {}
+for _i, _w in zip(range(20, 100, 10), "vigesim trigesim cuadragesim quincuagesim sexagesim septuagesim octogesim "
+                                        "nonagesim".split()):
+    _ES_TENS_ORD.update({_w + "o": _i, _w + "a": _i})
+# Tiếng Trung: 一...九十九 (và 百 / 千), 两, 〇 / 零; chữ số viết kiểu "大写" (壹贰叁...) trong văn bản hành chính.
+_ZH_DIGITS = {**{c: i for i, c in enumerate("零一二三四五六七八九")}, "〇": 0, "两": 2,
+              **{c: i for i, c in enumerate("零壹贰叁肆伍陆柒捌玖") if i}}
+_ZH_MULT = {"十": 10, "拾": 10, "百": 100, "佰": 100, "千": 1000, "仟": 1000}
+# "3rd", "21st", "4th"; "3e", "3eme", "1er", "1re", "1ere", "2nd", "2nde"; tiếng Tây Ban Nha "1ro", "2do", "3ra", "4to"
+# ("1.º" / "4.ª" đã thành "1er" / "4er" ở fold)
+_DIGIT_ORDINAL = re.compile(r"^(\d{1,3})(?:st|nd|rd|th|e|eme|er|re|ere|nde|ro|ra|do|da|to|ta|vo|va|mo|ma|no|na)$")
 # Số La Mã thứ tự kiểu Pháp: "IIe", "IVe", "XXIe", "Ier" (chỉ i, v, x và >= 2 chữ: "ce", "ve", "xe" là từ).
 _ROMAN_ORDINAL = re.compile(r"^(?:([ivx]{2,})(?:e|eme|ere)|i(?:er|re))$")
 _ROMAN = re.compile(r"^(?=[ivxlc]+$)(c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$")
@@ -113,8 +165,11 @@ _ROMAN_VALUES = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100}
 
 
 def fold(text: str) -> str:
-    """Chữ thường, bỏ dấu, đ -> d, œ -> oe, æ -> ae, "§" -> "section"."""
-    text = (text or "").lower().replace("đ", "d").replace("œ", "oe").replace("æ", "ae").replace("§", " section ")
+    """Chữ thường, bỏ dấu, đ -> d, œ -> oe, æ -> ae, "§" -> "section"; NFKC (chữ số toàn khổ "３" -> "3", chữ ghép "ﬁ");
+    số thứ tự "1.º" / "4.ª" -> "1er" / "4er"."""
+    text = unicodedata.normalize("NFKC", _ORDINAL_MARK.sub(lambda m: m.group(1) + "er" if m.group(1) else m.group(2),
+                                                           text or ""))
+    text = text.lower().replace("đ", "d").replace("œ", "oe").replace("æ", "ae").replace("§", " section ")
     text = unicodedata.normalize("NFD", text)
     return "".join(ch for ch in text if not unicodedata.combining(ch))
 
@@ -168,9 +223,88 @@ def _fr_number(toks: list[str], i: int) -> tuple[int, int, bool] | None:
     return tens, j - i, ordinal
 
 
+def _es_number(toks: list[str], i: int) -> tuple[int, int, bool] | None:
+    """Số tiếng Tây Ban Nha tới 99: "dos", "veintiuno", "treinta y dos", "tercero", "décimo tercero", "vigésimo
+    primera" -> (giá trị, số từ, là số thứ tự)."""
+    t, nxt, nxt2 = _tok(toks, i), _tok(toks, i + 1), _tok(toks, i + 2)
+    if t in _ES_TENS:
+        unit = _ES_UNITS.get(nxt2, 0) if nxt == "y" else 0
+        return (_ES_TENS[t] + unit, 3, False) if 0 < unit < 10 else (_ES_TENS[t], 1, False)
+    tens_ord = _ES_TENS_ORD.get(t) or (10 if t in ("decimo", "decima") else 0)
+    if tens_ord:
+        unit = _ES_ORD.get(nxt, 0)
+        return (tens_ord + unit, 2, True) if 0 < unit < 10 else (tens_ord, 1, True)
+    if t in _ES_UNITS:
+        return _ES_UNITS[t], 1, False
+    if t in _ES_ORD:
+        return _ES_ORD[t], 1, True
+    return None
+
+
+def _zh_number(toks: list[str], i: int) -> tuple[int, int] | None:
+    """Số tiếng Trung (mỗi chữ một từ) hoặc chữ số bắt đầu ở toks[i] -> (giá trị, số từ): "三" -> 3, "十二" -> 12,
+    "二十五" -> 25, "一百零五" -> 105, "二〇二五" -> 2025 (đọc từng chữ số), "12" -> 12."""
+    t = _tok(toks, i)
+    if t.isdigit():
+        return int(t), 1
+    j = i
+    while _tok(toks, j) in _ZH_DIGITS or _tok(toks, j) in _ZH_MULT:
+        j += 1
+    chars = toks[i:j]
+    if not chars:
+        return None
+    if all(c in _ZH_DIGITS for c in chars):
+        return int("".join(str(_ZH_DIGITS[c]) for c in chars)), j - i
+    total = cur = 0
+    for c in chars:
+        if c in _ZH_DIGITS:
+            cur = _ZH_DIGITS[c]
+        else:
+            total += (cur or 1) * _ZH_MULT[c]
+            cur = 0
+    return total + cur, j - i
+
+
+def _zh_pass(raw: list[str]) -> list[str]:
+    """Nhãn tiếng Trung: "第 三 章" -> [章, 3], "第 2 部 分" -> [部分, 2], "第 十 一 条" -> [条, 11]; từ chỉ cấu trúc hai
+    chữ ("部分", "单元", "附录") gộp thành một từ ("附 录 3" -> [附录, 3]). Văn bản không có chữ Hán: giữ nguyên."""
+    out: list[str] = []
+    i = 0
+    while i < len(raw):
+        t = raw[i]
+        pair = t + _tok(raw, i + 1)
+        if t == "第" and (num := _zh_number(raw, i + 1)) is not None:
+            j = i + 1 + num[1]
+            word = _tok(raw, j) + _tok(raw, j + 1)
+            if word in _ZH_STRUCTURE_2:
+                out += [word, str(num[0])]
+                i = j + 2
+                continue
+            if _tok(raw, j) in _ZH_STRUCTURE_1:
+                out += [raw[j], str(num[0])]
+                i = j + 1
+                continue
+        if pair in _ZH_STRUCTURE_2:
+            out.append(pair)
+            i += 2
+            continue
+        out.append(t)
+        i += 1
+    return out
+
+
+def _es_digits(toks: list[str], i: int) -> tuple[int, int, bool] | None:
+    """Sau "día": chỉ chữ số và số tiếng Tây Ban Nha (không quy đổi số tiếng Việt / La Mã: "địa vị", "đĩa ba")."""
+    t = toks[i]
+    if t.isdigit():
+        return int(t), 1, False
+    m = _DIGIT_ORDINAL.match(t)
+    return (int(m.group(1)), 1, True) if m else _es_number(toks, i)
+
+
 def _parse_number(toks: list[str], i: int) -> tuple[int, int, bool] | None:
     """Số bắt đầu ở toks[i] -> (giá trị, số âm tiết đã dùng, là số thứ tự). Chữ số ("12", "3rd", "3e", "1er"),
-    La Mã ("XII", "IIe"), chữ tiếng Việt / Anh / Pháp tới 99."""
+    La Mã ("XII", "IIe"), chữ tiếng Việt / Anh / Pháp / Tây Ban Nha tới 99 (số tiếng Trung: _zh_pass)."""
     t = toks[i]
     if t.isdigit():
         return int(t), 1, False
@@ -201,6 +335,9 @@ def _parse_number(toks: list[str], i: int) -> tuple[int, int, bool] | None:
     fr = _fr_number(toks, i)
     if fr is not None:
         return fr
+    es = _es_number(toks, i)
+    if es is not None:
+        return es
     m = _ROMAN_ORDINAL.match(t)
     if m and t != "vie":
         r = _roman(m.group(1)) if m.group(1) else 1
@@ -220,20 +357,24 @@ def tokens(text: str) -> list[str]:
     """Âm tiết đã chuẩn hoá: bỏ dấu, viết thường; số sau một từ chỉ cấu trúc ("chương", "điều", "part"...)
     quy về chữ số ("chương mười hai" -> chuong 12, "phần IV" -> phan 4, "chapter two" -> chapter 2,
     "chapitre vingt et un" -> chapitre 21). Số thứ tự đứng trước từ chỉ cấu trúc tiếng Anh / Pháp được đưa ra sau:
-    "third chapter" / "3rd chapter" -> chapter 3, "deuxième partie" / "IIe partie" -> partie 2."""
+    "third chapter" / "3rd chapter" -> chapter 3, "deuxième partie" / "IIe partie" -> partie 2. Tiếng Tây Ban Nha
+    tương tự ("capítulo dos" -> capitulo 2, "tercer capítulo" / "3.er capítulo" -> capitulo 3, "4.ª parte" ->
+    parte 4); tiếng Trung: mỗi chữ Hán một từ, "第三章" / "第3章" -> 章 3, "第二部分" -> 部分 2 (_zh_pass)."""
     raw = _TOKEN.findall(fold(text))
+    if any(t >= "\u3000" for t in raw):
+        raw = _zh_pass(raw)
     out: list[str] = []
     i = 0
     while i < len(raw):
         if out and out[-1] in STRUCTURE_WORDS:
-            num = _parse_number(raw, i)
+            num = _parse_number(raw, i) if out[-1] not in _ES_DIGITS_ONLY else _es_digits(raw, i)
             if num is not None:
                 out.append(str(num[0]))
                 i += num[1]
                 continue
-        near = raw[i] not in STRUCTURE_WORDS and any(_tok(raw, i + k) in _EN_FR_STRUCTURE for k in (1, 2, 3, 4))
+        near = raw[i] not in STRUCTURE_WORDS and any(_tok(raw, i + k) in _LATIN_STRUCTURE for k in (1, 2, 3, 4))
         num = _parse_number(raw, i) if near else None
-        if num is not None and num[2] and _tok(raw, i + num[1]) in _EN_FR_STRUCTURE:
+        if num is not None and num[2] and _tok(raw, i + num[1]) in _LATIN_STRUCTURE:
             out += [raw[i + num[1]], str(num[0])]
             i += num[1] + 1
             continue
@@ -486,8 +627,9 @@ def expand_ordinals(query: str) -> str:
     return f"{query} {' '.join(extra)}" if extra else query
 
 
-# Cách viết khác của nhãn chương / phần tiếng Anh / Pháp (tìm theo từ khoá): "chapter 3" -> "chapter three",
-# "chapter iii", "third chapter"; "3e partie" -> "partie 3", "partie trois", "partie iii", "troisième partie".
+# Cách viết khác của nhãn chương / phần tiếng Anh / Pháp / Tây Ban Nha / Trung (tìm theo từ khoá): "chapter 3" ->
+# "chapter three", "chapter iii", "third chapter"; "3e partie" -> "partie 3", "partie trois", "partie iii", "troisième
+# partie"; "capítulo 3" -> "capítulo tres", "tercer capítulo", "capítulo tercero"; "第3章" -> "第三章".
 _EN_ONLY = frozenset({"part", "chapter", "book", "lesson", "appendix", "week", "day", "night", "paragraph", "clause",
                       "schedule", "title", "annex", "step", "level", "round", "verse", "canto", "exercise",
                       "problem", "item", "table", "unit", "act", "stage"})
@@ -499,6 +641,21 @@ _FR_FEMININE = frozenset({"partie", "lecon", "annexe", "semaine", "seance", "sce
 _ABBREV = {"ch": ("chapter", "chapitre"), "chap": ("chapter", "chapitre"), "chapt": ("chapter", "chapitre"),
            "sec": ("section",), "sect": ("section",), "art": ("article",), "vol": ("volume",), "fig": ("figure",),
            "pt": ("part", "partie"), "para": ("paragraph", "paragraphe"), "tab": ("table", "tableau")}
+_ABBREV.update({"art": ("article", "articulo"), "vol": ("volume", "volumen"), "fig": ("figure", "figura"),
+                "sec": ("section", "seccion"), "sect": ("section", "seccion")})
+# Tiếng Tây Ban Nha: dạng có dấu để tìm đúng cả ở chỉ mục giữ dấu; giống cái (primera parte / parte primera);
+# số thứ tự rút gọn trước danh từ giống đực ("primer capítulo", "tercer capítulo").
+_ES_ACCENTED = {"capitulo": "capítulo", "seccion": "sección", "leccion": "lección", "articulo": "artículo",
+                "apendice": "apéndice", "sesion": "sesión", "titulo": "título", "modulo": "módulo",
+                "parrafo": "párrafo", "clausula": "cláusula", "dia": "día", "grafico": "gráfico"}
+_ES_FEMININE = frozenset({"parte", "semana", "sesion", "leccion", "seccion", "escena", "tabla", "figura", "unidad",
+                          "pregunta", "etapa", "fase", "jornada", "clausula"})
+_ES_CARD = {v: k for k, v in _ES_UNITS.items() if k not in ("un", "una", "veintiun", "veintiuna")}
+_ES_CARD.update({16: "dieciséis", 22: "veintidós", 23: "veintitrés", 26: "veintiséis"})
+_ES_ORD_WORDS = ["", "primero", "segundo", "tercero", "cuarto", "quinto", "sexto", "séptimo", "octavo", "noveno",
+                 "décimo", "undécimo", "duodécimo", "decimotercero", "decimocuarto", "decimoquinto", "decimosexto",
+                 "decimoséptimo", "decimoctavo", "decimonoveno", "vigésimo"]
+_ZH_NUM_WORDS = "零一二三四五六七八九"
 _EN_CARD = {v: k for k, v in _EN_NUMBERS.items() if k not in _EN_ORDINALS}
 _EN_ORD = {v: k for k, v in _EN_ORDINALS.items()}
 _FR_CARD = {v: k for k, v in _FR_UNITS.items() if k != "une"}
@@ -542,17 +699,66 @@ def _fr_words(n: int) -> str | None:
     return None
 
 
+def _es_words(n: int) -> str | None:
+    if n in _ES_CARD:
+        return _ES_CARD[n]
+    tens = {v: k for k, v in _ES_TENS.items()}
+    if 30 <= n < 100:
+        return tens[n - n % 10] + (f" y {_ES_CARD[n % 10]}" if n % 10 else "")
+    return None
+
+
+def _es_ordinal(n: int, feminine: bool, before: bool) -> str | None:
+    """"tercero" / "tercera" / "tercer" (trước danh từ giống đực)."""
+    if not 0 < n < len(_ES_ORD_WORDS):
+        return None
+    word = _ES_ORD_WORDS[n]
+    if feminine:
+        return word[:-1] + "a"
+    if before and n in (1, 3, 13):
+        return word[:-1]  # primer, tercer, decimotercer
+    return word
+
+
+def _zh_words(n: int) -> str | None:
+    """1..99 bằng chữ Hán: 3 -> 三, 12 -> 十二, 20 -> 二十, 45 -> 四十五."""
+    if not 0 < n < 100:
+        return None
+    tens, unit = divmod(n, 10)
+    head = "" if tens == 0 else "十" if tens == 1 else _ZH_NUM_WORDS[tens] + "十"
+    return head + (_ZH_NUM_WORDS[unit] if unit else "")
+
+
 def label_variants(query: str, limit: int = 16) -> list[str]:
-    """Các cách viết khác của nhãn chương / phần / điều tiếng Anh / Pháp có trong câu hỏi (để tìm theo từ khoá):
-    tài liệu viết "Chapter Three", "CHAPITRE III", "Troisième partie" còn người hỏi gõ "chapter 3", "3e partie"..."""
+    """Các cách viết khác của nhãn chương / phần / điều tiếng Anh / Pháp / Tây Ban Nha / Trung có trong câu hỏi (để tìm
+    theo từ khoá): tài liệu viết "Chapter Three", "CHAPITRE III", "Troisième partie", "Capítulo tercero", "第三章" còn
+    người hỏi gõ "chapter 3", "3e partie", "capítulo 3", "第3章"..."""
     t = tokens(query)
     out: list[str] = []
     for word, num in zip(t, t[1:]):
-        if word not in _EN_FR_STRUCTURE or not num.isdigit() or not 0 < int(num) < 100:
+        if word not in _LATIN_STRUCTURE and word not in _ZH_STRUCTURE or not num.isdigit() or not 0 < int(num) < 100:
             continue
         n = int(num)
+        if word in _ZH_STRUCTURE:
+            forms = [f"第{n}{word}", f"第{_zh_words(n)}{word}"]
+            if word in ("表", "图", "附录", "单元"):
+                forms.append(f"{word}{n}")
+            out += [f for f in forms if f not in out]
+            continue
         full = _ABBREV.get(word, (word,))
         for w in full:
+            if w in _ES_STRUCTURE:
+                shown = _ES_ACCENTED.get(w, w)
+                fem = w in _ES_FEMININE
+                forms = [f"{shown} {n}"]
+                if n <= 50:
+                    forms.append(f"{shown} {_to_roman(n)}")
+                if (es := _es_words(n)) is not None:
+                    forms.append(f"{shown} {es}")
+                if (before := _es_ordinal(n, fem, True)) is not None:
+                    forms += [f"{before} {shown}", f"{shown} {_es_ordinal(n, fem, False)}"]
+                out += [f for f in forms if f not in out]
+                continue
             forms = [f"{w} {n}"]
             if n <= 50:
                 forms.append(f"{w} {_to_roman(n)}")

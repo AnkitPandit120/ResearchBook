@@ -11,6 +11,17 @@ from .i18n import N_
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.8",
+        "title": N_("Trả lời bằng tiếng Trung và tiếng Tây Ban Nha"),
+        "items": [
+            N_("Ngôn ngữ trả lời có thêm tiếng Trung và tiếng Tây Ban Nha: trò chuyện, câu hỏi gợi ý, Studio và tóm tắt "
+               "âm thanh đều dùng được cả 5 ngôn ngữ. Chế độ Mặc định trả lời theo ngôn ngữ của câu hỏi."),
+            N_("Tìm theo từ khoá trong tài liệu tiếng Trung và tiếng Tây Ban Nha chính xác hơn, kể cả hỏi theo chương / "
+               "phần."),
+            N_("Sửa một số lỗi và tối ưu hóa trải nghiệm người dùng."),
+        ],
+    },
+    {
         "version": "1.9.7",
         "title": N_("Bảo mật tốt hơn cho API key, trợ lý AI và sao lưu"),
         "items": [

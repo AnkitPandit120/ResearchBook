@@ -15,7 +15,12 @@ tìm thêm dạng số ít / số nhiều của từng từ ("policy" -> policie
 cách viết khác của nhãn chương / phần ("chapter 3" -> "chapter three", "chapter iii"; "3e partie" ->
 "troisième partie").
 
-Từ tiếng Anh / Pháp KHÔNG có trong tài liệu nào của notebook (gõ sai chính tả "inspecter", "protectionisme"; dạng
+Tiếng Tây Ban Nha: như tiếng Anh / Pháp (hư từ riêng, "luz" -> luces, "canción" -> canciones, "capítulo 3" ->
+"capítulo tres", "tercer capítulo"). Tiếng Trung: chỉ mục không dấu tách mỗi chữ Hán thành một từ (vi_text.split_han,
+migration 025); mỗi cụm của câu hỏi (giữa các hư từ 的 / 是 / 什么...) được tìm như một cụm liền nhau ("光 合 作 用")
+cộng các cặp hai chữ liền nhau của nó ("光 合", "合 作", "作 用"), "第3章" tìm thêm "第三章".
+
+Từ tiếng Anh / Pháp / Tây Ban Nha KHÔNG có trong tài liệu nào của notebook (gõ sai chính tả "inspecter", "protectionisme"; dạng
 khác hẳn "arrive" / arrived, "herite" / hérita, "grow" / growth): tìm trong từ vựng của chỉ mục những từ gần nhất -
 cùng gốc (tiền tố) hoặc sai khác 1 chữ (2 chữ với từ dài) - rồi tìm thêm các từ ấy. Chỉ chạy khi thiếu từ, nên câu
 hỏi gõ đúng không chậm đi; tiếng Việt không áp dụng (âm tiết ngắn, sai một chữ thành từ khác).
@@ -29,7 +34,9 @@ import sqlite3
 
 from ..services.vi_text import (
     fold_term,
+    han_bigrams,
     has_diacritics,
+    is_han,
     looks_vietnamese,
     query_lang,
     query_terms,
@@ -46,6 +53,7 @@ FOLDED_WEIGHT = 0.35
 MAX_TERMS = 32       # câu hỏi rất dài (dán cả đoạn văn): chỉ lấy 32 âm tiết đầu
 MAX_PHRASES = 16
 MAX_VARIANTS = 32    # dạng khác của từ (số ít / số nhiều, viết tắt) thêm vào; câu hỏi dài: chỉ các từ đầu
+MAX_HAN_BIGRAMS = 48  # cặp hai chữ của các cụm chữ Hán (tính riêng: câu hỏi tiếng Trung 20 chữ đã có ~15 cặp)
 MAX_EXTRA = 16       # cách viết khác của nhãn chương / phần
 # Từ không có trong notebook: chỉ xét từ dài >= 4 chữ, tối đa 4 từ mỗi câu hỏi, mỗi từ thêm tối đa 2 từ gần nhất.
 RESCUE_MIN_LEN = 4
@@ -94,11 +102,15 @@ def build_match(query: str, *, accent_sensitive: bool, lang: str | None = "auto"
     phrases = phrases[:MAX_PHRASES]
 
     variants: list[str] = []
+    bigrams: list[str] = []
     for term in terms:
+        if is_han(term):
+            bigrams += [b for b in han_bigrams(term) if b not in bigrams and b not in terms]
+            continue
         for v in sorted(word_variants(term, lang)):
             if v not in variants and v not in terms:
                 variants.append(v)
-    variants = variants[:MAX_VARIANTS] + [t for t in extra_terms if t not in terms]
+    variants = variants[:MAX_VARIANTS] + bigrams[:MAX_HAN_BIGRAMS] + [t for t in extra_terms if t not in terms]
     extra = [p for p in dict.fromkeys(" ".join(tokenize(x)) for x in extra_phrases) if p][:MAX_EXTRA]
 
     clauses: list[str] = []
@@ -160,7 +172,7 @@ def _rescue(conn: sqlite3.Connection, scope: Scope, terms: list[str], lang: str 
     words = []
     for term in terms:
         f = fold_term(term)
-        if len(f) >= RESCUE_MIN_LEN and f.isascii() and f.isalpha() and (lang in ("en", "fr") or not looks_vietnamese(f)):
+        if len(f) >= RESCUE_MIN_LEN and f.isascii() and f.isalpha() and (lang in ("en", "fr", "es") or not looks_vietnamese(f)):
             words.append((term, f))
     out: list[str] = []
     vocab_ready = False

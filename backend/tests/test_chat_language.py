@@ -2,7 +2,7 @@
 
 - Mặc định (auto): dòng "NGÔN NGỮ TRẢ LỜI" trước câu hỏi theo ngôn ngữ của câu hỏi; system prompt KHÔNG đổi theo
   câu hỏi (hãng cache lại).
-- Cố định (vi / en / fr): mục NGÔN NGỮ TRẢ LỜI cuối system prompt + lời nhắc bắt buộc trước câu hỏi; thắng cả chỉ dẫn
+- Cố định (vi / en / fr / zh / es): mục NGÔN NGỮ TRẢ LỜI cuối system prompt + lời nhắc bắt buộc trước câu hỏi; thắng cả chỉ dẫn
   riêng (Tuỳ chỉnh) và Hướng dẫn học tập.
 - Hỏi khác ngôn ngữ tài liệu + chế độ tìm kiếm: dịch câu hỏi (1 lần gọi AI nhỏ, có nhớ), tìm bằng cả hai câu;
   lỗi / quá giờ -> tìm bằng câu gốc. Provider giả, KHÔNG gọi API thật.
@@ -419,3 +419,72 @@ def test_autotitle_language_follows_fixed_setting():
 
     assert "tiếng Pháp (français)" in system_prompt("fr") and "{language}" not in system_prompt("fr")
     assert "cùng ngôn ngữ với tài liệu" in system_prompt("auto") and "cùng ngôn ngữ với tài liệu" in system_prompt()
+
+
+# ------------------------------------------------------------------ tiếng Trung / tiếng Tây Ban Nha (1.9.8)
+
+ZH_QUESTION = "国王为什么要迁都？"
+ES_QUESTION = "¿Por qué el rey trasladó la capital?"
+
+def test_chinese_and_spanish_language_units():
+    zh = language_block("zh")
+    assert "tiếng Trung giản thể (简体中文)" in zh and "请用简体中文撰写完整的回答。" in zh and "<followups>" in zh
+    es = language_block("es")
+    assert "tiếng Tây Ban Nha (español)" in es and "Escribe toda la respuesta en español." in es
+    assert "tiếng Trung giản thể (简体中文) (ngôn ngữ của câu hỏi)" in language_reminder("auto", "zh")
+    assert "Escribe toda la respuesta en español." in language_reminder("auto", "es")
+    fixed = language_reminder("zh", "es")
+    assert "bắt buộc" in fixed and "简体中文" in fixed and "español" not in fixed
+    # Chỉ dẫn riêng không đổi được ngôn ngữ đã cố định (zh / es như vi / en / fr).
+    for lang in ("zh", "es"):
+        block = style_block("custom", "default", "Trả lời bằng tiếng Việt.", lang)
+        assert "riêng NGÔN NGỮ TRẢ LỜI thì luôn theo thiết lập" in block and "ngôn ngữ trả lời đã cố định" in block
+    assert "hỏi tiếng Trung thì tiếng Trung giản thể" in SYSTEM_PROMPT and "tiếng Tây Ban Nha" in SYSTEM_PROMPT
+    assert chat_service.question_language(ZH_QUESTION, []) == "zh"
+    assert chat_service.question_language(ES_QUESTION, []) == "es"
+    history = [ChatMessage("user", "第三章讲了什么？"), ChatMessage("assistant", "...")]
+    assert chat_service.question_language("ok", history) == "zh"
+    # Dịch câu hỏi: zh / es là ngôn ngữ dịch được (cả chiều đi lẫn chiều về).
+    assert translate_mod.needs_translation("zh", "vi") and translate_mod.needs_translation("es", "en")
+    assert translate_mod.needs_translation("vi", "zh") and not translate_mod.needs_translation("es", "es")
+    assert translate_mod.clean("翻译：国王为什么迁都？", "Why?") == "国王为什么迁都？"
+    assert translate_mod.clean("Traducción: ¿Por qué?", "Why?") == "¿Por qué?"
+
+def test_chinese_and_spanish_answers_in_chat(client, lang_fake, nb):  # noqa: F811
+    nid, _ = nb
+    chat(client, nid, question="吴权在哪里打败了南汉军队？")
+    zh_call = lang_fake.calls[-1]
+    chat(client, nid, question="¿Dónde derrotó Ngo Quyen al ejército de los Han del Sur?")
+    es_call = lang_fake.calls[-1]
+    assert zh_call["system"] == es_call["system"]                 # Mặc định: system prompt không đổi (cache)
+    assert "tiếng Trung giản thể (简体中文) (ngôn ngữ của câu hỏi)" in _question_part(zh_call)
+    assert "tiếng Tây Ban Nha (español) (ngôn ngữ của câu hỏi)" in _question_part(es_call)
+    _set_lang(client, nid, "es")
+    chat(client, nid, question="吴权是谁？")
+    call = lang_fake.calls[-1]
+    assert call["system"].endswith(language_block("es"))
+    part = _question_part(call)
+    assert "NGÔN NGỮ TRẢ LỜI (bắt buộc, người dùng đã cố định): tiếng Tây Ban Nha (español)" in part
+    _set_lang(client, nid, "zh")
+    chat(client, nid, question="Who is Ngo Quyen?")
+    assert lang_fake.calls[-1]["system"].endswith(language_block("zh"))
+
+@pytest.mark.parametrize("question", [ZH_QUESTION, ES_QUESTION])
+def test_chinese_and_spanish_questions_are_translated_for_search(client, lang_fake, big_nb, question):
+    r, events = chat(client, big_nb, question=question)
+    assert r.status_code == 200
+    start = dict(events)["start"]
+    assert start["retrieval"]["mode"] == "search" and start["retrieval"]["translated_query"] == TRANSLATION
+    tcall = lang_fake.translate_calls[-1]
+    assert "tiếng Việt" in tcall["system"] and tcall["messages"][-1].content == f"<question>\n{question}\n</question>"
+    assert "dời đô" in lang_fake.calls[-1]["messages"][-1].text
+
+def test_autotitle_and_followups_in_chinese_and_spanish():
+    from app.chat.followups import parse_questions
+    from app.services.autotitle import _clean_generated_title, system_prompt
+
+    assert "tiếng Trung giản thể (简体中文)" in system_prompt("zh") and "tiếng Tây Ban Nha (español)" in system_prompt("es")
+    assert "tiếng Trung thì tiếng Trung giản thể" in system_prompt("auto")
+    assert _clean_generated_title("标题：《红楼梦》人物关系研究。") == "《红楼梦》人物关系研究"
+    assert _clean_generated_title("Título: La Revolución francesa") == "La Revolución francesa"
+    assert parse_questions("1、原因？\n2. 谁是主角？\n- ¿Qué pasa después?") == ["原因？", "谁是主角？", "¿Qué pasa después?"]

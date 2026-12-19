@@ -37,16 +37,22 @@ def main() -> int:
     ap.add_argument("--show-misses", action="store_true")
     args = ap.parse_args()
 
-    if "app.config" in sys.modules:
+    if any(m == "app" or m.startswith("app.") for m in sys.modules):
         # app đã đọc DATA_DIR thật: chạy tiếp sẽ ghi notebook thử vào database thật.
         raise SystemExit("app đã được import trước khi đặt DATA_DIR tạm - không chạy.")
     tmp = tempfile.mkdtemp(prefix="rb-eval-enfr-")
     os.environ["DATA_DIR"] = tmp
+    os.environ["ENV_FILE"] = os.path.join(tmp, "eval.env")  # không đọc / ghi backend/.env thật
     os.environ["EMBEDDING_PROVIDER"] = "off"
 
     import corpus_multilang as C  # noqa: PLC0415
 
     from app import db  # noqa: PLC0415
+    from app.config import settings  # noqa: PLC0415
+
+    if Path(tmp).resolve() not in Path(settings.db_path).resolve().parents:
+        raise SystemExit(f"database không nằm trong thư mục tạm ({settings.db_path}) - không chạy.")
+
     from app.retrieval import focus  # noqa: PLC0415
     from app.retrieval.base import Scope  # noqa: PLC0415
     from app.retrieval.lexical import LexicalRetriever  # noqa: PLC0415

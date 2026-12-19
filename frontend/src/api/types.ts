@@ -1,6 +1,6 @@
 // Kiểu dữ liệu khớp với backend/app/schemas.py
 
-export type AnswerLang = "auto" | "vi" | "en" | "fr";
+export type AnswerLang = "auto" | "vi" | "en" | "fr" | "zh" | "es";
 
 export interface Notebook {
   id: string;
@@ -782,8 +782,8 @@ export interface StudioOptions {
   tts_model?: string | null;
 }
 
-/** Ngôn ngữ kết quả Studio (vi / en / fr). */
-export type StudioLangCode = "vi" | "en" | "fr";
+/** Ngôn ngữ kết quả Studio (vi / en / fr / zh / es). */
+export type StudioLangCode = "vi" | "en" | "fr" | "zh" | "es";
 
 /** GET /notebooks/{id}/studio/lang: ngôn ngữ kết quả Studio khi không nhập mô tả + tên hai người dẫn podcast. */
 export interface StudioLang {

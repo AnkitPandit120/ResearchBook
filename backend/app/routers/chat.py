@@ -19,6 +19,7 @@ from ..config import settings
 from ..db import connect, get_db
 from ..i18n import tr
 from ..services import budget
+from ..services.langdetect import ANSWER_LANGS
 from ..providers.base import _Abort
 from ..providers.model_info import ModelInfo
 from ..providers.registry import ModelError, ModelRegistry, get_registry
@@ -394,7 +395,7 @@ def _translator(registry: ModelRegistry, info: ModelInfo, provider):
 
 def _answer_lang(nb: sqlite3.Row) -> str:
     value = nb["answer_lang"] if "answer_lang" in nb.keys() else None
-    return value if value in ("auto", "vi", "en", "fr") else "auto"
+    return value if value in ANSWER_LANGS else "auto"
 
 
 def _style_extra(nb: sqlite3.Row) -> str:

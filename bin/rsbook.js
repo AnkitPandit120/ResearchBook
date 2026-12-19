@@ -183,6 +183,10 @@ const dim = c("2");
 const green = c("32");
 const red = c("31");
 const yellow = c("33");
+// Menu ẩn con trỏ; thoát kiểu nào cũng phải hiện lại để cửa sổ lệnh dùng tiếp bình thường.
+process.on("exit", () => {
+  if (TTY) process.stdout.write("\x1b[?25h");
+});
 
 // Màn hình tương tác: mọi dòng in ra TRƯỚC giao diện chính (logo lúc chờ, tiến trình cài lần đầu, thông báo khởi động)
 // là tạm - đếm lại để xoá đi khi máy chủ sẵn sàng, chỉ còn khung logo + Server + menu.
@@ -837,16 +841,27 @@ class Menu {
 
   /** Các dòng menu sẽ in (không gồm khung logo); tách riêng để kiểm tra được mà không cần terminal thật. */
   frame() {
-    const row = (on, text) => (on ? `  ${copper("❯")} ${bold(text)}` : `    ${text}`);
+    // Dòng đang chọn: thanh nền màu đồng (màu logo), chữ đậm; mọi thanh dài bằng nhau cho gọn.
+    const rows = (entries, current) => {
+      const width = Math.max(...entries.map((e) => displayWidth(` ❯ ${e.text}${e.tail ? "  " + e.tail : ""} `)));
+      return entries.map((e, i) => {
+        if (i !== current || !TTY) {
+          const mark = i === current ? "❯" : " ";
+          return `   ${mark} ${e.text}${e.tail ? `  ${dim(e.tail)}` : ""}`; // thẳng cột với chữ trong thanh màu
+        }
+        const text = padEndW(` ❯ ${e.text}${e.tail ? "  " + e.tail : ""} `, width);
+        return `  \x1b[48;2;202;122;94m\x1b[38;2;24;16;12m\x1b[1m${text}\x1b[0m`;
+      });
+    };
     if (this.mode === "lang") {
       return [
         `  ${bold(langLabel())}`,
-        ...LANGS.map((l, i) => row(i === this.langIndex, l.name) + (l.code === LANG ? `  ${green("✓")}` : "")),
+        ...rows(LANGS.map((l) => ({ text: l.name, tail: l.code === LANG ? "✓" : "" })), this.langIndex),
         "",
         `  ${dim(t("↑/↓ chọn · Enter xác nhận · Esc quay lại"))}`,
       ];
     }
-    const out = this.items().map((it, i) => row(i === this.index, it.label) + (it.hint ? `  ${dim(it.hint)}` : ""));
+    const out = rows(this.items().map((it) => ({ text: it.label, tail: it.hint || "" })), this.index);
     if (this.note) out.push("", `  ${this.note}`);
     out.push("", `  ${dim(t("↑/↓ chọn · Enter xác nhận · Ctrl+C tắt"))}`);
     return out;
@@ -861,6 +876,7 @@ class Menu {
     process.stdin.setRawMode(true);
     process.stdin.resume();
     process.stdin.on("keypress", this.onKey);
+    if (TTY) process.stdout.write("\x1b[?25l"); // ẩn con trỏ nhấp nháy khi đang ở menu
     this.render();
   }
 
@@ -869,6 +885,7 @@ class Menu {
     process.stdin.off("keypress", this.onKey);
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
     process.stdin.pause();
+    if (TTY) process.stdout.write("\x1b[?25h");
     this.info = null;
   }
 
@@ -878,10 +895,13 @@ class Menu {
     this.lines = 0;
   }
 
+  /** Vẽ menu bằng MỘT lần ghi, đè lên các dòng cũ (không xoá trắng trước) nên chuyển mục không bị chớp. */
   render() {
-    this.erase();
     const out = this.frame();
-    process.stdout.write(out.join("\n") + "\n");
+    let buf = this.lines ? `\x1b[${this.lines}A` : "";
+    for (const l of out) buf += `\r${l}\x1b[K\n`;
+    buf += "\x1b[0J"; // menu mới ngắn hơn menu cũ: xoá phần thừa bên dưới
+    process.stdout.write(buf);
     this.lines = rowsOf(out);
   }
 

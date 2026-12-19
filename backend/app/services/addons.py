@@ -66,9 +66,10 @@ ADDONS: tuple[Addon, ...] = (
           N_("AI hiểu nghĩa câu hỏi ngay trên máy với tài liệu tiếng Việt, tiếng Anh và tiếng Pháp: miễn phí, không cần "
              "API key, tài liệu không rời khỏi máy. Bản nhẹ, đủ cho hầu hết tài liệu."),
           "requirements-embed.txt", EMBED_MODULES, 70, 150, variant="vien"),
-    Addon("local-embed-multi", N_("Bộ đọc hiểu chạy trên máy · Đa ngôn ngữ"),
-          N_("Như bộ Cơ bản nhưng đọc hiểu cả tài liệu tiếng Trung, Nhật, Hàn, Nga, Đức, Ả Rập… kể cả khi bạn hỏi "
-             "bằng ngôn ngữ khác. Chỉ cần một trong hai bộ."),
+    Addon("local-embed-multi", N_("Bộ đọc hiểu chạy trên máy · Nâng cao"),
+          N_("Như bộ Cơ bản nhưng đọc hiểu cả tài liệu tiếng Trung, Tây Ban Nha, Nhật, Hàn, Nga, Đức, Ả Rập… kể cả khi "
+             "bạn hỏi bằng ngôn ngữ khác. Nên cài nếu tài liệu của bạn có tiếng Trung hoặc tiếng Tây Ban Nha. Chỉ cần "
+             "một trong hai bộ."),
           "requirements-embed.txt", EMBED_MODULES, 110, 215, variant="multi"),
 )
 
@@ -418,7 +419,7 @@ def _hint(addon: Addon, foreign: list[dict], states: dict[str, bool]) -> str | N
         if states[addon.id]:
             return _update_hint(addon.variant)
         if foreign:
-            return tr("Một số tài liệu có {lang}: nên dùng bộ Đa ngôn ngữ.", lang=tr(foreign[0]["lang"]))
+            return tr("Một số tài liệu có {lang}: nên dùng bộ Nâng cao.", lang=tr(foreign[0]["lang"]))
     return None
 
 

@@ -271,8 +271,8 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
         from ..services.doclang import foreign_sources
 
         foreign = foreign_sources(conn, notebook_id)
-        if foreign:  # bộ Việt–Anh–Pháp đọc loại tài liệu này kém hơn: gợi ý bộ đa ngôn ngữ
-            local_hint = tr("Sổ tay có tài liệu {lang}: cài bộ đọc hiểu Đa ngôn ngữ ở Cài đặt → Bộ cài "
+        if foreign:  # bộ Việt–Anh–Pháp đọc loại tài liệu này kém hơn: gợi ý bộ Nâng cao
+            local_hint = tr("Sổ tay có tài liệu {lang}: cài bộ đọc hiểu Nâng cao ở Cài đặt → Bộ cài "
                             "để AI hiểu tốt hơn.", lang=tr(foreign[0]["lang"]))
     out = []
     for spec in option_specs(nb.chosen, default):

@@ -99,7 +99,7 @@ rsbook
 ### 🔎 关键词 + 语义搜索（RAG）
 
 - 在向 AI 发送任何内容之前，先找出相关段落：关键词搜索（BM25）能处理英语、法语和越南语中的声调符号、拼写错误、单复数和缩写。
-- 即使用词不同，语义搜索也能找到正确的段落。可使用本地阅读器免费离线运行：[基础版](https://www.npmjs.com/package/researchbook-e5-vien)（英语、越南语、法语）或 [多语言版](https://www.npmjs.com/package/researchbook-e5-multi)（增加中文、日语、韩语、俄语等），也可使用 Gemini、OpenAI、Voyage AI、Cohere 或 Jina AI 的嵌入。
+- 即使用词不同，语义搜索也能找到正确的段落。可使用本地阅读器免费离线运行：[基础版](https://www.npmjs.com/package/researchbook-e5-vien)（英语、越南语、法语）或 [高级版](https://www.npmjs.com/package/researchbook-e5-multi)（增加中文、西班牙语、日语、韩语、俄语等；有中文或西班牙语文档时建议使用），也可使用 Gemini、OpenAI、Voyage AI、Cohere 或 Jina AI 的嵌入。
 - 小型笔记本会整体发送；大型笔记本会自动切换为搜索。
 
 ### 🎓 Studio
@@ -217,7 +217,7 @@ docker run -d --name researchbook --restart unless-stopped \
 
 **可以离线使用吗？** 阅读、整理和本地搜索都可以离线使用。回答和 Studio 需要你配置的 AI 提供商（或通过 OpenAI 兼容网关接入的本地模型）。
 
-**支持哪些语言？** 界面支持英语、越南语、法语、中文和西班牙语。AI 可用英语、越南语或法语回答；多语言阅读器可以搜索更多语言的文档。
+**支持哪些语言？** 界面支持英语、越南语、法语、中文和西班牙语。AI 可用这五种语言回答（或按提问语言回答）；高级版阅读器可以搜索更多语言的文档。
 
 **我的助手能读取受密码保护的笔记本吗？** 不能。这些笔记本只能在网页应用中使用。
 

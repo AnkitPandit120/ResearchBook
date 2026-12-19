@@ -276,10 +276,16 @@ export function DescriptionDialog({ nb, onClose }: { nb: Notebook; onClose: () =
 // ------------------------------------------------------------------ ngôn ngữ trả lời
 
 export const ANSWER_LANGS: { key: AnswerLang; label: string; hint: string }[] = [
-  { key: "auto", label: N("Mặc định"), hint: N("Hỏi bằng tiếng nào, AI trả lời bằng tiếng đó (Việt, Anh hoặc Pháp).") },
+  { key: "auto", label: N("Mặc định"), hint: N("Hỏi bằng tiếng nào, AI trả lời bằng tiếng đó.") },
   { key: "vi", label: N("Tiếng Việt"), hint: N("AI luôn trả lời bằng tiếng Việt, dù bạn hỏi bằng tiếng nào.") },
   { key: "en", label: N("Tiếng Anh"), hint: N("AI luôn trả lời bằng tiếng Anh, dù bạn hỏi bằng tiếng nào.") },
   { key: "fr", label: N("Tiếng Pháp"), hint: N("AI luôn trả lời bằng tiếng Pháp, dù bạn hỏi bằng tiếng nào.") },
+  { key: "zh", label: N("Tiếng Trung"), hint: N("AI luôn trả lời bằng tiếng Trung (giản thể), dù bạn hỏi bằng tiếng nào.") },
+  {
+    key: "es",
+    label: N("Tiếng Tây Ban Nha"),
+    hint: N("AI luôn trả lời bằng tiếng Tây Ban Nha, dù bạn hỏi bằng tiếng nào."),
+  },
 ];
 
 /** Biểu tượng của một lựa chọn: cờ cho ngôn ngữ cố định, biểu tượng "dịch" cho Mặc định. */

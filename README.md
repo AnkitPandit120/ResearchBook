@@ -99,7 +99,7 @@ Click `[1]`, `[2]` in the answer to read the original passages. The interface is
 ### 🔎 Keyword + semantic search (RAG)
 
 - Passages are found before anything is sent to the AI: keyword search (BM25) handles accents, typos, plurals and abbreviations in English, French and Vietnamese.
-- Semantic search finds the right passage even when the words differ. Run it free and offline with the on-device reader: [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (English, Vietnamese, French) or [Multilingual](https://www.npmjs.com/package/researchbook-e5-multi) (adds Chinese, Japanese, Korean, Russian…), or use Gemini, OpenAI, Voyage AI, Cohere or Jina AI embeddings.
+- Semantic search finds the right passage even when the words differ. Run it free and offline with the on-device reader: [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (English, Vietnamese, French) or [Advanced](https://www.npmjs.com/package/researchbook-e5-multi) (adds Chinese, Spanish, Japanese, Korean, Russian…; recommended for Chinese or Spanish documents), or use Gemini, OpenAI, Voyage AI, Cohere or Jina AI embeddings.
 - Small notebooks are sent whole; large ones switch to search automatically.
 
 ### 🎓 Studio
@@ -217,7 +217,7 @@ Open `http://127.0.0.1:8000`. Everything (notebooks, notes, API keys, backups, o
 
 **Does it work offline?** Reading, organising and on-device search work offline. Answers and Studio need the AI provider you configured (or a local model behind an OpenAI compatible gateway).
 
-**Which languages?** The interface supports English, Vietnamese, French, Chinese and Spanish. AI answers in English, Vietnamese or French; the Multilingual reader searches documents in many more languages.
+**Which languages?** The interface supports English, Vietnamese, French, Chinese and Spanish. AI answers in all five (or in the language of your question); the Advanced reader searches documents in many more languages.
 
 **Can my assistant read password-protected notebooks?** No. Those notebooks are only available in the web app.
 

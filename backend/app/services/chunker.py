@@ -29,7 +29,9 @@ OVERLAP_TOKENS = 80
 HEADING_FLUSH_TOKENS = 150
 
 _PARAGRAPH = re.compile(r"[^\n]+(?:\n[^\n]+)*")
-_SENTENCE_END = re.compile(r"[.!?…]+[\"'”’»)\]]*\s+|\n")
+# Dấu câu toàn khổ (tiếng Trung / Nhật: 。！？；) kết thúc câu mà không cần khoảng trắng phía sau.
+_SENTENCE_END = re.compile(r"[.!?…]+[\"'”’»)\]]*\s+|[。！？；]+[”’」』）》]*|\n")
+_HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7a3]")
 _HEADING = re.compile(r"^(#{1,6})\s+(.+)$")
 _WORD = re.compile(r"\S+")
 
@@ -39,7 +41,9 @@ def estimate_tokens(text: str) -> int:
     if not text:
         return 0
     words = len(text.split())
-    return max(1, math.ceil(max(len(text) / 4, words * 1.3)))
+    # Chữ Hán / kana / Hangul: mỗi chữ ~1 token (văn bản không có dấu cách nên đếm theo từ sẽ thiếu nhiều).
+    cjk = len(_HAN.findall(text))
+    return max(1, math.ceil(max(len(text) / 4, words * 1.3, cjk * 1.1 + (len(text) - cjk) / 4)))
 
 
 @dataclass

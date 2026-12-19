@@ -72,3 +72,55 @@ def test_migrate_is_idempotent(tmp_path):
     db = tmp_path / "x.db"
     v = migrate(db)
     assert migrate(db) == v
+
+
+def test_migration_024_answer_lang_zh_es_keeps_notebooks(tmp_path):
+    """024 dựng lại bảng notebooks (CHECK answer_lang thêm zh / es): giữ mọi cột, dữ liệu con, khoá ngoại."""
+    db = tmp_path / "v23.db"
+    assert migrate(db, target=23) == 23
+    c = connect(db)
+    with c:
+        c.execute("INSERT INTO notebooks (id, title, created_at, updated_at, chat_style, chat_length, password_hash,"
+                  " embedding, pinned_at, answer_lang, title_locked) VALUES ('nb', 'Sổ', 't1', 't2', 'custom',"
+                  " 'adaptive', 'h', 'local:e5', 'p', 'fr', 1)")
+        c.execute("INSERT INTO sources (id, notebook_id, type, title, status, enabled, created_at, updated_at,"
+                  " doc_lang) VALUES ('s1', 'nb', 'text', 'A', 'ready', 1, 't', 't', '')")
+        c.execute("INSERT INTO sources (id, notebook_id, type, title, status, enabled, created_at, updated_at,"
+                  " doc_lang) VALUES ('s2', 'nb', 'text', 'B', 'ready', 1, 't', 't', 'vi')")
+        c.execute("INSERT INTO messages (id, notebook_id, role, content, created_at) VALUES ('m1', 'nb', 'user', 'x', 't')")
+        c.execute("INSERT INTO notes (id, notebook_id, title, content, created_at, updated_at)"
+                  " VALUES ('n1', 'nb', 'N', 'x', 't', 't')")
+    cols_before = [r[1] for r in c.execute("PRAGMA table_info(notebooks)")]
+    c.close()
+
+    assert migrate(db) >= 24
+    c = connect(db)
+    try:
+        assert [r[1] for r in c.execute("PRAGMA table_info(notebooks)")] == cols_before
+        row = c.execute("SELECT title, chat_style, chat_length, password_hash, embedding, pinned_at, answer_lang,"
+                        " title_locked, created_at, updated_at FROM notebooks").fetchone()
+        assert tuple(row) == ("Sổ", "custom", "adaptive", "h", "local:e5", "p", "fr", 1, "t1", "t2")
+        # Nguồn trước đây "ngôn ngữ khác" ('') được đoán lại (NULL = tính bù); nguồn đã rõ giữ nguyên.
+        assert dict(c.execute("SELECT id, doc_lang FROM sources").fetchall()) == {"s1": None, "s2": "vi"}
+        assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        with c:
+            c.execute("UPDATE notebooks SET answer_lang = 'zh'")
+            c.execute("UPDATE notebooks SET answer_lang = 'es'")
+        for bad in ("pt", "de"):
+            try:
+                with c:
+                    c.execute("UPDATE notebooks SET answer_lang = ?", (bad,))
+                raise AssertionError("CHECK answer_lang phải chặn ngôn ngữ lạ")
+            except sqlite3.IntegrityError:
+                pass
+        # Mặc định khi tạo mới vẫn là 'auto'; xoá notebook vẫn xoá dây chuyền.
+        with c:
+            c.execute("INSERT INTO notebooks (id, title, created_at, updated_at) VALUES ('nb2', 'M', 't', 't')")
+        assert c.execute("SELECT answer_lang FROM notebooks WHERE id = 'nb2'").fetchone()[0] == "auto"
+        with c:
+            c.execute("DELETE FROM notebooks WHERE id = 'nb'")
+        for table in ("sources", "messages", "notes"):
+            assert c.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
+    finally:
+        c.close()

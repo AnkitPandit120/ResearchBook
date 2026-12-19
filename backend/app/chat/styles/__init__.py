@@ -22,6 +22,8 @@ import re
 import unicodedata
 from pathlib import Path
 
+from ...services.langdetect import LANGS
+
 STYLES =("default", "learning", "custom")
 LENGTHS = ("short", "default", "long", "adaptive")
 # Chỉ dẫn tuỳ chỉnh: tối đa 10.000 TỪ (đếm theo khoảng trắng, như Word). Trần ký tự chỉ để chặn
@@ -147,11 +149,11 @@ def style_block(style: str | None, length: str | None, custom_prompt: str | None
                 answer_lang: str | None = None) -> str:
     """Phần thêm vào cuối system prompt cho phong cách + độ dài đã chọn ("" = không thêm gì).
 
-    answer_lang: "Ngôn ngữ trả lời" của notebook. Cố định (vi / en / fr) thì chỉ dẫn riêng KHÔNG được đổi ngôn ngữ
+    answer_lang: "Ngôn ngữ trả lời" của notebook. Cố định (vi / en / fr / zh / es) thì chỉ dẫn riêng KHÔNG được đổi ngôn ngữ
     (thiết lập ngôn ngữ thắng); "auto" thì chỉ dẫn riêng dặn rõ ngôn ngữ nào được theo ngôn ngữ đó."""
     length = length if length in LENGTHS else "default"
     custom = custom_prompt.strip() if style == "custom" and custom_prompt and custom_prompt.strip() else ""
-    lang_fixed = answer_lang in ("vi", "en", "fr")
+    lang_fixed = answer_lang in LANGS
     parts: list[str] = []
     if style == "learning":
         guide = learning_guide()

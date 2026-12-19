@@ -249,7 +249,7 @@ def active_variant() -> str | None:
 def label(variant: str | None = None) -> str:
     v = variant or active_variant()
     return tr({"vien": N_("E5 Small · Cơ bản (chạy trên máy)"),
-               "multi": N_("E5 Small · đa ngôn ngữ (chạy trên máy)")}.get(v or "", LABEL))
+               "multi": N_("E5 Small · Nâng cao (chạy trên máy)")}.get(v or "", LABEL))
 
 
 def model_dir() -> Path:

@@ -48,7 +48,8 @@ export function parseQuiz(markdown: string): QuizQuestion[] {
       if (!line) continue;
       // Dòng đầu tiên luôn là nội dung câu hỏi (kể cả khi mở đầu bằng "Giải thích…", "Explanation…").
       const first = mode === "q" && !qLines.length;
-      const opt = line.match(/^(?:[-*]\s*)?\*{0,2}([ABCD])\*{0,2}\s*[.)\]:]\s*(.+)$/);
+      // Tiếng Trung có thể viết "A．" / "A、" / "A：" (dấu toàn khổ).
+      const opt = line.match(/^(?:[-*]\s*)?\*{0,2}([ABCD])\*{0,2}\s*[.)\]:．、：）]\s*(.+)$/);
       const ans = first ? null : line.match(QUIZ_ANSWER);
       const exp = first ? null : line.match(QUIZ_EXPLAIN);
       if (ans) {

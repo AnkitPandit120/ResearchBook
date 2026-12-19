@@ -348,7 +348,7 @@ async def synthesize_audio(notebook_id: str, note_id: str, script: str, style: s
     Trả về (đường dẫn, meta âm thanh, tiền đọc giọng). Chi phí đọc giọng ghi riêng vào nhật ký chi phí.
     lang: ngôn ngữ kịch bản (tên người dẫn, chỉ dẫn giọng đọc); None -> đoán theo tên người dẫn trong kịch bản."""
     lang = out_lang(lang) if lang else audio_mod.script_lang(script)
-    groups = audio_mod.batches(audio_mod.parse_turns(script, style))
+    groups = audio_mod.batches(audio_mod.parse_turns(script, style), audio_mod.call_limit(lang))
     if not groups:
         raise StudioError("empty_script", tr("Kịch bản trống, chưa có gì để đọc."))
     if progress:

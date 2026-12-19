@@ -99,7 +99,7 @@ Cliquez sur `[1]`, `[2]` dans la réponse pour lire les passages d'origine. L'in
 ### 🔎 Recherche par mots-clés + sémantique (RAG)
 
 - Les passages sont trouvés avant tout envoi à l'IA : la recherche par mots-clés (BM25) gère les accents, les fautes de frappe, les pluriels et les abréviations en anglais, en français et en vietnamien.
-- La recherche sémantique trouve le bon passage même quand les mots diffèrent. Utilisez-la gratuitement et hors ligne avec le lecteur local : [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (anglais, vietnamien, français) ou [Multilingual](https://www.npmjs.com/package/researchbook-e5-multi) (ajoute le chinois, le japonais, le coréen, le russe…), ou bien les embeddings de Gemini, OpenAI, Voyage AI, Cohere ou Jina AI.
+- La recherche sémantique trouve le bon passage même quand les mots diffèrent. Utilisez-la gratuitement et hors ligne avec le lecteur local : [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (anglais, vietnamien, français) ou [Avancé](https://www.npmjs.com/package/researchbook-e5-multi) (ajoute le chinois, l'espagnol, le japonais, le coréen, le russe… ; conseillé pour des documents en chinois ou en espagnol), ou bien les embeddings de Gemini, OpenAI, Voyage AI, Cohere ou Jina AI.
 - Les petits notebooks sont envoyés en entier ; les plus volumineux passent automatiquement à la recherche.
 
 ### 🎓 Studio
@@ -217,7 +217,7 @@ Ouvrez `http://127.0.0.1:8000`. Tout (notebooks, notes, clés API, sauvegardes, 
 
 **Est-ce que ça marche hors ligne ?** La lecture, l'organisation et la recherche locale fonctionnent hors ligne. Les réponses et le Studio nécessitent le fournisseur d'IA que vous avez configuré (ou un modèle local derrière une passerelle compatible OpenAI).
 
-**Quelles langues ?** L'interface est disponible en anglais, vietnamien, français, chinois et espagnol. L'IA répond en anglais, en vietnamien ou en français ; le lecteur Multilingual cherche dans des documents en bien d'autres langues.
+**Quelles langues ?** L'interface est disponible en anglais, vietnamien, français, chinois et espagnol. L'IA répond dans ces cinq langues (ou dans celle de votre question) ; le lecteur Avancé cherche dans des documents en bien d'autres langues.
 
 **Mon assistant peut-il lire les notebooks protégés par mot de passe ?** Non. Ces notebooks ne sont accessibles que dans l'application web.
 

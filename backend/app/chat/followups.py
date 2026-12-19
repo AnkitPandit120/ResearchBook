@@ -22,7 +22,9 @@ CLOSE = "</followups>"
 MAX_SUGGESTIONS = 3
 MAX_CHARS = 200
 
-_BULLET = re.compile(r"^\s*(?:[-*•–]|\d{1,2}[.)])\s*")
+_BULLET = re.compile(r"^\s*(?:[-*•–]|\d{1,2}[.)、．])\s*")
+# Câu tiếng Trung ngắn hơn nhiều tính theo ký tự ("为什么？" = 4 ký tự): ngưỡng "quá ngắn" thấp hơn.
+_HAN = re.compile(r"[\u3400-\u9fff]")
 _CITE = re.compile(r"\s*\[\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*\]")
 
 
@@ -76,7 +78,7 @@ def parse_questions(block: str) -> list[str]:
     for line in block.splitlines():
         q = _BULLET.sub("", line).strip().strip("\"'“”").strip()
         q = _CITE.sub("", q).strip()
-        if len(q) < 4 or q.startswith("<"):
+        if len(q) < (3 if _HAN.search(q) else 4) or q.startswith("<"):
             continue
         if len(q) > MAX_CHARS:
             q = q[:MAX_CHARS].rsplit(" ", 1)[0] + "…"

@@ -73,7 +73,8 @@ class Notebook(BaseModel):
     pinned: bool = False              # đã ghim: đứng đầu danh sách
     locked: bool = False              # có mật khẩu và request chưa kèm vé mở khoá hợp lệ
     source_count: int = 0             # 0 khi notebook đang khoá (không lộ nội dung)
-    # Ngôn ngữ trả lời (menu Tuỳ chỉnh): auto = theo câu hỏi (Việt / Anh / Pháp) | vi | en | fr.
+    # Ngôn ngữ trả lời (menu Tuỳ chỉnh): auto = theo câu hỏi (Việt / Anh / Pháp / Trung / Tây Ban Nha)
+    # | vi | en | fr | zh | es.
     answer_lang: str = "auto"
     created_at: str
     updated_at: str
@@ -87,7 +88,7 @@ class NotebookPin(BaseModel):
 class NotebookAnswerLang(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    answer_lang: str = Field(pattern="^(auto|vi|en|fr)$")
+    answer_lang: str = Field(pattern="^(auto|vi|en|fr|zh|es)$")
 
 
 class NotebookCreated(Notebook):

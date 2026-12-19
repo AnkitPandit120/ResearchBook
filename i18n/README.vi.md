@@ -99,7 +99,7 @@ Bấm `[1]`, `[2]` trong câu trả lời để đọc lại đoạn gốc. Giao
 ### 🔎 Tìm theo từ khoá và ý nghĩa (RAG)
 
 - Các đoạn liên quan được tìm trước khi gửi gì cho AI: tìm từ khoá (BM25) hiểu tiếng Việt có dấu và không dấu, gõ sai chính tả, số ít / số nhiều, viết tắt, cả tiếng Anh và tiếng Pháp.
-- Tìm theo ý nghĩa vẫn ra đúng đoạn dù không trùng chữ (*"kinh đô"* vẫn ra đoạn viết *"thủ đô"*). Chạy miễn phí, không cần mạng với **Bộ cài → Bộ đọc hiểu chạy trên máy**: bản [Cơ bản](https://www.npmjs.com/package/researchbook-e5-vien) (Việt, Anh, Pháp) hoặc [Đa ngôn ngữ](https://www.npmjs.com/package/researchbook-e5-multi) (thêm Trung, Nhật, Hàn, Nga…), hoặc dùng bộ đọc hiểu của Gemini, OpenAI, Voyage AI, Cohere, Jina AI.
+- Tìm theo ý nghĩa vẫn ra đúng đoạn dù không trùng chữ (*"kinh đô"* vẫn ra đoạn viết *"thủ đô"*). Chạy miễn phí, không cần mạng với **Bộ cài → Bộ đọc hiểu chạy trên máy**: bản [Cơ bản](https://www.npmjs.com/package/researchbook-e5-vien) (Việt, Anh, Pháp) hoặc [Nâng cao](https://www.npmjs.com/package/researchbook-e5-multi) (thêm Trung, Tây Ban Nha, Nhật, Hàn, Nga…; nên dùng khi có tài liệu tiếng Trung hoặc Tây Ban Nha), hoặc dùng bộ đọc hiểu của Gemini, OpenAI, Voyage AI, Cohere, Jina AI.
 - Notebook nhỏ được gửi toàn bộ; notebook lớn tự chuyển sang tìm kiếm.
 
 ### 🎓 Studio
@@ -217,7 +217,7 @@ Mở `http://127.0.0.1:8000`. Mọi thứ (notebook, ghi chú, API key, bản sa
 
 **Dùng được khi không có mạng?** Đọc, sắp xếp và tìm kiếm trên máy dùng được. Hỏi đáp và Studio cần hãng AI bạn đã cấu hình (hoặc model chạy trên máy qua cổng tương thích OpenAI).
 
-**Hỗ trợ ngôn ngữ nào?** Giao diện có tiếng Việt, Anh, Pháp, Trung, Tây Ban Nha. AI trả lời bằng tiếng Việt, Anh hoặc Pháp; bộ đọc hiểu Đa ngôn ngữ tìm được tài liệu ở nhiều thứ tiếng hơn.
+**Hỗ trợ ngôn ngữ nào?** Giao diện có tiếng Việt, Anh, Pháp, Trung, Tây Ban Nha. AI trả lời được bằng cả 5 thứ tiếng (hoặc theo ngôn ngữ câu hỏi); bộ đọc hiểu Nâng cao tìm được tài liệu ở nhiều thứ tiếng hơn.
 
 **Trợ lý AI có đọc được notebook có mật khẩu không?** Không. Những notebook đó chỉ mở được trên giao diện web.
 

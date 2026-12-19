@@ -32,7 +32,7 @@ export function AddonsPanel() {
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
           {t(
-            "ResearchBook chỉ cài sẵn phần cần thiết cho nhẹ. Các phần dưới đây là tuỳ chọn: cần thì tải về, không dùng nữa thì gỡ để lấy lại chỗ trống. Bộ đọc hiểu chỉ cần một trong hai: Cơ bản (nhẹ) hoặc Đa ngôn ngữ.",
+            "ResearchBook chỉ cài sẵn phần cần thiết cho nhẹ. Các phần dưới đây là tuỳ chọn: cần thì tải về, không dùng nữa thì gỡ để lấy lại chỗ trống. Bộ đọc hiểu chỉ cần một trong hai: Cơ bản (nhẹ) hoặc Nâng cao.",
           )}
         </p>
       </section>

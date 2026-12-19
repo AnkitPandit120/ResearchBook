@@ -11,10 +11,10 @@ Nguồn dài: "map" - mỗi phần được ghi chú lại (giữ trích dẫn [
 các ghi chú thành kết quả cuối, giữ nguyên số [n]. Vì mọi phần dùng CHUNG một bảng đánh số
 [n] (đánh số toàn cục trước khi chia phần), trích dẫn ở kết quả cuối vẫn trỏ đúng đoạn gốc.
 
-Ngôn ngữ đầu ra (vi / en / fr): theo "Ngôn ngữ trả lời" của notebook, chọn cho mỗi lần chạy ở routers/studio.py
+Ngôn ngữ đầu ra (vi / en / fr / zh / es): theo "Ngôn ngữ trả lời" của notebook, chọn cho mỗi lần chạy ở routers/studio.py
 (cố định -> ngôn ngữ đó; Mặc định -> ngôn ngữ của phần mô tả người dùng nhập, rồi ngôn ngữ chính của tài liệu, rồi
 tiếng Việt). Hướng dẫn cho AI viết bằng tiếng Việt; MỌI chữ sẽ nằm trong kết quả (tiêu đề mục, nhãn định dạng mà
-giao diện đọc như "### Câu 1" / "**Đáp án:**", tên người dẫn podcast, tiêu đề ghi chú) lấy từ WORDS / TITLES theo
+giao diện đọc như "### Câu 1" / "**Đáp án:**" / "### 第 1 题" / "**答案：**", tên người dẫn podcast, tiêu đề ghi chú) lấy từ WORDS / TITLES theo
 ngôn ngữ đầu ra, và cuối mỗi yêu cầu có mục NGÔN NGỮ ĐẦU RA nhắc lại (model rẻ hay "trôi" về ngôn ngữ của hướng
 dẫn hoặc của nguồn nếu chỉ nhắc một lần trong system prompt).
 """
@@ -33,11 +33,11 @@ from ..i18n import N_
 from ..services.langdetect import PROMPT_NAMES
 from .audio import HOST_NAMES
 
-LANGS = ("vi", "en", "fr")
+LANGS = ("vi", "en", "fr", "zh", "es")
 DEFAULT_LANG = "vi"
 
 def out_lang(lang: str | None) -> str:
-    """Ngôn ngữ đầu ra hợp lệ (vi / en / fr); lạ hoặc chưa rõ -> tiếng Việt."""
+    """Ngôn ngữ đầu ra hợp lệ (vi / en / fr / zh / es); lạ hoặc chưa rõ -> tiếng Việt."""
     return lang if lang in LANGS else DEFAULT_LANG
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ class Words:
     """Chữ xuất hiện TRONG kết quả AI viết. Nhãn định dạng (Câu / Đáp án / Giải thích / Thẻ / Hỏi / Đáp) phải khớp bộ
     đọc ở giao diện (frontend/src/components/studio/markers.ts); bộ đọc nhận nhãn của MỌI ngôn ngữ, kể cả nhãn tiếng
     Việt cũ, nên đổi chữ ở đây thì thêm chữ mới vào đó (đừng bỏ chữ cũ: ghi chú đã lưu vẫn dùng)."""
-    colon: str                  # dấu hai chấm sau nhãn (tiếng Pháp có dấu cách trước: " :")
+    colon: str                  # dấu hai chấm sau nhãn (tiếng Pháp có dấu cách trước: " :"; tiếng Trung toàn khổ "：")
     # Tóm tắt nguồn
     key_points: str
     by_source: str
@@ -101,6 +101,19 @@ class Words:
     branch: str
     # Tóm tắt âm thanh: chỗ trống của một lượt lời ({name} = tên người nói)
     says: str
+    # Tiêu đề câu hỏi khi số câu không đứng sau nhãn (tiếng Trung "第 {n} 题"); "" = "<question> {n}".
+    question_fmt: str = ""
+    # Dấu sau tiêu đề câu hỏi: "### Câu 1. …" / "### 第 1 题：…".
+    question_sep: str = "."
+
+    def question_label(self, n: int | str) -> str:
+        """"Câu 3" / "Question 3" / "第 3 题" (không có dấu sau)."""
+        return self.question_fmt.format(n=n) if self.question_fmt else f"{self.question} {n}"
+
+    def question_head(self, n: int | str) -> str:
+        """Tiêu đề câu hỏi trong bài kiểm tra, chưa có "### ": "Câu 3." / "第 3 题：" (dấu toàn khổ không cần cách)."""
+        sep = self.question_sep
+        return f"{self.question_label(n)}{sep}" + ("" if sep and not sep.isascii() else " ")
 
 WORDS: dict[str, Words] = {
     "vi": Words(
@@ -149,6 +162,39 @@ WORDS: dict[str, Words] = {
         root="<sujet central>", branch="<branche>",
         says="<réplique de {name}>",
     ),
+    "zh": Words(
+        colon="：",
+        key_points="要点", by_source="各来源概述",
+        faq_question="<问题>？", faq_answer="<用 1-4 句话回答，附引用 [số]>",
+        timeline_line="**<时间>** — <事件，1-2 句话> [số]", people="主要人物", person_line="<姓名> — <角色>",
+        goals="学习目标", terms="核心概念与术语", term_line="**<术语>**：<简短定义> [số]",
+        review="复习题", answers="参考答案", discussion="讨论题",
+        question="题", question_text="<题目内容>", option="<选项>",
+        answer="答案", answer_text="<一个字母：A、B、C 或 D>",
+        explanation="解析", explanation_text="<1-2 句话，附引用 [số]>",
+        card="卡片", front="问", back="答",
+        front_text="<正面：简短的问题、术语或提示>", back_text="<背面：简短的回答，附引用 [số]>",
+        root="<中心主题>", branch="<分支>",
+        says="<{name}的台词>",
+        question_fmt="第 {n} 题", question_sep="：",
+    ),
+    "es": Words(
+        colon=":",
+        key_points="Ideas clave", by_source="Fuente por fuente",
+        faq_question="¿<Pregunta>?", faq_answer="<Respuesta en 1 a 4 frases, con citas [số]>",
+        timeline_line="**<fecha>** — <acontecimiento, en 1 o 2 frases> [số]", people="Personajes clave",
+        person_line="<nombre> — <papel>",
+        goals="Objetivos de aprendizaje", terms="Conceptos y términos clave",
+        term_line="**<término>**: <definición breve> [số]",
+        review="Preguntas de repaso", answers="Respuestas sugeridas", discussion="Preguntas para el debate",
+        question="Pregunta", question_text="<enunciado de la pregunta>", option="<opción>",
+        answer="Respuesta", answer_text="<una letra: A, B, C o D>",
+        explanation="Explicación", explanation_text="<1 o 2 frases, con citas [số]>",
+        card="Tarjeta", front="Pregunta", back="Respuesta",
+        front_text="<anverso: pregunta breve, término o pista>", back_text="<reverso: respuesta breve, con citas [số]>",
+        root="<tema central>", branch="<rama>",
+        says="<intervención de {name}>",
+    ),
 }
 
 # Tiêu đề ghi chú lưu trong DB (là NỘI DUNG, theo ngôn ngữ đầu ra - không phải chữ giao diện).
@@ -162,12 +208,21 @@ TITLES: dict[str, dict[str, str]] = {
     "fr": {"summary": "Résumé des sources", "faq": "FAQ", "outline": "Plan thématique", "timeline": "Chronologie",
            "study_guide": "Guide d'étude", "quiz": "Quiz", "mindmap": "Carte mentale",
            "flashcards": "Fiches de révision", "audio": "Résumé audio"},
+    "zh": {"summary": "来源摘要", "faq": "常见问题", "outline": "主题大纲", "timeline": "时间线",
+           "study_guide": "学习指南", "quiz": "测验", "mindmap": "思维导图", "flashcards": "抽认卡",
+           "audio": "音频概览"},
+    "es": {"summary": "Resumen de las fuentes", "faq": "Preguntas frecuentes", "outline": "Índice temático",
+           "timeline": "Cronología", "study_guide": "Guía de estudio", "quiz": "Cuestionario", "mindmap": "Mapa mental",
+           "flashcards": "Tarjetas de estudio", "audio": "Resumen en audio"},
 }
 # Tiêu đề có số câu / số thẻ / số phút.
 COUNTED_TITLES: dict[str, dict[str, str]] = {
     "vi": {"quiz": "Bài kiểm tra {n} câu", "flashcards": "Thẻ ghi nhớ {n} thẻ", "audio": "Tóm tắt âm thanh {n} phút"},
     "en": {"quiz": "{n}-question quiz", "flashcards": "{n} flashcards", "audio": "{n}-minute audio overview"},
     "fr": {"quiz": "Quiz de {n} questions", "flashcards": "{n} fiches de révision", "audio": "Résumé audio de {n} min"},
+    "zh": {"quiz": "{n} 题测验", "flashcards": "{n} 张抽认卡", "audio": "{n} 分钟音频概览"},
+    "es": {"quiz": "Cuestionario de {n} preguntas", "flashcards": "{n} tarjetas de estudio",
+           "audio": "Resumen en audio de {n} min"},
 }
 
 def note_title(task_key: str, lang: str | None, count: int | None = None, minutes: int | None = None,
@@ -189,6 +244,8 @@ def note_title(task_key: str, lang: str | None, count: int | None = None, minute
 _NATIVE_RULE = {
     "en": "Write the entire output in English.",
     "fr": "Rédigez l'intégralité du résultat en français.",
+    "zh": "请用简体中文撰写全部内容。",
+    "es": "Redacta todo el resultado en español.",
 }
 
 def language_rule(lang: str | None, auto: bool = False) -> str:
@@ -370,6 +427,14 @@ FLASH_MIN = 5
 FLASH_MAX = 50
 FLASH_DEFAULT = 20
 AUDIO_WORDS_PER_MINUTE = 150
+# Tiếng Trung không cách từ: đo độ dài kịch bản bằng chữ Hán (như audio.ZH_CHARS_PER_MINUTE).
+AUDIO_ZH_CHARS_PER_MINUTE = 250
+
+def audio_length(minutes: int, lang: str | None) -> str:
+    """Độ dài kịch bản để AI ước lượng: "khoảng 750 từ" / tiếng Trung "khoảng 1250 chữ Hán"."""
+    if out_lang(lang) == "zh":
+        return f"khoảng {minutes * AUDIO_ZH_CHARS_PER_MINUTE} chữ Hán"
+    return f"khoảng {minutes * AUDIO_WORDS_PER_MINUTE} từ"
 
 def flashcard_instructions(count: int, lang: str | None = None) -> str:
     w = WORDS[out_lang(lang)]
@@ -391,7 +456,7 @@ def audio_instructions(minutes: int, style: str, lang: str | None = None) -> str
     lang = out_lang(lang)
     w = WORDS[lang]
     name = PROMPT_NAMES[lang]
-    words = minutes * AUDIO_WORDS_PER_MINUTE
+    length = audio_length(minutes, lang)
     common = (
         "- Văn NÓI tự nhiên để đọc thành tiếng: câu ngắn vừa phải, không danh sách, bảng, tiêu đề, ký hiệu hay "
         "Markdown; viết số, đơn vị, từ viết tắt theo cách đọc khi cần cho dễ nghe.\n"
@@ -402,19 +467,20 @@ def audio_instructions(minutes: int, style: str, lang: str | None = None) -> str
     if style == "dialogue":
         lead, expert = HOST_NAMES[lang]
         return (
-            f"Viết KỊCH BẢN một tập podcast {name} dài khoảng {minutes} phút (khoảng {words} từ) về nội dung "
+            f"Viết KỊCH BẢN một tập podcast {name} dài khoảng {minutes} phút ({length}) về nội dung "
             "các nguồn, dạng trò chuyện giữa hai người dẫn:\n"
             f"- {lead} (nam): dẫn dắt, đặt câu hỏi gợi tò mò, tóm ý cho người nghe.\n"
             f"- {expert} (nữ): giải thích, đưa ví dụ và chi tiết từ nguồn.\n"
             + common +
             "- Hỏi đáp qua lại tự nhiên, có cảm thán ngắn; mỗi lượt lời 1-4 câu.\n"
-            "Định dạng BẮT BUỘC: mỗi lượt lời một dòng, bắt đầu bằng tên người nói và dấu hai chấm, ví dụ:\n"
+            "Định dạng BẮT BUỘC: mỗi lượt lời một dòng, bắt đầu bằng tên người nói (viết đúng như trên) và dấu hai "
+            "chấm, ví dụ:\n"
             f"{lead}: {w.says.format(name=lead)}\n"
             f"{expert}: {w.says.format(name=expert)}\n"
             "Không viết gì khác ngoài các dòng lời thoại."
         )
     return (
-        f"Viết BÀI ĐỌC {name} dài khoảng {minutes} phút (khoảng {words} từ), như một người kể lại, tóm tắt nội "
+        f"Viết BÀI ĐỌC {name} dài khoảng {minutes} phút ({length}), như một người kể lại, tóm tắt nội "
         "dung các nguồn cho người nghe, đi qua các ý chính theo trình tự hợp lý.\n"
         + common +
         "Mỗi đoạn văn 2-5 câu, các đoạn cách nhau một dòng trống. Không viết gì khác ngoài bài đọc."
@@ -431,16 +497,16 @@ def quiz_instructions(count: int, lang: str | None = None) -> str:
         "không lộ liễu. Phân bố đáp án đúng ngẫu nhiên giữa A/B/C/D.\n"
         "- Chỉ hỏi những điều nguồn trả lời được.\n"
         "Định dạng BẮT BUỘC cho từng câu (giao diện đọc định dạng này để chấm điểm; giữ nguyên các nhãn "
-        f"\"### {w.question} <số>.\", \"**{w.answer}{w.colon}**\", \"**{w.explanation}{w.colon}**\" và các chữ cái "
-        "A. B. C. D.):\n"
-        f"### {w.question} 1. {w.question_text}\n"
+        f"\"### {w.question_head('<số>').rstrip()}\", \"**{w.answer}{w.colon}**\", \"**{w.explanation}{w.colon}**\" và "
+        "các chữ cái A. B. C. D.):\n"
+        f"### {w.question_head(1)}{w.question_text}\n"
         f"A. {w.option}\n"
         f"B. {w.option}\n"
         f"C. {w.option}\n"
         f"D. {w.option}\n"
         f"**{w.answer}{w.colon}** {w.answer_text}\n"
         f"**{w.explanation}{w.colon}** {w.explanation_text}\n\n"
-        f"Viết lần lượt từ {w.question} 1 tới {w.question} {count}. Không viết lời mở đầu hay tổng kết."
+        f"Viết lần lượt từ {w.question_label(1)} tới {w.question_label(count)}. Không viết lời mở đầu hay tổng kết."
     )
 
 # Bài kiểm tra từ số câu này trở lên: suy luận "high" (nhiều câu, cần trải đều và không trùng ý).
