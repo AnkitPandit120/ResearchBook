@@ -1,0 +1,12 @@
+services:
+  researchbook:
+    image: ghcr.io/researchbook-team/researchbook:latest
+    container_name: researchbook
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - researchbook-data:/data
+
+volumes:
+  researchbook-data:

@@ -1,0 +1,16 @@
+.git
+.github
+**/node_modules
+**/__pycache__
+**/*.py[cod]
+**/.venv
+**/.models
+**/.env
+frontend/dist
+data
+docs
+packages
+backend/tests
+i18n-parts
+*.tgz
+*.log
