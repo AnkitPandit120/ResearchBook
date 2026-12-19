@@ -83,7 +83,7 @@ jobs:
           curl -sf http://127.0.0.1:8000/api/health | grep -q '"status":"ok"'
           curl -sf http://127.0.0.1:8000/ | grep -qi '<html'
           code=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8000/api/health)
-          test "$code" = "400" -o "$code" = "403"
+          test "$code" = "421"
           nb=$(curl -sf -X POST -H "Content-Type: application/json" -d '{"title":"Docker"}' http://127.0.0.1:8000/api/notebooks)
           echo "$nb" | grep -q '"id"'
           docker restart rb
