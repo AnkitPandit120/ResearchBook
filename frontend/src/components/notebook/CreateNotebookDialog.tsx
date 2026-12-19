@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Loader2, Lock, Shuffle } from "lucide-react";
 import { useCreateNotebook } from "../../api/hooks";
 import { saveToken } from "../../lib/unlock";
-import { vi } from "../../i18n/vi";
+import { t } from "../../i18n";
+import { UNTITLED_NOTEBOOK } from "../../lib/notebookTitle";
 import { EmojiPicker } from "../common/EmojiPicker";
 import { Popover } from "../common/Popover";
 import { Button, Dialog } from "../common/ui";
@@ -32,9 +33,9 @@ export function CreateNotebookDialog({ onClose }: { onClose: () => void }) {
 
   const pwError =
     password && password.trim().length === 0
-      ? "Mật khẩu không được chỉ toàn khoảng trắng."
+      ? t("Mật khẩu không được chỉ toàn khoảng trắng.")
       : password && password.length < MIN_PASSWORD
-        ? `Mật khẩu cần ít nhất ${MIN_PASSWORD} ký tự.`
+        ? t("Mật khẩu cần ít nhất {n} ký tự.", { n: MIN_PASSWORD })
         : null;
 
   const submit = () => {
@@ -42,7 +43,7 @@ export function CreateNotebookDialog({ onClose }: { onClose: () => void }) {
     if (pwError || create.isPending) return;
     create.mutate(
       {
-        title: title.trim() || vi.notebooks.untitled,
+        title: title.trim() || UNTITLED_NOTEBOOK, // tên mặc định máy chủ so khớp (tự đặt tên), không dịch
         emoji,
         description: description.trim() || null,
         password: password || null,
@@ -61,14 +62,14 @@ export function CreateNotebookDialog({ onClose }: { onClose: () => void }) {
     <Dialog
       open
       onClose={() => !create.isPending && onClose()}
-      title="Tạo notebook mới"
+      title={t("Tạo notebook mới")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={create.isPending}>
-            Huỷ
+            {t("Huỷ")}
           </Button>
           <Button variant="primary" type="submit" form="create-notebook" disabled={create.isPending}>
-            {create.isPending && <Loader2 className="size-4 animate-spin" />} Tạo notebook
+            {create.isPending && <Loader2 className="size-4 animate-spin" />} {t("Tạo notebook")}
           </Button>
         </>
       }
@@ -83,24 +84,25 @@ export function CreateNotebookDialog({ onClose }: { onClose: () => void }) {
         className="space-y-4"
       >
         <p className="text-[13px] leading-relaxed text-fg-3">
-          Mọi ô đều không bắt buộc. Bỏ trống thì notebook vẫn được tạo bình thường, tên sẽ tự đặt theo nguồn đầu tiên
-          bạn thêm vào.
+          {t(
+            "Mọi ô đều không bắt buộc. Bỏ trống thì notebook vẫn được tạo bình thường, tên sẽ tự đặt theo nguồn đầu tiên bạn thêm vào.",
+          )}
         </p>
 
         <div className="flex items-end gap-3">
           <div className="space-y-1.5">
-            <span className="block text-[13px] font-medium text-fg">Biểu tượng</span>
+            <span className="block text-[13px] font-medium text-fg">{t("Biểu tượng")}</span>
             <EmojiField value={emoji} onChange={setEmoji} />
           </div>
           <div className="min-w-0 flex-1">
-            <Field label="Tên notebook" htmlFor="nb-title" optional>
+            <Field label={t("Tên notebook")} htmlFor="nb-title" optional>
               <input
                 id="nb-title"
                 autoFocus
                 value={title}
                 maxLength={200}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ví dụ: Ôn thi Kinh tế vĩ mô"
+                placeholder={t("Ví dụ: Ôn thi Kinh tế vĩ mô")}
                 className={`${INPUT_CLASS} h-[42px]`}
               />
             </Field>
@@ -108,10 +110,10 @@ export function CreateNotebookDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <Field
-          label="Mô tả"
+          label={t("Mô tả")}
           htmlFor="nb-description"
           optional
-          hint="Hiện ở đầu khung Trò chuyện - ghi notebook này dùng để làm gì, ví dụ chủ đề, môn học, mục tiêu."
+          hint={t("Hiện ở đầu khung Trò chuyện - ghi notebook này dùng để làm gì, ví dụ chủ đề, môn học, mục tiêu.")}
         >
           <textarea
             id="nb-description"
@@ -119,7 +121,7 @@ export function CreateNotebookDialog({ onClose }: { onClose: () => void }) {
             maxLength={DESCRIPTION_MAX}
             rows={3}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Ví dụ: Tài liệu ôn tập học kỳ 2 - chương Lạm phát và Chính sách tiền tệ."
+            placeholder={t("Ví dụ: Tài liệu ôn tập học kỳ 2 - chương Lạm phát và Chính sách tiền tệ.")}
             className={`${INPUT_CLASS} resize-y py-2.5 leading-relaxed`}
           />
         </Field>
@@ -131,25 +133,25 @@ export function CreateNotebookDialog({ onClose }: { onClose: () => void }) {
             </span>
             <div>
               <p className="text-[13px] font-medium text-fg">
-                Mật khẩu <span className="text-[11.5px] font-normal text-fg-3">(không bắt buộc)</span>
+                {t("Mật khẩu")} <span className="text-[11.5px] font-normal text-fg-3">{t("(không bắt buộc)")}</span>
               </p>
               <p className="text-xs leading-relaxed text-fg-3">
-                Notebook tự khoá mỗi khi bạn rời đi; mở lại phải nhập mật khẩu. Đổi hoặc gỡ được sau trong Tuỳ chỉnh.
+                {t("Notebook tự khoá mỗi khi bạn rời đi; mở lại phải nhập mật khẩu. Đổi hoặc gỡ được sau trong Tuỳ chỉnh.")}
               </p>
             </div>
           </div>
           <Field
-            label="Mật khẩu"
+            label={t("Mật khẩu")}
             htmlFor="nb-password"
             error={tried ? pwError : null}
-            hint={password ? "Hãy nhớ kỹ mật khẩu (bấm biểu tượng con mắt để xem lại): quên thì không mở lại được notebook trên giao diện." : undefined}
+            hint={password ? t("Hãy nhớ kỹ mật khẩu (bấm biểu tượng con mắt để xem lại): quên thì không mở lại được notebook trên giao diện.") : undefined}
           >
             <PasswordInput
               id="nb-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
-              placeholder={`Bỏ trống nếu không cần - ít nhất ${MIN_PASSWORD} ký tự`}
+              placeholder={t("Bỏ trống nếu không cần - ít nhất {n} ký tự", { n: MIN_PASSWORD })}
               aria-invalid={tried && !!pwError}
               aria-describedby={tried && pwError ? "nb-password-error" : undefined}
             />
@@ -180,8 +182,8 @@ function EmojiField({ value, onChange }: { value: string; onChange: (e: string) 
             onClick={toggle}
             aria-haspopup="dialog"
             aria-expanded={open}
-            aria-label={`Chọn biểu tượng (hiện tại: ${value})`}
-            title="Chọn biểu tượng"
+            aria-label={t("Chọn biểu tượng (hiện tại: {value})", { value })}
+            title={t("Chọn biểu tượng")}
             className={`font-emoji flex size-[42px] cursor-pointer items-center justify-center rounded-xl border border-line-strong/75 bg-surface text-[22px] leading-none transition hover:bg-subtle ${
               open ? "border-accent ring-3 ring-accent-soft" : ""
             }`}
@@ -203,8 +205,8 @@ function EmojiField({ value, onChange }: { value: string; onChange: (e: string) 
       <button
         type="button"
         onClick={() => onChange(randomEmoji(value))}
-        aria-label="Biểu tượng ngẫu nhiên"
-        title="Biểu tượng ngẫu nhiên"
+        aria-label={t("Biểu tượng ngẫu nhiên")}
+        title={t("Biểu tượng ngẫu nhiên")}
         className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-fg-3 transition hover:bg-subtle hover:text-fg"
       >
         <Shuffle className="size-3.5" />

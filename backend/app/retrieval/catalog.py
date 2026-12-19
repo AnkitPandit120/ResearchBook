@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..i18n import N_, tr
 from . import local_embed
 
 LOCAL = "local"
@@ -60,44 +61,46 @@ PROVIDERS: dict[str, EmbedProvider] = {p.id: p for p in (
                   key_url="https://platform.openai.com/api-keys"),
     EmbedProvider("openrouter", "OpenRouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", shared=True,
                   key_url="https://openrouter.ai/settings/keys",
-                  note="Model miễn phí (:free) bị giới hạn số lượt gọi mỗi ngày và có thể cần bật cho phép lưu dữ "
-                       "liệu trong cài đặt quyền riêng tư của OpenRouter."),
+                  note=N_("Model miễn phí (:free) bị giới hạn số lượt gọi mỗi ngày và có thể cần bật cho phép lưu "
+                          "dữ liệu trong cài đặt quyền riêng tư của OpenRouter.")),
     EmbedProvider("voyage", "Voyage AI", "VOYAGE_API_KEY", "https://api.voyageai.com/v1",
                   key_url="https://dashboard.voyageai.com/organization/api-keys",
-                  note="200 triệu token đầu của mỗi model Voyage 4 được miễn phí. Chưa thêm phương thức thanh toán "
-                       "thì bị giới hạn tốc độ thấp (đọc chậm hơn, app tự chờ rồi đọc tiếp). Dùng key tạo ở trang "
-                       "của Voyage AI (key tạo trong MongoDB Atlas không dùng được ở đây)."),
+                  note=N_("200 triệu token đầu của mỗi model Voyage 4 được miễn phí. Chưa thêm phương thức thanh "
+                          "toán thì bị giới hạn tốc độ thấp (đọc chậm hơn, app tự chờ rồi đọc tiếp). Dùng key tạo ở "
+                          "trang của Voyage AI (key tạo trong MongoDB Atlas không dùng được ở đây).")),
     EmbedProvider("cohere", "Cohere", "COHERE_API_KEY", "https://api.cohere.com",
                   key_url="https://dashboard.cohere.com/api-keys",
-                  note="Key dùng thử (Trial) miễn phí nhưng giới hạn tốc độ và không dùng cho mục đích thương mại."),
+                  note=N_("Key dùng thử (Trial) miễn phí nhưng giới hạn tốc độ và không dùng cho mục đích "
+                          "thương mại.")),
     EmbedProvider("jina", "Jina AI", "JINA_API_KEY", "https://api.jina.ai/v1",
                   key_url="https://jina.ai/api-dashboard/key-manager",
-                  note="Key mới được tặng sẵn một lượng token miễn phí; sau đó mua thêm theo gói token."),
+                  note=N_("Key mới được tặng sẵn một lượng token miễn phí; sau đó mua thêm theo gói token.")),
 )}
 
 CATALOG: tuple[EmbedModel, ...] = (
     EmbedModel(LOCAL, local_embed.MODEL_NAME, local_embed.LABEL, local_embed.DIM, None, local_embed.MAX_TOKENS),
     EmbedModel("gemini", "gemini-embedding-2", "Gemini Embedding 2", 768, 0.20, 8192,
-               note="Đọc tiếng Việt tốt nhất trong các API trả phí (bảng xếp hạng cộng đồng). Có gói miễn phí."),
+               note=N_("Đọc tiếng Việt tốt nhất trong các API trả phí (bảng xếp hạng cộng đồng). "
+                       "Có gói miễn phí.")),
     EmbedModel("openai", "text-embedding-3-large", "OpenAI Embedding 3 Large", 1024, 0.13, 8192),
     EmbedModel("openai", "text-embedding-3-small", "OpenAI Embedding 3 Small", 768, 0.02, 8192),
     EmbedModel("voyage", "voyage-4-large", "Voyage 4 Large", 1024, 0.12, 32000),
     EmbedModel("voyage", "voyage-4", "Voyage 4", 1024, 0.06, 32000),
     EmbedModel("voyage", "voyage-4-lite", "Voyage 4 Lite", 1024, 0.02, 32000),
-    EmbedModel("voyage", "voyage-context-4", "Voyage Context 4 (đọc theo ngữ cảnh)", 1024, 0.12, 32000,
+    EmbedModel("voyage", "voyage-context-4", N_("Voyage Context 4 (đọc theo ngữ cảnh)"), 1024, 0.12, 32000,
                contextual=True,
-               note="Mỗi đoạn được hiểu cùng các đoạn xung quanh trong cùng tài liệu: hợp với tài liệu dài nhiều "
-                    "chương, nhiều mục (biết đoạn thuộc phần nào, đang bàn về điều gì)."),
+               note=N_("Mỗi đoạn được hiểu cùng các đoạn xung quanh trong cùng tài liệu: hợp với tài liệu dài "
+                       "nhiều chương, nhiều mục (biết đoạn thuộc phần nào, đang bàn về điều gì).")),
     EmbedModel("cohere", "embed-v5.0-pro", "Cohere Embed 5 Pro", 1024, 0.12, 128000),
     EmbedModel("cohere", "embed-v5.0-fast", "Cohere Embed 5 Fast", 1024, 0.08, 128000),
     EmbedModel("jina", "jina-embeddings-v5-text-small", "Jina Embeddings v5 Small", 1024, 0.05, 32768),
-    EmbedModel("openrouter", "nvidia/nemotron-3.5-embed-8b:free", "NVIDIA Nemotron 3.5 Embed 8B (miễn phí)", 1024,
-               0.0, 32768, truncate=True,
-               note="Miễn phí qua OpenRouter, đọc tiếng Việt rất tốt (bảng xếp hạng cộng đồng)."),
+    EmbedModel("openrouter", "nvidia/nemotron-3.5-embed-8b:free", N_("NVIDIA Nemotron 3.5 Embed 8B (miễn phí)"),
+               1024, 0.0, 32768, truncate=True,
+               note=N_("Miễn phí qua OpenRouter, đọc tiếng Việt rất tốt (bảng xếp hạng cộng đồng).")),
     EmbedModel("openrouter", "qwen/qwen3-embedding-8b", "Qwen3 Embedding 8B", 1024, 0.01, 32768, truncate=True),
-    EmbedModel("openrouter", "perplexity/pplx-embed-v2-context-0.6b", "Perplexity Embed v2 Context (đọc theo ngữ cảnh)",
-               1024, 0.02, 32000, truncate=True, contextual=True,
-               note="Đọc theo ngữ cảnh, rất rẻ; đọc tiếng Việt tốt (bảng xếp hạng cộng đồng)."),
+    EmbedModel("openrouter", "perplexity/pplx-embed-v2-context-0.6b",
+               N_("Perplexity Embed v2 Context (đọc theo ngữ cảnh)"), 1024, 0.02, 32000, truncate=True, contextual=True,
+               note=N_("Đọc theo ngữ cảnh, rất rẻ; đọc tiếng Việt tốt (bảng xếp hạng cộng đồng).")),
 )
 
 # Model mặc định khi EMBEDDING_PROVIDER chọn thẳng một hãng mà không đặt EMBEDDING_MODEL.
@@ -121,7 +124,7 @@ def find_model(provider: str, model: str) -> EmbedModel | None:
 
 def provider_label(pid: str) -> str:
     if pid == LOCAL:
-        return "Trên máy"
+        return tr("Trên máy")
     p = PROVIDERS.get(pid)
     return p.label if p else pid
 

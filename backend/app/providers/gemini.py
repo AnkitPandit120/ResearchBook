@@ -117,7 +117,7 @@ class GeminiProvider(HTTPProvider):
                 _merge_usage(usage, data["usageMetadata"])
 
         if finish is None:
-            raise self.abort("interrupted", model, detail="luồng kết thúc khi chưa có finishReason")
+            raise self.abort("interrupted", model, detail="luồng kết thúc khi chưa có finishReason")  # i18n-ignore
         if finish in _BLOCKED:
             raise self.abort("refused", model, detail=f"finishReason={finish}")
         yield StreamEvent.make_usage(usage, "length" if finish == "MAX_TOKENS" else "stop")

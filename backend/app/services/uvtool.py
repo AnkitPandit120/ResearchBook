@@ -19,6 +19,7 @@ import zipfile
 from pathlib import Path
 
 from ..config import HOME_DIR
+from ..i18n import tr
 
 log = logging.getLogger("researchbook.uv")
 
@@ -28,7 +29,7 @@ _lock = threading.Lock()
 
 
 class UvError(RuntimeError):
-    """Không tải được uv (thông báo tiếng Việt cho người dùng)."""
+    """Không tải được uv. Thông báo bọc tr() (trong luồng cài nền: câu tiếng Việt gốc, addons.status() dịch lại)."""
 
 
 def _exe() -> str:
@@ -77,7 +78,7 @@ def _member(data: bytes, ext: str) -> bytes:
                     f = t.extractfile(m)
                     if f is not None:
                         return f.read()
-    raise UvError("Tệp tải về không có uv.")
+    raise UvError(tr("Tệp tải về không có uv."))
 
 
 def ensure() -> str | None:
@@ -88,7 +89,7 @@ def ensure() -> str | None:
             return found
         asset = _asset()
         if asset is None:
-            raise UvError("Chưa hỗ trợ cài thêm thư viện trên loại máy này.")
+            raise UvError(tr("Chưa hỗ trợ cài thêm thư viện trên loại máy này."))
         import httpx
 
         name = f"{asset[0]}.{asset[1]}"
@@ -102,12 +103,12 @@ def ensure() -> str | None:
                 sha = client.get(f"{base}/{name}.sha256")
                 sha.raise_for_status()
         except httpx.HTTPError as exc:
-            raise UvError("Không tải được công cụ cài đặt. Kiểm tra kết nối mạng rồi thử lại.") from exc
+            raise UvError(tr("Không tải được công cụ cài đặt. Kiểm tra kết nối mạng rồi thử lại.")) from exc
         if len(data) > MAX_ARCHIVE:
-            raise UvError("Tệp công cụ cài đặt tải về không hợp lệ.")
+            raise UvError(tr("Tệp công cụ cài đặt tải về không hợp lệ."))
         want = (sha.text.strip().split() or [""])[0].lower()
         if hashlib.sha256(data).hexdigest() != want:
-            raise UvError("Tệp công cụ cài đặt tải về bị hỏng. Hãy thử lại.")
+            raise UvError(tr("Tệp công cụ cài đặt tải về bị hỏng. Hãy thử lại."))
         dest = own_path()
         assert dest is not None
         dest.parent.mkdir(parents=True, exist_ok=True)

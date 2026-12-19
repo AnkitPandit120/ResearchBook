@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from ..i18n import N_, tr
 from .catalog import PROVIDERS, provider_label
 from .embedding import KEY_ENV, EmbeddingError, _raise, breadcrumbs
 
@@ -49,13 +50,14 @@ class RerankModel:
 
 
 # Giá tham khảo 12/2026 (USD / 1 triệu token).
-MODELS: tuple[RerankModel, ...] = (
-    RerankModel("voyage", "rerank-3", "Voyage Rerank 3", 0.05, "Chính xác nhất của Voyage. 200 triệu token đầu miễn phí."),
+MODELS: tuple[RerankModel, ...] = (  # note: dịch lúc trả về (choices)
+    RerankModel("voyage", "rerank-3", "Voyage Rerank 3", 0.05,
+                N_("Chính xác nhất của Voyage. 200 triệu token đầu miễn phí.")),
     RerankModel("voyage", "rerank-3-lite", "Voyage Rerank 3 Lite", 0.02,
-                "Nhanh và rẻ hơn, kém hơn một chút. 200 triệu token đầu miễn phí."),
-    RerankModel("cohere", "rerank-v5.0-pro", "Cohere Rerank 5 Pro", 0.05, "Hỗ trợ tiếng Việt."),
-    RerankModel("cohere", "rerank-v5.0-fast", "Cohere Rerank 5 Fast", 0.02, "Nhanh và rẻ hơn bản Pro."),
-    RerankModel("jina", "jina-reranker-v3.5", "Jina Reranker v3.5", 0.05, "Đa ngôn ngữ."),
+                N_("Nhanh và rẻ hơn, kém hơn một chút. 200 triệu token đầu miễn phí.")),
+    RerankModel("cohere", "rerank-v5.0-pro", "Cohere Rerank 5 Pro", 0.05, N_("Hỗ trợ tiếng Việt.")),
+    RerankModel("cohere", "rerank-v5.0-fast", "Cohere Rerank 5 Fast", 0.02, N_("Nhanh và rẻ hơn bản Pro.")),
+    RerankModel("jina", "jina-reranker-v3.5", "Jina Reranker v3.5", 0.05, N_("Đa ngôn ngữ.")),
 )
 
 
@@ -95,7 +97,8 @@ class Reranker:
         try:
             pairs, tokens = getattr(self, f"_{self.provider}")(client, query, docs)
         except httpx.HTTPError as exc:
-            raise EmbeddingError(f"Không kết nối được {provider_label(self.provider)} để xếp hạng lại.") from exc
+            raise EmbeddingError(tr("Không kết nối được {who} để xếp hạng lại.",
+                                    who=provider_label(self.provider))) from exc
         finally:
             if own:
                 client.close()
@@ -116,7 +119,7 @@ class Reranker:
         try:
             return resp.json()
         except ValueError as exc:
-            raise EmbeddingError(f"{provider_label(self.provider)} trả về dữ liệu không đọc được.") from exc
+            raise EmbeddingError(tr("{who} trả về dữ liệu không đọc được.", who=provider_label(self.provider))) from exc
 
     def _voyage(self, client, query, docs):
         data = self._post(client, f"{self.base_url}/rerank",
@@ -160,13 +163,13 @@ def availability(spec: str, env: Mapping[str, str] | None = None,
     env = os.environ if env is None else env
     info = find(spec)
     if info is None:
-        return None, "Không có bộ xếp hạng lại này."
+        return None, tr("Không có bộ xếp hạng lại này.")
     name = provider_label(info.provider)
     if info.provider in (_disabled() if off is None else off):
-        return None, f"{name} đang được tắt tạm trong Cài đặt."
+        return None, tr("{provider} đang được tắt tạm trong Cài đặt.", provider=name)
     key = (env.get(KEY_ENV[info.provider]) or "").strip()
     if not key:
-        return None, f"Chưa có API key của {name}."
+        return None, tr("Chưa có API key của {provider}.", provider=name)
     return Reranker(info.provider, info.model, key, base_url(info.provider, env)), None
 
 
@@ -187,7 +190,7 @@ def choices(env: Mapping[str, str] | None = None) -> list[dict]:
     for m in MODELS:
         emb, why = availability(m.spec, env, off)
         out.append({"id": m.spec, "provider": m.provider, "label": m.label, "price_per_m": m.price_per_m,
-                    "note": m.note, "available": emb is not None, "reason": why})
+                    "note": tr(m.note) if m.note else m.note, "available": emb is not None, "reason": why})
     return out
 
 

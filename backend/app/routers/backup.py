@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from starlette.datastructures import UploadFile
 
 from ..db import get_db
+from ..i18n import tr
 from ..services import backup
 from ..studio.export import ascii_filename, safe_filename
 
@@ -36,7 +37,7 @@ async def create_backup():
 def download_backup(name: str):
     path = backup.backup_path(name)
     if path is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy bản sao lưu")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy bản sao lưu"))
     return FileResponse(path, media_type="application/zip", filename=path.name)
 
 
@@ -45,12 +46,12 @@ def delete_backup(name: str):
     """Xoá một bản sao lưu (người dùng không cần nữa)."""
     path = backup.backup_path(name)
     if path is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy bản sao lưu")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy bản sao lưu"))
     size = path.stat().st_size
     try:
         path.unlink()
     except OSError as exc:
-        raise HTTPException(409, "Chưa xoá được (file đang được mở). Thử lại sau.") from exc
+        raise HTTPException(409, tr("Chưa xoá được (file đang được mở). Thử lại sau.")) from exc
     return {"freed_bytes": size, "backups": backup.list_backups()}
 
 @router.delete("/backups")
@@ -70,7 +71,7 @@ def _content_disposition(title: str) -> str:
 async def export_notebook(notebook_id: str, background: BackgroundTasks, db: sqlite3.Connection = Depends(get_db)):
     nb = db.execute("SELECT title FROM notebooks WHERE id = ?", (notebook_id,)).fetchone()
     if nb is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy notebook")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
     fd, tmp = tempfile.mkstemp(suffix=".zip", dir=backup.backups_dir())
     os.close(fd)
     path = Path(tmp)
@@ -89,12 +90,12 @@ async def import_notebook(request: Request):
     """Nhập notebook từ file .zip đã xuất (trường form "file"). Luôn tạo notebook MỚI."""
     length = request.headers.get("content-length", "")
     if length.isdigit() and int(length) > MAX_IMPORT_UPLOAD:
-        raise HTTPException(413, "File quá lớn (tối đa 1 GB).")
+        raise HTTPException(413, tr("File quá lớn (tối đa 1 GB)."))
     form = await request.form(max_files=1, max_fields=5)
     try:
         upload = form.get("file")
         if not isinstance(upload, UploadFile):
-            raise HTTPException(400, "Chưa chọn file (.zip) để nhập.")
+            raise HTTPException(400, tr("Chưa chọn file (.zip) để nhập."))
         fd, tmp = tempfile.mkstemp(suffix=".zip", dir=backup.backups_dir())
         path = Path(tmp)
         try:
@@ -103,7 +104,7 @@ async def import_notebook(request: Request):
                 while chunk := await upload.read(1024 * 1024):
                     size += len(chunk)
                     if size > MAX_IMPORT_UPLOAD:
-                        raise HTTPException(413, "File quá lớn (tối đa 1 GB).")
+                        raise HTTPException(413, tr("File quá lớn (tối đa 1 GB)."))
                     out.write(chunk)
             try:
                 new_id = await asyncio.to_thread(backup.import_notebook, path)

@@ -58,7 +58,10 @@ def test_tokens_normalize_numbers_in_any_style():
     assert same("Phần IV") == same("phần 4") and same("Mục 3.2") == ["muc", "3", "2"]
     # tiếng Anh
     assert same("Chapter Two") == same("chapter 2") == same("CHAPTER II") == ["chapter", "2"]
-    assert same("Part twenty-first") == ["part", "21"] and same("the third week") == ["the", "third", "week"]
+    assert same("Part twenty-first") == ["part", "21"]
+    # số THỨ TỰ đứng trước từ chỉ cấu trúc (tiếng Anh / Pháp) cũng quy đổi; số đếm thì không ("3 chapters")
+    assert same("the third week") == same("the 3rd week") == ["the", "week", "3"]
+    assert same("3 chapters") == ["3", "chapters"]
     # Từ hay đi với số theo nghĩa khác: KHÔNG quy đổi (tránh khớp nhầm "Câu 3", "Bảng 2", "Đề 3"...).
     assert same("cậu ba nói") == ["cau", "ba", "noi"] and same("để ba mẹ yên tâm") == ["de", "ba", "me", "yen", "tam"]
     assert same("làm bằng hai tay") == ["lam", "bang", "hai", "tay"] and same("ba mẹ năm ấy") == ["ba", "me", "nam", "ay"]

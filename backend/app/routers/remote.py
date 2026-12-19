@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import get_db
+from ..i18n import tr
 from ..services import remote, remote_server
 
 router = APIRouter(prefix="/remote", tags=["remote"])
@@ -40,14 +41,15 @@ def session(request: Request):
 @router.post("/login")
 def login(body: RemoteLogin, request: Request, response: Response, conn: sqlite3.Connection = Depends(get_db)):
     if not _is_remote(request):
-        raise HTTPException(400, "Trên máy tính không cần đăng nhập.")
+        raise HTTPException(400, tr("Trên máy tính không cần đăng nhập."))
     ip = request.client.host if request.client else "?"
     wait = remote.limiter.wait(ip)
     if wait:
-        raise HTTPException(429, f"Sai mật khẩu nhiều lần. Thử lại sau {wait} giây.", headers={"Retry-After": str(wait)})
+        raise HTTPException(429, tr("Sai mật khẩu nhiều lần. Thử lại sau {n} giây.", n=wait),
+                            headers={"Retry-After": str(wait)})
     if not remote.verify_password(conn, body.password):
         remote.limiter.failed(ip)
-        raise HTTPException(401, "Sai mật khẩu.")
+        raise HTTPException(401, tr("Sai mật khẩu."))
     remote.limiter.succeeded(ip)
     token = remote.create_session(conn, request.headers.get("user-agent"), ip)
     response.set_cookie(remote.COOKIE, token, max_age=remote.SESSION_DAYS * 86400, path="/", secure=True,
@@ -71,7 +73,7 @@ def logout(request: Request, response: Response, conn: sqlite3.Connection = Depe
 
 def _host_only(request: Request) -> None:
     if _is_remote(request):  # RemoteGate đã chặn; chốt thêm một lớp
-        raise HTTPException(403, "Việc này chỉ làm được trên máy tính đang chạy ResearchBook.")
+        raise HTTPException(403, tr("Việc này chỉ làm được trên máy tính đang chạy ResearchBook."))
 
 
 @router.get("")

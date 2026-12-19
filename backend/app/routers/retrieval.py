@@ -8,6 +8,7 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, HTTPException
 
 from ..db import get_db
+from ..i18n import tr
 from ..retrieval import retrieve
 from ..schemas import EmbeddingChoice, EmbeddingOption, IndexStatus, RetrieveRequest, RetrieveResponse
 
@@ -16,7 +17,7 @@ router = APIRouter(tags=["retrieval"])
 
 def _notebook_or_404(db: sqlite3.Connection, notebook_id: str) -> None:
     if db.execute("SELECT 1 FROM notebooks WHERE id = ?", (notebook_id,)).fetchone() is None:
-        raise HTTPException(404, "Không tìm thấy notebook")
+        raise HTTPException(404, tr("Không tìm thấy notebook"))
 
 
 @router.post("/notebooks/{notebook_id}/retrieve", response_model=RetrieveResponse)

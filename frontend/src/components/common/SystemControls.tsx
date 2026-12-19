@@ -4,6 +4,7 @@ import { CircleCheck, Loader2, Power, RefreshCw } from "lucide-react";
 import { api } from "../../api/client";
 import type { SystemStatus } from "../../api/types";
 import { askConfirm, toast } from "./ui";
+import { t } from "../../i18n";
 
 /**
  * Nút Tắt (chỉ ở thanh đầu trang danh sách notebook) và góc phiên bản + nút Cập nhật (góc dưới bên trái).
@@ -66,7 +67,7 @@ export function SystemOverlay() {
         if (Date.now() - startedAt > 5 * 60_000) {
           setPhase({
             kind: "failed",
-            message: "Bản mới chưa chạy lên sau 5 phút. Hãy tắt rồi mở lại ResearchBook.",
+            message: t("Bản mới chưa chạy lên sau 5 phút. Hãy tắt rồi mở lại ResearchBook."),
           });
           return;
         }
@@ -96,11 +97,11 @@ export function SystemOverlay() {
           {busy ? <Loader2 className="size-6 animate-spin" /> : <RefreshCw className="size-6" />}
         </span>
         <h2 className="mt-4 font-serif text-xl font-medium tracking-tight text-fg">
-          {phase.kind === "restart" ? "Đang cập nhật…" : "Chưa khởi động lại được"}
+          {phase.kind === "restart" ? t("Đang cập nhật…") : t("Chưa khởi động lại được")}
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-fg-2">
           {phase.kind === "restart"
-            ? "Đang chạy bản mới (lần đầu có thể mất 1–2 phút). Trang sẽ tự tải lại."
+            ? t("Đang chạy bản mới (lần đầu có thể mất 1–2 phút). Trang sẽ tự tải lại.")
             : phase.message}
         </p>
         {phase.kind === "failed" && (
@@ -109,7 +110,7 @@ export function SystemOverlay() {
             onClick={() => window.location.reload()}
             className="mt-5 inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-line-strong/80 bg-raised px-3.5 text-sm font-medium text-fg transition hover:bg-subtle"
           >
-            <RefreshCw className="size-4" /> Tải lại trang
+            <RefreshCw className="size-4" /> {t("Tải lại trang")}
           </button>
         )}
       </div>
@@ -136,9 +137,9 @@ export function ShutdownButton() {
   const [busy, setBusy] = useState(false);
   const run = async () => {
     const ok = await askConfirm({
-      title: "Tắt ResearchBook?",
-      message: "ResearchBook dừng hẳn và trang này đóng lại. Câu trả lời hoặc tác vụ Studio đang chạy dở sẽ bị dừng.",
-      confirmLabel: "Tắt",
+      title: t("Tắt ResearchBook?"),
+      message: t("ResearchBook dừng hẳn và trang này đóng lại. Câu trả lời hoặc tác vụ Studio đang chạy dở sẽ bị dừng."),
+      confirmLabel: t("Tắt||tắt ứng dụng"),
       danger: true,
     });
     if (!ok) return;
@@ -156,8 +157,8 @@ export function ShutdownButton() {
       type="button"
       onClick={() => void run()}
       disabled={busy}
-      aria-label="Tắt ResearchBook"
-      title="Tắt ResearchBook"
+      aria-label={t("Tắt ResearchBook")}
+      title={t("Tắt ResearchBook")}
       className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-danger-line bg-danger-soft text-danger transition hover:border-danger hover:bg-danger hover:text-white disabled:cursor-wait disabled:opacity-60"
     >
       {busy ? <Loader2 className="size-4 animate-spin" /> : <Power className="size-4" strokeWidth={2.4} />}
@@ -193,12 +194,14 @@ export function useUpdateApp() {
   const update = async () => {
     if (!data || !canClick) return;
     const ok = await askConfirm({
-      title: "Cập nhật ResearchBook?",
+      title: t("Cập nhật ResearchBook?"),
       message:
         data.update_kind === "npm"
-          ? `ResearchBook sẽ tải bản ${data.latest_version ?? "mới"} rồi tự khởi động lại (thường dưới 1 phút). Sổ tay và cài đặt được giữ nguyên, dữ liệu được tự sao lưu trước khi chạy bản mới. Câu trả lời đang chạy dở sẽ bị dừng.`
-          : "ResearchBook sẽ tự khởi động lại với bản mới (vài giây, lần đầu có thể 1–2 phút). Câu trả lời đang chạy dở sẽ bị dừng.",
-      confirmLabel: "Cập nhật ngay",
+          ? data.latest_version
+            ? t("ResearchBook sẽ tải bản {version} rồi tự khởi động lại (thường dưới 1 phút). Sổ tay và cài đặt được giữ nguyên, dữ liệu được tự sao lưu trước khi chạy bản mới. Câu trả lời đang chạy dở sẽ bị dừng.", { version: data.latest_version })
+            : t("ResearchBook sẽ tải bản mới rồi tự khởi động lại (thường dưới 1 phút). Sổ tay và cài đặt được giữ nguyên, dữ liệu được tự sao lưu trước khi chạy bản mới. Câu trả lời đang chạy dở sẽ bị dừng.")
+          : t("ResearchBook sẽ tự khởi động lại với bản mới (vài giây, lần đầu có thể 1–2 phút). Câu trả lời đang chạy dở sẽ bị dừng."),
+      confirmLabel: t("Cập nhật ngay"),
     });
     if (!ok) return;
     setBusy(true);
@@ -221,9 +224,9 @@ export function VersionBadge() {
   if (!data) return null;
   const title = available
     ? data.can_restart
-      ? "Có bản ResearchBook mới. Bấm để cập nhật."
-      : "Có bản ResearchBook mới. Tắt rồi mở lại ResearchBook để dùng bản mới."
-    : "Bạn đang dùng bản mới nhất";
+      ? t("Có bản ResearchBook mới. Bấm để cập nhật.")
+      : t("Có bản ResearchBook mới. Tắt rồi mở lại ResearchBook để dùng bản mới.")
+    : t("Bạn đang dùng bản mới nhất");
 
   // Một viên thuốc gọn: [logo  ResearchBook  v 1.5 | trạng thái cập nhật].
   return (
@@ -236,7 +239,7 @@ export function VersionBadge() {
           canClick ? "border-accent/45" : "border-line"
         }`}
       >
-        <span className="flex items-center gap-1.5 pl-1 pr-1.5" title={`ResearchBook phiên bản ${data.version}`}>
+        <span className="flex items-center gap-1.5 pl-1 pr-1.5" title={t("ResearchBook phiên bản {version}", { version: data.version })}>
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-6 shrink-0" />
           <span className="rounded-md bg-subtle px-1.5 py-px font-mono text-[11px] font-medium tabular-nums text-fg-2">
             v {data.version}
@@ -264,7 +267,7 @@ export function VersionBadge() {
           ) : (
             <CircleCheck className="size-3.5 text-ok" />
           )}
-          {available ? "Cập nhật bản mới" : "Đã là bản mới nhất"}
+          {available ? t("Cập nhật bản mới") : t("Đã là bản mới nhất")}
         </button>
       </div>
     </div>

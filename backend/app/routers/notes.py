@@ -17,8 +17,9 @@ from ..studio import audio as audio_mod
 
 from ..chat.citation_check import refresh_citations
 from ..db import get_db, new_id, now_iso
+from ..i18n import tr
 from ..schemas import Note, NoteCreate, NoteUpdate
-from ..studio.export import ascii_filename, note_to_markdown, safe_filename
+from ..studio.export import ascii_filename, export_lang, note_to_markdown, safe_filename
 
 router = APIRouter(tags=["notes"])
 
@@ -44,16 +45,16 @@ def _note(row: sqlite3.Row, db: sqlite3.Connection) -> Note:
 def _get(db: sqlite3.Connection, note_id: str) -> Note:
     row = db.execute(f"SELECT {_COLS} FROM notes WHERE id = ?", (note_id,)).fetchone()
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy ghi chú")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy ghi chú"))
     return _note(row, db)
 
 
 def _ensure_notebook(db: sqlite3.Connection, notebook_id: str) -> None:
     if db.execute("SELECT 1 FROM notebooks WHERE id = ?", (notebook_id,)).fetchone() is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy notebook")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
 
 
-def title_from_text(text: str, fallback: str = "Ghi chú mới", limit: int = 80) -> str:
+def title_from_text(text: str, fallback: str | None = None, limit: int = 80) -> str:
     """Tiêu đề tự động: dòng có chữ đầu tiên, bỏ markdown và trích dẫn."""
     for line in text.splitlines():
         t = " ".join(_MD.sub(" ", _CITE.sub("", line)).split()).strip(" -:.")
@@ -61,7 +62,7 @@ def title_from_text(text: str, fallback: str = "Ghi chú mới", limit: int = 80
             if len(t) > limit:
                 t = t[:limit].rsplit(" ", 1)[0] + "…"
             return t
-    return fallback
+    return fallback or tr("Ghi chú mới")
 
 
 def _insert(db, notebook_id, *, kind, title, content, citations=None, message_id=None) -> str:
@@ -103,9 +104,9 @@ def save_message_as_note(message_id: str, db: sqlite3.Connection = Depends(get_d
         (message_id,),
     ).fetchone()
     if msg is None:
-        raise HTTPException(404, "Không tìm thấy tin nhắn")
+        raise HTTPException(404, tr("Không tìm thấy tin nhắn"))
     if msg["role"] != "assistant" or not msg["content"].strip():
-        raise HTTPException(422, "Chỉ lưu được câu trả lời đã có nội dung")
+        raise HTTPException(422, tr("Chỉ lưu được câu trả lời đã có nội dung"))
     existing = db.execute(f"SELECT {_COLS} FROM notes WHERE message_id = ?", (message_id,)).fetchone()
     if existing is not None:
         return _note(existing, db)
@@ -113,7 +114,7 @@ def save_message_as_note(message_id: str, db: sqlite3.Connection = Depends(get_d
     if msg["reply_to"]:
         q = db.execute("SELECT content FROM messages WHERE id = ?", (msg["reply_to"],)).fetchone()
         question = q["content"] if q else None
-    title = title_from_text(question or msg["content"], fallback="Câu trả lời đã lưu")
+    title = title_from_text(question or msg["content"], fallback=tr("Câu trả lời đã lưu"))
     try:
         citations = json.loads(msg["citations"]) if msg["citations"] else None
     except ValueError:
@@ -133,7 +134,7 @@ def update_note(note_id: str, body: NoteUpdate, db: sqlite3.Connection = Depends
     note = _get(db, note_id)
     changes = body.model_dump(exclude_unset=True)
     if "title" in changes and changes["title"] is None:
-        raise HTTPException(422, "Tiêu đề không được để trống")
+        raise HTTPException(422, tr("Tiêu đề không được để trống"))
     if "content" in changes and changes["content"] is None:
         changes.pop("content")
     if changes:
@@ -150,8 +151,10 @@ def update_note(note_id: str, body: NoteUpdate, db: sqlite3.Connection = Depends
 def export_note_markdown(note_id: str, db: sqlite3.Connection = Depends(get_db)):
     """Tải ghi chú về dạng Markdown, kèm danh sách nguồn trích dẫn (tên nguồn, trang, đoạn trích)."""
     note = _get(db, note_id)
-    nb = db.execute("SELECT title FROM notebooks WHERE id = ?", (note.notebook_id,)).fetchone()
-    text = note_to_markdown(note.model_dump(), nb["title"] if nb else None)
+    nb = db.execute("SELECT title, answer_lang FROM notebooks WHERE id = ?", (note.notebook_id,)).fetchone()
+    data = note.model_dump()
+    # Khung file (Nguồn trích dẫn, Xuất từ...) cùng ngôn ngữ với nội dung ghi chú.
+    text = note_to_markdown(data, nb["title"] if nb else None, export_lang(data, nb["answer_lang"] if nb else None))
     disposition = (
         f'attachment; filename="{ascii_filename(note.title)}"; '
         f"filename*=UTF-8''{quote(safe_filename(note.title))}"
@@ -181,7 +184,7 @@ def note_audio(note_id: str, download: bool = False, db: sqlite3.Connection = De
     note = _get(db, note_id)
     path = audio_mod.audio_path(note.notebook_id, note.id)
     if note.kind != "audio" or not path.is_file():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ghi chú này chưa có âm thanh")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Ghi chú này chưa có âm thanh"))
     name = safe_filename(note.title, ".mp3")
     headers = {"Content-Disposition": f"attachment; filename=\"{ascii_filename(note.title, '.mp3')}\"; "
                                       f"filename*=UTF-8''{quote(name)}"} if download else {}
@@ -204,7 +207,7 @@ async def redo_note_audio(note_id: str, body: AudioRedo, db: sqlite3.Connection 
 
     note = _get(db, note_id)
     if note.kind != "audio":
-        raise HTTPException(400, "Chỉ ghi chú Tóm tắt âm thanh mới đọc thành giọng nói được.")
+        raise HTTPException(400, tr("Chỉ ghi chú Tóm tắt âm thanh mới đọc thành giọng nói được."))
     provider, reason = gemini_tts(registry)
     if provider is None:
         raise HTTPException(409, reason)
@@ -217,9 +220,11 @@ async def redo_note_audio(note_id: str, body: AudioRedo, db: sqlite3.Connection 
     voices = _clean_voices(body.voices) or _clean_voices(old.get("voices"))
     style = meta.get("style") or old.get("style") or "dialogue"
     try:
+        # Ngôn ngữ kịch bản: meta "lang" (ghi chú cũ không có -> đoán theo tên người dẫn trong kịch bản).
         _, audio_meta, _ = await synthesize_audio(
             note.notebook_id, note.id, note.content, style, model, voices, provider.api_key,
-            getattr(provider, "base_url", None) or "https://generativelanguage.googleapis.com")
+            getattr(provider, "base_url", None) or "https://generativelanguage.googleapis.com",
+            lang=meta.get("lang"))
     except StudioError as exc:
         raise HTTPException(502 if exc.code not in ("auth", "rate_limit") else 409, exc.message) from exc
     meta["audio"] = audio_meta

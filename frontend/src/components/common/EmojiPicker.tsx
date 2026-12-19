@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock, Search, X } from "lucide-react";
+import { N, t } from "../../i18n";
 
 /**
  * Bộ chọn emoji đầy đủ (~1.900 emoji, Unicode tới 15.1 - Windows 10/11 hiển thị được), tên & từ khoá
@@ -18,6 +19,19 @@ interface EmojiData {
 const RECENT_KEY = "rb-emoji-recent";
 const RECENT_MAX = 16;
 const GROUP_ICONS: Record<number, string> = { 0: "😀", 1: "🧑", 3: "🐻", 4: "🍜", 5: "✈️", 6: "⚽", 7: "💡", 8: "💠", 9: "🏁" };
+/** Tên nhóm (đúng như trong emoji-vi.json) để dịch lúc hiển thị: t(GROUP_NAMES[order] ?? name). */
+const GROUP_NAMES: Record<number, string> = {
+  0: N("mặt cười & cảm xúc"),
+  1: N("người & cơ thể"),
+  3: N("động vật & thiên nhiên"),
+  4: N("thức ăn & đồ uống"),
+  5: N("du lịch & địa điểm"),
+  6: N("hoạt động"),
+  7: N("đồ vật"),
+  8: N("ký hiệu"),
+  9: N("cờ"),
+};
+const groupName = (order: number, name: string) => t(GROUP_NAMES[order] ?? name);
 
 let dataPromise: Promise<EmojiData> | null = null;
 function loadData(): Promise<EmojiData> {
@@ -148,24 +162,25 @@ export function EmojiPicker({
     pushRecent(e);
     onPick(e);
   };
+  const groupRow = data?.groups.find(([o]) => o === group);
 
   return (
-    <div className="flex w-[19.5rem] max-w-[calc(100vw-2rem)] flex-col" role="dialog" aria-label="Chọn biểu tượng">
+    <div className="flex w-[19.5rem] max-w-[calc(100vw-2rem)] flex-col" role="dialog" aria-label={t("Chọn biểu tượng")}>
       <div className="relative px-1 pb-1.5 pt-0.5">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-3" aria-hidden />
         <input
           ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tìm emoji: sách, mèo, tim, cat…"
-          aria-label="Tìm emoji"
+          placeholder={t("Tìm emoji: sách, mèo, tim, cat…")}
+          aria-label={t("Tìm emoji")}
           className="h-8 w-full rounded-lg border border-line-strong/80 bg-raised pl-8 pr-7 text-[13px] text-fg outline-none placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery("")}
-            aria-label="Xoá tìm kiếm"
+            aria-label={t("Xoá tìm kiếm")}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-fg-3 hover:text-fg"
           >
             <X className="size-3.5" />
@@ -174,14 +189,14 @@ export function EmojiPicker({
       </div>
 
       {!q && data && (
-        <div role="tablist" aria-label="Nhóm emoji" className="flex items-center gap-0.5 border-b border-line px-1 pb-1">
+        <div role="tablist" aria-label={t("Nhóm emoji")} className="flex items-center gap-0.5 border-b border-line px-1 pb-1">
           {recent.length > 0 && (
-            <GroupTab active={group === "recent"} title="Dùng gần đây" onClick={() => setGroup("recent")}>
+            <GroupTab active={group === "recent"} title={t("Dùng gần đây")} onClick={() => setGroup("recent")}>
               <Clock className="size-3.5" />
             </GroupTab>
           )}
           {data.groups.map(([order, name]) => (
-            <GroupTab key={order} active={group === order} title={name} onClick={() => setGroup(order)}>
+            <GroupTab key={order} active={group === order} title={groupName(order, name)} onClick={() => setGroup(order)}>
               <span className="font-emoji text-[15px] leading-none">{GROUP_ICONS[order] ?? "•"}</span>
             </GroupTab>
           ))}
@@ -190,11 +205,11 @@ export function EmojiPicker({
 
       <div className="h-64 overflow-y-auto px-1 pt-1.5" onMouseLeave={() => setHover(null)}>
         {error ? (
-          <p className="px-2 py-6 text-center text-xs text-fg-3">Không tải được danh sách emoji. Hãy thử lại.</p>
+          <p className="px-2 py-6 text-center text-xs text-fg-3">{t("Không tải được danh sách emoji. Hãy thử lại.")}</p>
         ) : !data ? (
-          <p className="px-2 py-6 text-center text-xs text-fg-3">Đang tải emoji…</p>
+          <p className="px-2 py-6 text-center text-xs text-fg-3">{t("Đang tải emoji…")}</p>
         ) : shown.length === 0 ? (
-          <p className="px-2 py-6 text-center text-xs text-fg-3">Không tìm thấy emoji phù hợp.</p>
+          <p className="px-2 py-6 text-center text-xs text-fg-3">{t("Không tìm thấy emoji phù hợp.")}</p>
         ) : (
           <div className="grid grid-cols-8 gap-0.5">
             {shown.map((r) => (
@@ -225,7 +240,13 @@ export function EmojiPicker({
           </>
         ) : (
           <span className="text-fg-3">
-            {q ? `${shown.length} kết quả` : group === "recent" ? "Dùng gần đây" : (data?.groups.find(([o]) => o === group)?.[1] ?? "")}
+            {q
+              ? t("{n} kết quả", { n: shown.length })
+              : group === "recent"
+                ? t("Dùng gần đây")
+                : groupRow
+                  ? groupName(groupRow[0], groupRow[1])
+                  : ""}
           </span>
         )}
       </div>

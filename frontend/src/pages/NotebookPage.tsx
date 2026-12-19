@@ -26,14 +26,15 @@ import { uploadSourceFiles } from "../components/sources/AddSourceDialog";
 import SourcesPanel from "../components/sources/SourcesPanel";
 import type { Highlight } from "../components/sources/SourceViewer";
 import StudioPanel from "../components/studio/StudioPanel";
-import { vi } from "../i18n/vi";
+import { N, t } from "../i18n";
+import { UNTITLED_NOTEBOOK, nbTitle } from "../lib/notebookTitle";
 
 type Tab = "sources" | "chat" | "studio";
 
 const TABS: { key: Tab; label: string; icon: typeof FileText }[] = [
-  { key: "sources", label: vi.workspace.sources, icon: FileText },
-  { key: "chat", label: vi.workspace.chat, icon: MessageSquare },
-  { key: "studio", label: vi.workspace.studio, icon: Sparkles },
+  { key: "sources", label: N("Nguồn"), icon: FileText },
+  { key: "chat", label: N("Trò chuyện"), icon: MessageSquare },
+  { key: "studio", label: N("Studio"), icon: Sparkles },
 ];
 
 const STUDIO_PREF_KEY = "rb-studio-collapsed";
@@ -94,7 +95,7 @@ function ColumnResizer({
   const isStudio = side === "studio";
   const otherSide = isStudio ? "sources" : "studio";
   const minW = isStudio ? STUDIO_MIN : SRC_MIN;
-  const colName = isStudio ? "Studio" : "Nguồn";
+  const colName = isStudio ? t("Studio") : t("Nguồn");
   const [left, setLeft] = useState<number | null>(null);
   // Lưới = phần tử cha của chính thanh kéo (ref của cha chưa được gắn khi con chạy effect).
   const selfRef = useRef<HTMLDivElement>(null);
@@ -167,8 +168,8 @@ function ColumnResizer({
       ref={selfRef}
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Kéo để đổi độ rộng cột ${colName} (nhấp đúp để về mặc định)`}
-      title={`Kéo để đổi độ rộng cột ${colName} · nhấp đúp để về mặc định`}
+      aria-label={t("Kéo để đổi độ rộng cột {name} (nhấp đúp để về mặc định)", { name: colName })}
+      title={t("Kéo để đổi độ rộng cột {name} · nhấp đúp để về mặc định", { name: colName })}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onDoubleClick={onReset}
@@ -289,7 +290,11 @@ export default function NotebookPage() {
       setFileDrag(false);
       const files = Array.from(e.dataTransfer.files);
       if (!files.length || !id) return;
-      toast(files.length === 1 ? `Đang tải lên "${files[0].name}"…` : `Đang tải lên ${files.length} tệp…`);
+      toast(
+        files.length === 1
+          ? t("Đang tải lên \"{name}\"…", { name: files[0].name })
+          : t("Đang tải lên {n} tệp…", { n: files.length }),
+      );
       uploadSourceFiles(qc, id, files).then(
         (msg) => toast(msg),
         (err) => toast((err as Error).message, "error"),
@@ -306,7 +311,7 @@ export default function NotebookPage() {
   }, [id, qc]);
 
   useEffect(() => {
-    if (notebook.data) document.title = `${notebook.data.title} · ResearchBook`;
+    if (notebook.data) document.title = `${nbTitle(notebook.data.title)} · ResearchBook`;
     return () => {
       document.title = "ResearchBook";
     };
@@ -315,7 +320,7 @@ export default function NotebookPage() {
   // Khi sổ tay đang mang tên mặc định "Notebook chưa đặt tên" và nguồn đầu tiên vừa xử lý xong,
   // hỏi lại tiêu đề vài nhịp ngắn để cập nhật ngay tên do AI tự đặt ở nền.
   const hasReadySource = !!sources.data?.some((s) => s.status === "ready");
-  const isUntitled = notebook.data?.title === vi.notebooks.untitled;
+  const isUntitled = notebook.data?.title === UNTITLED_NOTEBOOK; // tên mặc định lưu ở máy chủ, không dịch
   useEffect(() => {
     if (!id || !isUntitled || !hasReadySource) return;
     const delays = [1100, 2400, 4200, 7000];
@@ -325,7 +330,7 @@ export default function NotebookPage() {
         void qc.invalidateQueries({ queryKey: keys.notebooks });
       }, ms),
     );
-    return () => timers.forEach((t) => window.clearTimeout(t));
+    return () => timers.forEach((tm) => window.clearTimeout(tm));
   }, [id, isUntitled, hasReadySource, qc]);
 
   /** Mở cột Nguồn (màn rộng: bung cột đang thu gọn; màn hẹp: chuyển sang tab Nguồn). */
@@ -355,7 +360,7 @@ export default function NotebookPage() {
         try {
           await api.sourceContent(c.source_id);
         } catch {
-          toast("Nguồn của trích dẫn này đã bị xoá.", "error");
+          toast(t("Nguồn của trích dẫn này đã bị xoá."), "error");
           return;
         }
       }
@@ -373,12 +378,12 @@ export default function NotebookPage() {
     return (
       <div className="p-6">
         <ErrorState
-          message={notFound ? vi.notebooks.notFound : notebook.error.message}
+          message={notFound ? t("Không tìm thấy notebook này.") : notebook.error.message}
           onRetry={notFound ? undefined : () => notebook.refetch()}
         />
         <p className="mt-4 text-center text-sm">
           <Link to="/" className="font-medium text-accent-text hover:underline">
-            ← {vi.notebooks.back}
+            ← {t("Về danh sách")}
           </Link>
         </p>
       </div>
@@ -394,8 +399,8 @@ export default function NotebookPage() {
         <header className="flex items-center gap-2 border-b border-line/85 bg-canvas px-3 py-2 sm:px-4">
           <Link
             to="/"
-            aria-label={vi.notebooks.back}
-            title={vi.notebooks.back}
+            aria-label={t("Về danh sách")}
+            title={t("Về danh sách")}
             className="inline-flex size-8 items-center justify-center rounded-lg text-fg-2 transition hover:bg-subtle hover:text-fg"
           >
             <ArrowLeft className="size-[18px]" />
@@ -403,7 +408,7 @@ export default function NotebookPage() {
           <span className="h-4 w-px bg-line max-sm:hidden" aria-hidden />
           <span className="flex min-w-0 flex-1 items-center gap-2 px-1 text-fg-3">
             <LockKeyhole className="size-4 shrink-0" />
-            <span className="truncate font-serif text-[16px] font-medium tracking-tight text-fg sm:text-[17px]">{nb.title}</span>
+            <span className="truncate font-serif text-[16px] font-medium tracking-tight text-fg sm:text-[17px]">{nbTitle(nb.title)}</span>
           </span>
           <SettingsLink />
         </header>
@@ -447,16 +452,16 @@ export default function NotebookPage() {
         <div className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-canvas/70 p-6 backdrop-blur-[1px]">
           <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-accent bg-surface px-10 py-8 text-center shadow-lg">
             <Upload className="size-7 text-accent-text" />
-            <p className="text-[15px] font-medium text-fg">Thả tệp để thêm vào nguồn</p>
-            <p className="text-xs text-fg-3">PDF, Word, PowerPoint, Excel, TXT, MD, ảnh</p>
+            <p className="text-[15px] font-medium text-fg">{t("Thả tệp để thêm vào nguồn")}</p>
+            <p className="text-xs text-fg-3">{t("PDF, Word, PowerPoint, Excel, TXT, MD, ảnh")}</p>
           </div>
         </div>
       )}
       <header className="flex items-center gap-2 border-b border-line/85 bg-canvas px-3 py-2 sm:px-4">
         <Link
           to="/"
-          aria-label={vi.notebooks.back}
-          title={vi.notebooks.back}
+          aria-label={t("Về danh sách")}
+          title={t("Về danh sách")}
           className="inline-flex size-8 items-center justify-center rounded-lg text-fg-2 transition hover:bg-subtle hover:text-fg"
         >
           <ArrowLeft className="size-[18px]" />
@@ -465,7 +470,7 @@ export default function NotebookPage() {
         <div className="min-w-0 flex-1">
           {editing ? (
             <TitleEditor
-              initial={nb.title}
+              initial={nbTitle(nb.title)}
               onSave={(title) => {
                 setEditing(false);
                 update.mutate({ id: nb.id, title });
@@ -475,11 +480,11 @@ export default function NotebookPage() {
             />
           ) : (
             <h1
-              title={vi.notebooks.rename}
+              title={t("Đổi tên")}
               onClick={() => setEditing(true)}
               className="w-fit max-w-full cursor-text truncate rounded-lg px-2 py-0.5 font-serif text-[16px] font-medium tracking-tight text-fg transition hover:bg-subtle sm:text-[17px]"
             >
-              {nb.title}
+              {nbTitle(nb.title)}
             </h1>
           )}
         </div>
@@ -488,7 +493,7 @@ export default function NotebookPage() {
       </header>
 
       {/* Tab cho màn hình nhỏ */}
-      <nav className="flex border-b border-line bg-surface lg:hidden" role="tablist" aria-label="Khu vực">
+      <nav className="flex border-b border-line bg-surface lg:hidden" role="tablist" aria-label={t("Khu vực")}>
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
@@ -502,7 +507,7 @@ export default function NotebookPage() {
                 : "border-transparent text-fg-3 hover:text-fg-2"
             }`}
           >
-            <Icon className={`size-4 ${tab === key ? "text-accent-text" : ""}`} /> {label}
+            <Icon className={`size-4 ${tab === key ? "text-accent-text" : ""}`} /> {t(label)}
           </button>
         ))}
       </nav>
@@ -536,15 +541,15 @@ export default function NotebookPage() {
             <div className="hidden h-full flex-col items-center gap-2.5 py-2 max-lg:hidden lg:flex">
               <PanelToggleButton
                 side="left"
-                label="Mở rộng bảng điều khiển nguồn"
+                label={t("Mở rộng bảng điều khiển nguồn")}
                 onClick={() => toggleSources(false)}
               />
               <span className="h-px w-5 bg-line" aria-hidden />
               <button
                 type="button"
                 onClick={() => toggleSources(false)}
-                title={`${vi.workspace.sources} (${sourceCount})`}
-                aria-label={`${vi.workspace.sources} (${sourceCount})`}
+                title={t("Nguồn ({n})", { n: sourceCount })}
+                aria-label={t("Nguồn ({n})", { n: sourceCount })}
                 className="flex flex-col items-center gap-1 rounded-xl p-1.5 text-fg-3 transition hover:bg-subtle hover:text-fg cursor-pointer"
               >
                 <FileText className="size-4 text-accent-text" />
@@ -588,15 +593,15 @@ export default function NotebookPage() {
             <div className="hidden h-full flex-col items-center gap-2.5 py-2 max-lg:hidden lg:flex">
               <PanelToggleButton
                 side="right"
-                label="Mở rộng bảng điều khiển studio"
+                label={t("Mở rộng bảng điều khiển studio")}
                 onClick={() => toggleStudio(false)}
               />
               <span className="h-px w-5 bg-line" aria-hidden />
               <button
                 type="button"
                 onClick={() => toggleStudio(false)}
-                title="Tác vụ Studio"
-                aria-label="Tác vụ Studio"
+                title={t("Tác vụ Studio")}
+                aria-label={t("Tác vụ Studio")}
                 className="inline-flex size-8 cursor-pointer items-center justify-center rounded-xl text-fg-3 transition hover:bg-subtle hover:text-fg"
               >
                 <Sparkles className="size-4 text-accent-text" />
@@ -604,8 +609,8 @@ export default function NotebookPage() {
               <button
                 type="button"
                 onClick={() => toggleStudio(false)}
-                title="Ghi chú đã lưu"
-                aria-label="Ghi chú đã lưu"
+                title={t("Ghi chú đã lưu")}
+                aria-label={t("Ghi chú đã lưu")}
                 className="inline-flex size-8 cursor-pointer items-center justify-center rounded-xl text-fg-3 transition hover:bg-subtle hover:text-fg"
               >
                 <NotebookPen className="size-4 text-fg-3" />

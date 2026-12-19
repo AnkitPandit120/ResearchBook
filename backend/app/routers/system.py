@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
 from ..db import get_db
+from ..i18n import tr
 
 from ..schemas import SystemAction, SystemStatus
 from ..services import report, system
@@ -36,7 +37,7 @@ def update():
     """Cập nhật: tắt bản đang chạy rồi để start.bat chạy lại (cài thư viện / build giao diện mới nếu cần)."""
     st = system.status(fresh=True)
     if not st["update_available"]:
-        raise HTTPException(409, "Bạn đang dùng bản mới nhất, chưa có gì để cập nhật.")
+        raise HTTPException(409, tr("Bạn đang dùng bản mới nhất, chưa có gì để cập nhật."))
     action = "update" if st["update_kind"] == "npm" else "restart"  # bản npm: tải bản mới rồi chạy lại
     try:
         message = system.request(action)

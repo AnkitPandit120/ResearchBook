@@ -12,13 +12,14 @@ import {
   ChevronRight,
   Copy,
   CornerDownRight,
+  Languages,
   Loader2,
   RotateCcw,
   Square,
   TriangleAlert,
 } from "lucide-react";
 import type { Alternative, Citation } from "../../api/types";
-import { vi } from "../../i18n/vi";
+import { t } from "../../i18n";
 import { SourceIcon } from "../sources/SourceIcon";
 import { CitationChip, CitationGroupChip } from "./CitationChip";
 
@@ -37,7 +38,7 @@ export function ThinkingBlock({ text, active }: { text: string; active: boolean 
       >
         <ChevronRight className={`size-3.5 text-fg-3 transition-transform ${open ? "rotate-90" : ""}`} />
         {active ? <Loader2 className="size-3.5 animate-spin text-think" /> : <Brain className="size-3.5 text-think" />}
-        <span>{active ? vi.chat.thinking : vi.chat.thought}</span>
+        <span>{active ? t("Đang suy nghĩ…") : t("Phần suy luận")}</span>
       </button>
       {open && text && (
         <div className="max-h-[28rem] overflow-y-auto border-t border-line/80 px-3.5 py-3">
@@ -162,7 +163,7 @@ export function CitationList({ citations, onCite }: { citations: Citation[]; onC
         >
           <span className="inline-flex shrink-0 items-center gap-1 font-medium text-fg">
             <BookOpen className="size-3.5 text-accent-text" aria-hidden />
-            Nguồn
+            {t("Nguồn")}
           </span>
           <span className="h-3 w-px shrink-0 bg-line-strong/70" aria-hidden />
           <span className="min-w-0 truncate text-fg-2" title={summaryNames}>
@@ -172,7 +173,7 @@ export function CitationList({ citations, onCite }: { citations: Citation[]; onC
             {totalCites}
           </span>
           <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-accent-text">
-            Mở rộng <ChevronDown className="size-3.5 transition-transform group-hover:translate-y-px" />
+            {t("Mở rộng")} <ChevronDown className="size-3.5 transition-transform group-hover:translate-y-px" />
           </span>
         </button>
       ) : (
@@ -180,9 +181,9 @@ export function CitationList({ citations, onCite }: { citations: Citation[]; onC
           <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-fg">
               <BookOpen className="size-3.5 text-accent-text" aria-hidden />
-              Nguồn tham chiếu
+              {t("Nguồn tham chiếu")}
               <span className="font-normal text-fg-3">
-                ({groups.length} tài liệu · {totalCites} trích dẫn)
+                ({t("{n} tài liệu", { n: groups.length })} · {t("{n} trích dẫn", { n: totalCites })})
               </span>
             </span>
             <button
@@ -191,7 +192,7 @@ export function CitationList({ citations, onCite }: { citations: Citation[]; onC
               aria-expanded={true}
               className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg px-2 py-0.5 text-[11px] font-medium text-fg-2 transition hover:bg-subtle hover:text-fg"
             >
-              Thu gọn <ChevronDown className="size-3.5 rotate-180" />
+              {t("Thu gọn")} <ChevronDown className="size-3.5 rotate-180" />
             </button>
           </div>
           <div className="space-y-1.5">
@@ -203,7 +204,7 @@ export function CitationList({ citations, onCite }: { citations: Citation[]; onC
                 <button
                   type="button"
                   onClick={() => onCite?.(g.items[0])}
-                  title={`Mở "${g.title}"`}
+                  title={t('Mở "{title}"', { title: g.title })}
                   className="inline-flex max-w-full cursor-pointer items-center gap-1.5 font-medium text-fg transition hover:text-accent-text"
                 >
                   <SourceIcon type={g.type} className="size-3.5" />
@@ -225,11 +226,25 @@ export function CitationList({ citations, onCite }: { citations: Citation[]; onC
 
 // ------------------------------------------------------------------ trạng thái dừng
 
+/** Câu hỏi khác ngôn ngữ tài liệu: máy chủ đã dịch câu hỏi để tìm kèm (minh bạch, một dòng nhỏ). */
+export function TranslatedQueryNote({ query }: { query: unknown }) {
+  if (typeof query !== "string" || !query.trim()) return null;
+  return (
+    <p
+      className="mt-2 flex items-start gap-1.5 text-[11px] text-fg-3"
+      title={t("Câu hỏi khác ngôn ngữ với tài liệu nên đã được dịch sang ngôn ngữ của tài liệu để tìm đúng đoạn liên quan")}
+    >
+      <Languages className="mt-px size-3 shrink-0" aria-hidden />
+      <span className="min-w-0 break-words">{t("Đã tìm kèm bản dịch câu hỏi: “{query}”", { query: query.trim() })}</span>
+    </p>
+  );
+}
+
 export function StoppedNotice({ status }: { status: string }) {
   if (status !== "stopped") return null;
   return (
     <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-fg-3">
-      <Square className="size-3" /> {vi.chat.stopped}
+      <Square className="size-3" /> {t("Đã dừng")}
     </p>
   );
 }
@@ -256,7 +271,7 @@ export function ErrorBox({
       {onRetry && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-6">
           {canRetry && alternatives.length > 0 && (
-            <span className="text-xs text-danger">{vi.chat.retryOther}:</span>
+            <span className="text-xs text-danger">{t("Thử lại bằng model khác:")}</span>
           )}
           {canRetry &&
             alternatives.map((a) => (
@@ -274,7 +289,7 @@ export function ErrorBox({
             onClick={() => onRetry(null)}
             className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-danger hover:underline"
           >
-            {vi.chat.retrySame}
+            {t("Thử lại")}
           </button>
         </div>
       )}
@@ -317,7 +332,7 @@ export function AnswerActions({
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-fg-3 transition hover:bg-subtle hover:text-fg"
       >
         {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
-        {copied ? vi.chat.copied : vi.chat.copy}
+        {copied ? t("Đã chép") : t("Sao chép")}
       </button>
       {onSaveNote && (
         <button
@@ -334,7 +349,7 @@ export function AnswerActions({
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-fg-3 transition hover:bg-subtle hover:text-fg disabled:opacity-50"
         >
           {noteId ? <BookmarkCheck className="size-3.5 text-accent-text" /> : <BookmarkPlus className="size-3.5" />}
-          {noteId ? vi.chat.savedNote : vi.chat.saveNote}
+          {noteId ? t("Đã lưu ghi chú") : t("Lưu vào ghi chú")}
         </button>
       )}
     </div>

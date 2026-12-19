@@ -7,12 +7,14 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from ..db import get_db, new_id, now_iso
+from ..i18n import tr
 from ..schemas import (
     Notebook,
     NotebookCreate,
     NotebookCreated,
     NotebookPasswordResult,
     NotebookPasswordUpdate,
+    NotebookAnswerLang,
     NotebookPin,
     NotebookUnlock,
     NotebookUnlockResult,
@@ -26,7 +28,7 @@ router = APIRouter(prefix="/notebooks", tags=["notebooks"])
 
 _SELECT = """
 SELECT n.id, n.title, n.emoji, n.description, n.password_hash IS NOT NULL AS has_password,
-       n.pinned_at IS NOT NULL AS pinned, n.created_at, n.updated_at,
+       n.pinned_at IS NOT NULL AS pinned, n.answer_lang, n.created_at, n.updated_at,
        (SELECT COUNT(*) FROM sources s WHERE s.notebook_id = n.id) AS source_count
 FROM notebooks n
 """
@@ -48,7 +50,7 @@ def _out(row: sqlite3.Row, tokens: str | None) -> Notebook:
 def _row_or_404(db: sqlite3.Connection, notebook_id: str) -> sqlite3.Row:
     row = db.execute(_SELECT + " WHERE n.id = ?", (notebook_id,)).fetchone()
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy notebook")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
     return row
 
 def _get_or_404(db: sqlite3.Connection, notebook_id: str, tokens: str | None = None) -> Notebook:
@@ -94,7 +96,7 @@ def update_notebook(
     _row_or_404(db, notebook_id)
     changes = body.model_dump(exclude_unset=True)
     if "title" in changes and changes["title"] is None:
-        raise HTTPException(422, "Tiêu đề không được để trống")
+        raise HTTPException(422, tr("Tiêu đề không được để trống"))
     if changes:
         if "title" in changes:
             changes["title_locked"] = 1
@@ -104,6 +106,16 @@ def update_notebook(
                 f"UPDATE notebooks SET {cols}, updated_at = ? WHERE id = ?",
                 (*changes.values(), now_iso(), notebook_id),
             )
+    return _get_or_404(db, notebook_id, _tokens(request))
+
+@router.put("/{notebook_id}/answer-lang", response_model=Notebook)
+def set_answer_lang(notebook_id: str, body: NotebookAnswerLang, request: Request,
+                    db: sqlite3.Connection = Depends(get_db)):
+    """Ngôn ngữ trả lời (chat, gợi ý câu hỏi, Studio, cách tìm theo từ khoá). Là thiết lập, không phải nội dung:
+    không đổi "cập nhật lúc" (notebook không nhảy lên đầu danh sách)."""
+    _row_or_404(db, notebook_id)
+    with db:
+        db.execute("UPDATE notebooks SET answer_lang = ? WHERE id = ?", (body.answer_lang, notebook_id))
     return _get_or_404(db, notebook_id, _tokens(request))
 
 @router.put("/{notebook_id}/pin", response_model=Notebook)
@@ -131,7 +143,7 @@ def delete_notebook(notebook_id: str, db: sqlite3.Connection = Depends(get_db)):
 def _password_hash(db: sqlite3.Connection, notebook_id: str) -> str | None:
     row = db.execute("SELECT password_hash FROM notebooks WHERE id = ?", (notebook_id,)).fetchone()
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy notebook")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
     return row["password_hash"]
 
 def _verify_or_raise(notebook_id: str, password: str | None, stored: str) -> None:
@@ -139,10 +151,10 @@ def _verify_or_raise(notebook_id: str, password: str | None, stored: str) -> Non
     wait = lock.retry_after(notebook_id)
     if wait:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
-                            f"Nhập sai quá nhiều lần. Hãy thử lại sau {wait} giây.")
+                            tr("Nhập sai quá nhiều lần. Hãy thử lại sau {n} giây.", n=wait))
     if not password or not lock.verify_password(password, stored):
         lock.record_failure(notebook_id)
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Mật khẩu không đúng.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, tr("Mật khẩu không đúng."))
     lock.record_success(notebook_id)
 
 @router.post("/{notebook_id}/unlock", response_model=NotebookUnlockResult)
@@ -150,7 +162,7 @@ def unlock_notebook(notebook_id: str, body: NotebookUnlock, db: sqlite3.Connecti
     """Nhập đúng mật khẩu -> vé mở khoá (giao diện gửi lại trong header X-Notebook-Key)."""
     stored = _password_hash(db, notebook_id)
     if not stored:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Notebook này không đặt mật khẩu.")
+        raise HTTPException(status.HTTP_409_CONFLICT, tr("Notebook này không đặt mật khẩu."))
     _verify_or_raise(notebook_id, body.password, stored)
     return NotebookUnlockResult(token=lock.issue(notebook_id))
 
@@ -167,7 +179,7 @@ def set_password(notebook_id: str, body: NotebookPasswordUpdate, db: sqlite3.Con
     if stored:
         _verify_or_raise(notebook_id, body.current_password, stored)
     elif not body.new_password:
-        raise HTTPException(422, "Hãy nhập mật khẩu mới.")
+        raise HTTPException(422, tr("Hãy nhập mật khẩu mới."))
     new_hash = lock.hash_password(body.new_password) if body.new_password else None
     with db:
         db.execute("UPDATE notebooks SET password_hash = ?, updated_at = ? WHERE id = ?",

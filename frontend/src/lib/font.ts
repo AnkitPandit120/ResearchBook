@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { N } from "../i18n";
 
 /**
  * Font chữ của giao diện (menu "Tuỳ chỉnh → Font chữ"). Cả 4 lựa chọn đều hiển thị tốt tiếng Việt:
@@ -11,15 +12,16 @@ import { useSyncExternalStore } from "react";
  *
  * Áp dụng bằng data-font trên <html> (index.css đổi --font-sans / --font-serif theo giá trị này).
  * Lưu trong trình duyệt (localStorage) và đặt trước khi trang hiển thị (public/theme-init.js).
+ * label / hint là câu gốc (N): hiển thị bằng t(o.label), t(o.hint).
  */
 export type FontChoice = "default" | "vietnam" | "lora" | "system";
 const KEY = "rb-font";
 
 export const FONT_OPTIONS: { key: FontChoice; label: string; hint: string; sample: string }[] = [
-  { key: "default", label: "Literata + Inter", hint: "Mặc định: chữ đọc có chân, giao diện gọn", sample: "var(--rb-font-literata)" },
-  { key: "vietnam", label: "Be Vietnam Pro", hint: "Thiết kế riêng cho tiếng Việt, dấu rõ", sample: "var(--rb-font-bevietnam)" },
-  { key: "lora", label: "Lora", hint: "Nét mềm kiểu sách in, dễ đọc lâu", sample: "var(--rb-font-lora)" },
-  { key: "system", label: "Font hệ thống", hint: "Font của máy bạn (Segoe UI, San Francisco...)", sample: "var(--rb-font-system)" },
+  { key: "default", label: "Literata + Inter", hint: N("Mặc định: chữ đọc có chân, giao diện gọn"), sample: "var(--rb-font-literata)" },
+  { key: "vietnam", label: "Be Vietnam Pro", hint: N("Thiết kế riêng cho tiếng Việt, dấu rõ"), sample: "var(--rb-font-bevietnam)" },
+  { key: "lora", label: "Lora", hint: N("Nét mềm kiểu sách in, dễ đọc lâu"), sample: "var(--rb-font-lora)" },
+  { key: "system", label: N("Font hệ thống"), hint: N("Font của máy bạn (Segoe UI, San Francisco...)"), sample: "var(--rb-font-system)" },
 ];
 
 const VALID = new Set<string>(FONT_OPTIONS.map((o) => o.key));

@@ -15,6 +15,7 @@ import re
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from ..i18n import tr
 from .base import ExtractedDoc, IngestError, clean_text, has_meaningful_text
 
 NS = {
@@ -34,7 +35,7 @@ def _open(path: Path, kind: str) -> zipfile.ZipFile:
     try:
         return zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise IngestError(f"Không đọc được file {kind} (file hỏng hoặc không đúng định dạng).") from exc
+        raise IngestError(tr("Không đọc được file {kind} (file hỏng hoặc không đúng định dạng).", kind=kind)) from exc
 
 
 def _xml(z: zipfile.ZipFile, name: str):
@@ -45,7 +46,7 @@ def _xml(z: zipfile.ZipFile, name: str):
     except KeyError:
         return None
     if info.file_size > MAX_XML_BYTES:
-        raise IngestError("File quá lớn hoặc có cấu trúc bất thường, không đọc được.")
+        raise IngestError(tr("File quá lớn hoặc có cấu trúc bất thường, không đọc được."))
     parser = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False)
     with z.open(info) as f:
         return etree.fromstring(f.read(MAX_XML_BYTES + 1), parser)
@@ -112,7 +113,7 @@ def extract_pptx(path: Path) -> ExtractedDoc:
     with _open(path, "PowerPoint") as z:
         pres = _xml(z, "ppt/presentation.xml")
         if pres is None:
-            raise IngestError("File PowerPoint không hợp lệ (thiếu presentation.xml).")
+            raise IngestError(tr("File PowerPoint không hợp lệ (thiếu presentation.xml)."))
         rels = _rels(z, "ppt/presentation.xml")
         slides = [rels.get(s.get(f"{{{NS['r']}}}id") or "") for s in pres.findall("p:sldIdLst/p:sldId", NS)]
         parts: list[str] = []
@@ -134,7 +135,7 @@ def extract_pptx(path: Path) -> ExtractedDoc:
                     notes = [x.lstrip("- ") for x in nl if not re.fullmatch(r"\d+", x.strip("- "))]
             block = [f"# Slide {i}" + (f": {title}" if title else "")] + lines
             if notes:
-                block.append("Ghi chú của người thuyết trình: " + " ".join(notes))
+                block.append("Ghi chú của người thuyết trình: " + " ".join(notes))  # i18n-ignore: nội dung nguồn
             text = clean_text("\n".join(block))
             if parts:
                 offset += len(PAGE_SEPARATOR)
@@ -143,8 +144,8 @@ def extract_pptx(path: Path) -> ExtractedDoc:
             offset += len(text)
     text = PAGE_SEPARATOR.join(parts)
     if not has_meaningful_text(text):
-        raise IngestError("Không tìm thấy chữ trong file PowerPoint (slide có thể chỉ chứa ảnh). "
-                          "Hãy xuất ra PDF rồi tải lên để AI đọc chữ trong ảnh.")
+        raise IngestError(tr("Không tìm thấy chữ trong file PowerPoint (slide có thể chỉ chứa ảnh). "
+                             "Hãy xuất ra PDF rồi tải lên để AI đọc chữ trong ảnh."))
     return ExtractedDoc(text=text, page_map=page_map, page_count=len(slides))
 
 
@@ -165,7 +166,7 @@ def extract_xlsx(path: Path) -> ExtractedDoc:
     with _open(path, "Excel") as z:
         wb = _xml(z, "xl/workbook.xml")
         if wb is None:
-            raise IngestError("File Excel không hợp lệ (thiếu workbook.xml).")
+            raise IngestError(tr("File Excel không hợp lệ (thiếu workbook.xml)."))
         rels = _rels(z, "xl/workbook.xml")
         shared: list[str] = []
         sst = _xml(z, "xl/sharedStrings.xml")
@@ -210,7 +211,7 @@ def extract_xlsx(path: Path) -> ExtractedDoc:
                 blocks.append(f"# {name}\n" + "\n".join(rows))
     text = clean_text("\n\n".join(blocks))
     if not has_meaningful_text(text):
-        raise IngestError("File Excel không có dữ liệu chữ/số nào để đọc.")
+        raise IngestError(tr("File Excel không có dữ liệu chữ/số nào để đọc."))
     meta = {"truncated": truncated}
     return ExtractedDoc(text=text, meta=meta)
 

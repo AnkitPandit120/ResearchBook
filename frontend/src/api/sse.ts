@@ -1,6 +1,7 @@
 // Đọc luồng SSE từ một request POST (EventSource chỉ hỗ trợ GET nên dùng fetch + stream).
-import { ApiError, REMOTE_LOGIN_EVENT, reportLocked, unlockHeaders } from "./client";
+import { ApiError, REMOTE_LOGIN_EVENT, apiHeaders, reportLocked } from "./client";
 import type { ChatEvent } from "./types";
+import { t } from "../i18n";
 
 type AnyEvent = { type: string };
 
@@ -13,16 +14,16 @@ export async function* postSSE<E extends AnyEvent = ChatEvent>(
   try {
     res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...unlockHeaders() },
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...apiHeaders() },
       body: JSON.stringify(body),
       signal,
     });
   } catch (e) {
     if ((e as Error).name === "AbortError") return;
-    throw new ApiError(0, "Không kết nối được tới ResearchBook. Hãy kiểm tra ResearchBook còn đang mở không.");
+    throw new ApiError(0, t("Không kết nối được tới ResearchBook. Hãy kiểm tra ResearchBook còn đang mở không."));
   }
   if (!res.ok || !res.body) {
-    let message = `Lỗi ${res.status}`;
+    let message = t("Lỗi {status}", { status: res.status });
     try {
       const data = await res.json();
       if (typeof data?.detail === "string") message = data.detail;
@@ -51,7 +52,7 @@ export async function* postSSE<E extends AnyEvent = ChatEvent>(
     }
   } catch (e) {
     if ((e as Error).name === "AbortError") return;
-    throw new ApiError(0, "Mất kết nối tới ResearchBook giữa chừng.");
+    throw new ApiError(0, t("Mất kết nối tới ResearchBook giữa chừng."));
   } finally {
     reader.releaseLock();
   }

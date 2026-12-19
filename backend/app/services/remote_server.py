@@ -17,6 +17,7 @@ import socket
 from typing import Any
 
 from ..db import connect
+from ..i18n import N_
 from . import remote
 
 log = logging.getLogger("researchbook.remote")
@@ -30,6 +31,10 @@ def bind_host() -> str:
 _server: Any = None
 _task: asyncio.Task | None = None
 _lock = asyncio.Lock()
+
+
+class _PortsBusy(Exception):
+    """Mọi cổng thử (first..last) đều đang bận."""
 
 
 def _bind(port: int) -> socket.socket:
@@ -76,7 +81,7 @@ async def start(app: Any) -> None:
                 except OSError:
                     continue
             if sock is None:
-                raise OSError(f"cổng {cfg['port']}–{cfg['port'] + remote.PORT_TRIES - 1} đều đang bận")
+                raise _PortsBusy(cfg["port"], cfg["port"] + remote.PORT_TRIES - 1)
             if port != cfg["port"]:
                 conn = connect()
                 try:
@@ -95,14 +100,20 @@ async def start(app: Any) -> None:
                         ", ".join(f"https://{ip}:{port}" for ip in remote.lan_addresses()) or f"cổng {port}")
         except Exception as exc:  # noqa: BLE001 - máy chủ chính vẫn chạy bình thường
             log.exception("Không mở được cổng cho điện thoại")
-            remote.set_runtime(running=False, port=None, error=f"Chưa mở được cổng cho điện thoại: {exc}")
+            if isinstance(exc, _PortsBusy):
+                remote.set_runtime(running=False, port=None,
+                                   error=N_("Chưa mở được cổng cho điện thoại: cổng {first}–{last} đều đang bận"),
+                                   error_args={"first": exc.args[0], "last": exc.args[1]})
+            else:
+                remote.set_runtime(running=False, port=None, error=N_("Chưa mở được cổng cho điện thoại: {error}"),
+                                   error_args={"error": str(exc)})
 
 
 def _finished(task: asyncio.Task) -> None:
     remote.set_runtime(running=False)
     if not task.cancelled() and task.exception() is not None:
         log.error("Máy chủ cho điện thoại dừng do lỗi: %s", task.exception())
-        remote.set_runtime(error="Máy chủ cho điện thoại dừng do lỗi. Tắt rồi bật lại trong Cài đặt → Điện thoại.")
+        remote.set_runtime(error=N_("Máy chủ cho điện thoại dừng do lỗi. Tắt rồi bật lại trong Cài đặt → Điện thoại."))
 
 
 async def stop() -> None:

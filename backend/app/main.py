@@ -28,6 +28,7 @@ from .routers import whatsnew as whatsnew_router
 from .routers import remote as remote_router
 from .routers import folders as folders_router
 from .routers import storage as storage_router
+from .i18n import LangMiddleware, tr
 from .schemas import Health
 from .security import LocalOnlyMiddleware
 from .services import ingestion, report, system
@@ -53,7 +54,7 @@ async def lifespan(app: FastAPI):
     try:
         addons.process_pending()
     except Exception:  # noqa: BLE001 - không được làm hỏng khởi động
-        logging.getLogger("researchbook").exception("Không gỡ được mục đã hẹn")
+        logging.getLogger("researchbook").exception("Không gỡ được mục đã hẹn")  # i18n-ignore (log)
     # Vừa cập nhật lên phiên bản mới: dọn rác của bản cũ (chạy nền, mỗi phiên bản một lần).
     from .services import cleanup
 
@@ -104,6 +105,8 @@ app.add_middleware(
 )
 # Chặn trang web lạ trong trình duyệt gọi API (CSRF, DNS rebinding), giới hạn body, header bảo mật.
 app.add_middleware(LocalOnlyMiddleware)
+# Ngôn ngữ giao diện (header X-RB-Lang): lớp ngoài cùng để cả lỗi của các lớp trên cũng được dịch.
+app.add_middleware(LangMiddleware)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -121,7 +124,7 @@ async def _validation_error(request: Request, exc: RequestValidationError):
     errors = [
         {"loc": list(e.get("loc", [])), "msg": str(e.get("msg", ""))} for e in exc.errors()
     ]
-    msg = errors[0]["msg"] if errors else "Dữ liệu không hợp lệ"
+    msg = errors[0]["msg"] if errors else tr("Dữ liệu không hợp lệ")
     msg = msg.removeprefix("Value error, ")
     return UTF8JSONResponse(status_code=422, content={"detail": msg, "errors": errors})
 
@@ -179,7 +182,7 @@ if (FRONTEND_DIST / "index.html").is_file():
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
         if full_path.startswith("api/"):
-            return UTF8JSONResponse(status_code=404, content={"detail": "Không tìm thấy"})
+            return UTF8JSONResponse(status_code=404, content={"detail": tr("Không tìm thấy")})
         candidate = (FRONTEND_DIST / full_path).resolve()
         if full_path and candidate.is_file() and FRONTEND_DIST.resolve() in candidate.parents:
             return FileResponse(candidate, headers=NO_STALE)

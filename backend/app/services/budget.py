@@ -29,6 +29,7 @@ from typing import Any
 
 from ..config import settings
 from ..db import connect, now_iso
+from ..i18n import current, tr
 
 SETTINGS_KEY = "budget"
 MAX_LIMIT_USD = 100_000.0
@@ -96,7 +97,7 @@ def save_config(daily_limit: float | None, monthly_limit: float | None, action: 
                 token_daily_limit: int | None = None, token_monthly_limit: int | None = None) -> BudgetConfig:
     """Lưu hạn mức đặt trên web (None/0 = không giới hạn). Có hiệu lực ngay."""
     if action not in ("block", "warn"):
-        raise ValueError("action phải là block hoặc warn")
+        raise ValueError(tr("action phải là block hoặc warn"))
     value = {"daily_limit": _limit(daily_limit), "monthly_limit": _limit(monthly_limit), "action": action,
              "token_daily_limit": _token_limit(token_daily_limit),
              "token_monthly_limit": _token_limit(token_monthly_limit)}
@@ -156,19 +157,25 @@ class BudgetStatus:
     def message(self) -> str | None:
         if not self.over:
             if self.ratio() >= 0.8:
-                return (f"Đã dùng {self.ratio():.0%} ngân sách API "
-                        f"(hôm nay ≈ {usd(self.today_usd)}, tháng này ≈ {usd(self.month_usd)}).")
+                return tr("Đã dùng {pct}% ngân sách API (hôm nay ≈ {today}, tháng này ≈ {month}).",
+                          pct=_pct(self.ratio()), today=usd(self.today_usd), month=usd(self.month_usd))
             return None
-        which = []
-        if self.over_daily:
-            which.append(f"ngày ({usd(self.today_usd)} / ${self.daily_limit:g})")
-        if self.over_monthly:
-            which.append(f"tháng ({usd(self.month_usd)} / ${self.monthly_limit:g})")
-        head = "Đã vượt ngân sách API " + " và ".join(which) + "."
+        day = {"day_used": usd(self.today_usd), "day_limit": f"${self.daily_limit:g}"}
+        month = {"month_used": usd(self.month_usd), "month_limit": f"${self.monthly_limit:g}"}
+        if self.over_daily and self.over_monthly:
+            head = tr("Đã vượt ngân sách API ngày ({day_used} / {day_limit}) và tháng ({month_used} / {month_limit}).",
+                      **day, **month)
+        elif self.over_daily:
+            head = tr("Đã vượt ngân sách API ngày ({day_used} / {day_limit}).", **day)
+        else:
+            head = tr("Đã vượt ngân sách API tháng ({month_used} / {month_limit}).", **month)
         if self.action == "block":
-            return (head + f" ResearchBook tạm dừng gọi AI {_until(self.over_monthly)}. Muốn tiếp tục ngay, "
-                    "hãy tăng hoặc tắt hạn mức trong Cài đặt → Chi phí & sao lưu.")
-        return head + " (Đang ở chế độ chỉ cảnh báo: vẫn tiếp tục gọi AI.)"
+            if self.over_monthly:
+                return _join(head, tr("ResearchBook tạm dừng gọi AI tới 0:00 ngày 1 tháng sau (giờ Việt Nam). Muốn "
+                                      "tiếp tục ngay, hãy tăng hoặc tắt hạn mức trong Cài đặt → Chi phí & sao lưu."))
+            return _join(head, tr("ResearchBook tạm dừng gọi AI tới 0:00 ngày mai (giờ Việt Nam). Muốn tiếp tục ngay, "
+                                  "hãy tăng hoặc tắt hạn mức trong Cài đặt → Chi phí & sao lưu."))
+        return _join(head, tr("(Đang ở chế độ chỉ cảnh báo: vẫn tiếp tục gọi AI.)"))
 
     # ---- token: Custom Provider ------------------------------------------------------
 
@@ -199,19 +206,28 @@ class BudgetStatus:
     def tokens_message(self) -> str | None:
         if not self.tokens_over:
             if self.tokens_ratio() >= 0.8:
-                return (f"Đã dùng {self.tokens_ratio():.0%} hạn mức token của Custom Provider "
-                        f"(hôm nay {tokens(self.today_tokens)}, tháng này {tokens(self.month_tokens)} token).")
+                return tr("Đã dùng {pct}% hạn mức token của Custom Provider (hôm nay {today}, tháng này {month} token).",
+                          pct=_pct(self.tokens_ratio()), today=tokens(self.today_tokens),
+                          month=tokens(self.month_tokens))
             return None
-        which = []
-        if self.tokens_over_daily:
-            which.append(f"ngày ({tokens(self.today_tokens)} / {tokens(self.token_daily_limit)} token)")
-        if self.tokens_over_monthly:
-            which.append(f"tháng ({tokens(self.month_tokens)} / {tokens(self.token_monthly_limit)} token)")
-        head = "Đã vượt hạn mức token của Custom Provider " + " và ".join(which) + "."
+        day = {"day_used": tokens(self.today_tokens), "day_limit": tokens(self.token_daily_limit)}
+        month = {"month_used": tokens(self.month_tokens), "month_limit": tokens(self.token_monthly_limit)}
+        if self.tokens_over_daily and self.tokens_over_monthly:
+            head = tr("Đã vượt hạn mức token của Custom Provider ngày ({day_used} / {day_limit} token) và tháng "
+                      "({month_used} / {month_limit} token).", **day, **month)
+        elif self.tokens_over_daily:
+            head = tr("Đã vượt hạn mức token của Custom Provider ngày ({day_used} / {day_limit} token).", **day)
+        else:
+            head = tr("Đã vượt hạn mức token của Custom Provider tháng ({month_used} / {month_limit} token).", **month)
         if self.action == "block":
-            return (head + f" ResearchBook tạm dừng gọi các nhà cung cấp tuỳ chỉnh {_until(self.tokens_over_monthly)}"
-                    ". Muốn tiếp tục ngay, hãy tăng hoặc tắt hạn mức token trong Cài đặt → Chi phí & sao lưu.")
-        return head + " (Đang ở chế độ chỉ cảnh báo: vẫn tiếp tục gọi AI.)"
+            if self.tokens_over_monthly:
+                return _join(head, tr("ResearchBook tạm dừng gọi các nhà cung cấp tuỳ chỉnh tới 0:00 ngày 1 tháng sau "
+                                      "(giờ Việt Nam). Muốn tiếp tục ngay, hãy tăng hoặc tắt hạn mức token trong Cài "
+                                      "đặt → Chi phí & sao lưu."))
+            return _join(head, tr("ResearchBook tạm dừng gọi các nhà cung cấp tuỳ chỉnh tới 0:00 ngày mai (giờ Việt "
+                                  "Nam). Muốn tiếp tục ngay, hãy tăng hoặc tắt hạn mức token trong Cài đặt → Chi phí & "
+                                  "sao lưu."))
+        return _join(head, tr("(Đang ở chế độ chỉ cảnh báo: vẫn tiếp tục gọi AI.)"))
 
     # ---- theo nhà cung cấp của lượt gọi ---------------------------------------------
 
@@ -254,8 +270,12 @@ class BudgetStatus:
         }
 
 
-def _until(monthly: bool) -> str:
-    return "tới 0:00 ngày 1 tháng sau (giờ Việt Nam)" if monthly else "tới 0:00 ngày mai (giờ Việt Nam)"
+def _pct(ratio: float) -> str:
+    return f"{ratio:.0%}".rstrip("%")
+
+def _join(*sentences: str) -> str:
+    """Nối các câu đã dịch (tiếng Trung không cách sau dấu câu)."""
+    return ("" if current() == "zh" else " ").join(sentences)
 
 
 def tokens(n: int) -> str:

@@ -17,6 +17,7 @@ import json
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .db import connect
+from .i18n import N_, LangMiddleware, tr
 from .services import remote
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -27,7 +28,7 @@ HOST_ONLY_ALL = ("/api/backups", "/api/system/report", "/api/remote/")
 # Từ điện thoại chỉ xem, không sửa: API key / model / đọc hiểu, ngân sách, cập nhật / tắt, Bộ cài, hướng dẫn lần đầu,
 # giữ / giải phóng file gốc hàng loạt.
 HOST_ONLY_WRITE = ("/api/settings/", "/api/system/", "/api/addons", "/api/budget", "/api/onboarding/", "/api/storage")
-HOST_ONLY_MESSAGE = "Việc này chỉ làm được trên máy tính đang chạy ResearchBook."
+HOST_ONLY_MESSAGE = N_("Việc này chỉ làm được trên máy tính đang chạy ResearchBook.")
 
 
 def host_only(path: str, method: str) -> bool:
@@ -59,8 +60,13 @@ def _split_host(value: str) -> str:
 class RemoteGate:
     def __init__(self, app: ASGIApp):
         self.app = app
+        # Cổng đứng trước app (và LangMiddleware của app): tự đặt ngôn ngữ (X-RB-Lang) cho thông báo chặn.
+        self._with_lang = LangMiddleware(self._gate)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        await self._with_lang(scope, receive, send)
+
+    async def _gate(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "lifespan":
             await self.app(scope, receive, send)
             return
@@ -69,23 +75,23 @@ class RemoteGate:
             return
         client = scope.get("client") or ("", 0)
         if not remote.is_private(client[0]):
-            await _reject(send, 403, "Chỉ mở được từ máy trong cùng mạng nội bộ.")
+            await _reject(send, 403, tr("Chỉ mở được từ máy trong cùng mạng nội bộ."))
             return
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
         host_header = headers.get("host", "")
         if not host_header or not remote.host_allowed(_split_host(host_header)):
-            await _reject(send, 421, "Địa chỉ không hợp lệ. Hãy mở đúng địa chỉ hiện trong Cài đặt → Điện thoại.")
+            await _reject(send, 421, tr("Địa chỉ không hợp lệ. Hãy mở đúng địa chỉ hiện trong Cài đặt → Điện thoại."))
             return
         path: str = scope.get("path", "")
         method: str = scope.get("method", "GET")
         if path.startswith(NEVER_REMOTE):
-            await _reject(send, 404, "Không có trang này.")
+            await _reject(send, 404, tr("Không có trang này."))
             return
         if method not in SAFE_METHODS:
             origin = headers.get("origin")
             expected = f"https://{host_header.strip().lower()}"
             if headers.get("sec-fetch-site") == "cross-site" or not origin or origin.lower() != expected:
-                await _reject(send, 403, "Yêu cầu từ trang web khác bị chặn.")
+                await _reject(send, 403, tr("Yêu cầu từ trang web khác bị chặn."))
                 return
         session_id = None
         token = read_cookie(headers.get("cookie", ""), remote.COOKIE)
@@ -96,10 +102,10 @@ class RemoteGate:
             finally:
                 conn.close()
         if path.startswith("/api/") and path not in PUBLIC_API and session_id is None:
-            await _reject(send, 401, "Cần đăng nhập.", code="remote_login")
+            await _reject(send, 401, tr("Cần đăng nhập."), code="remote_login")
             return
         if host_only(path, method):
-            await _reject(send, 403, HOST_ONLY_MESSAGE, code="host_only")
+            await _reject(send, 403, tr(HOST_ONLY_MESSAGE), code="host_only")
             return
 
         scope = {**scope, "researchbook.remote": True, "researchbook.session": session_id}

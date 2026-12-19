@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
+from ..i18n import tr
 from ..schemas import AddonAction, AddonStatus
 from ..services import addons
 
@@ -22,7 +23,8 @@ def install_addon(addon_id: str):
     except addons.AddonError as exc:
         raise HTTPException(409 if addons.find(addon_id) else 404, str(exc)) from exc
     addon = addons.find(addon_id)
-    return AddonAction(message=f"Đang cài {addon.title}.", addon=AddonStatus(**addons.status(addon)))  # type: ignore[arg-type]
+    return AddonAction(message=tr("Đang cài {name}.", name=tr(addon.title)),  # type: ignore[union-attr]
+                       addon=AddonStatus(**addons.status(addon)))  # type: ignore[arg-type]
 
 
 @router.post("/{addon_id}/uninstall", response_model=AddonAction, status_code=202)

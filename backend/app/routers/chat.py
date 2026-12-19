@@ -13,9 +13,11 @@ from ..chat import context as context_estimator
 from ..chat.citation_check import refresh_citations
 from ..chat.prompts import SYSTEM_PROMPT
 from ..chat.service import ChatRequest, run_chat
+from ..chat.language import language_block, language_reminder
 from ..chat.styles import style_block, style_reminder
 from ..config import settings
 from ..db import connect, get_db
+from ..i18n import tr
 from ..services import budget
 from ..providers.base import _Abort
 from ..providers.model_info import ModelInfo
@@ -49,11 +51,11 @@ SSE_HEADERS = {
 def _ensure_notebook(db: sqlite3.Connection, notebook_id: str) -> sqlite3.Row:
     row = db.execute(
         "SELECT id, chat_model, chat_reasoning, studio_model, studio_reasoning,"
-        " chat_style, chat_length, chat_custom_prompt FROM notebooks WHERE id = ?",
+        " chat_style, chat_length, chat_custom_prompt, answer_lang FROM notebooks WHERE id = ?",
         (notebook_id,),
     ).fetchone()
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy notebook")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
     return row
 
 
@@ -64,14 +66,14 @@ def model_out(m: ModelInfo, registry: ModelRegistry) -> ModelOut:
         provider=m.provider,
         provider_label=provider.label,
         model=m.model,
-        label=m.label,
+        label=tr(m.label),
         context_window=m.context_window,
         max_output_tokens=m.max_output_tokens,
         supports_reasoning=m.supports_reasoning,
         reasoning_levels=list(m.reasoning_levels),
         default_reasoning=m.default_reasoning,
         streaming=m.streaming,
-        price_note=m.price_note,
+        price_note=tr(m.price_note) if m.price_note else None,
         price=m.price.as_dict() if m.price else None,
         cheap=m.cheap,
         vision=m.vision,
@@ -108,11 +110,11 @@ async def list_remote_models(provider_id: str, registry: ModelRegistry = Depends
     """Nút "Làm mới": hỏi API của hãng xem có model nào (để gợi ý thêm vào models.json)."""
     provider = registry.providers.get(provider_id)
     if provider is None:
-        raise HTTPException(404, "Không có nhà cung cấp này")
+        raise HTTPException(404, tr("Không có nhà cung cấp này"))
     if not provider.available:
         return RemoteModelsResponse(
             provider=provider_id, ok=False, models=[],
-            error=f"Chưa có API key của {provider.label} (Cài đặt → AI & API key).",
+            error=tr("Chưa có API key của {provider} (Cài đặt → AI & API key).", provider=provider.label),
         )
     try:
         items = await provider.list_remote_models()
@@ -121,7 +123,7 @@ async def list_remote_models(provider_id: str, registry: ModelRegistry = Depends
     except Exception:  # noqa: BLE001 - lỗi mạng v.v.: báo gọn, không lộ chi tiết
         return RemoteModelsResponse(
             provider=provider_id, ok=False, models=[],
-            error=f"Không lấy được danh sách model từ {provider.label}. Hãy thử lại sau.",
+            error=tr("Không lấy được danh sách model từ {provider}. Hãy thử lại sau.", provider=provider.label),
         )
     known = {m.model for m in registry.all_models() if m.provider == provider_id}
     return RemoteModelsResponse(
@@ -240,27 +242,27 @@ def _describe_usage_models(rows: list[dict], registry: ModelRegistry) -> None:
         ranker = rerank_mod.find(mid) if info is None else None   # "voyage:rerank-3" (xếp hạng lại)
         tts = TTS_MODELS.get(mid.split(":", 1)[1]) if info is None and ":" in mid else None  # Tóm tắt âm thanh
         if info is not None:
-            label = info.label
+            label = tr(info.label)
         elif tts is not None:
-            label = tts.label
+            label = tr(tts.label)
         elif ranker is not None:
-            label = ranker.label
+            label = tr(ranker.label)
         elif embed:
             label = embed.group(1)
         else:
-            label = mid.split(":", 1)[1] if ":" in mid else (mid or "Không rõ")
+            label = mid.split(":", 1)[1] if ":" in mid else (mid or tr("Không rõ"))
         if provider is not None:
             plabel = provider.label
         elif pid.startswith("custom-"):
-            plabel = "Nhà cung cấp tuỳ chỉnh (đã xoá)"
+            plabel = tr("Nhà cung cấp tuỳ chỉnh (đã xoá)")
         elif (embed or ranker) and pid in EMBED_PROVIDERS:  # hãng chỉ dùng để đọc hiểu (Voyage AI, Cohere, Jina AI)
             plabel = EMBED_PROVIDERS[pid].label
         else:
-            plabel = pid or "Không rõ"
+            plabel = pid or tr("Không rõ")
         r["provider"] = pid or None
         r["label"] = label
-        r["provider_label"] = (f"{plabel} · xếp hạng lại" if ranker else
-                               f"{plabel} · tìm theo ý nghĩa" if embed else plabel)
+        r["provider_label"] = (tr("{provider} · xếp hạng lại", provider=plabel) if ranker else
+                               tr("{provider} · tìm theo ý nghĩa", provider=plabel) if embed else plabel)
         r["provider_kind"] = getattr(provider, "kind", None) if getattr(provider, "custom", False) else None
         # Model đã ngừng (không còn trong danh mục) hoặc của nhà cung cấp tuỳ chỉnh đã xoá: gộp ở dưới.
         r["unknown"] = info is None and ranker is None and tts is None and not embed
@@ -278,9 +280,9 @@ def _merge_unknown(rows: list[dict]) -> None:
         vals = [r.get(key) for r in gone if r.get(key) is not None]
         return sum(vals) if vals else None
 
-    merged = {"model_id": None, "provider": None, "label": "Không rõ/Đã xóa",
-              "provider_label": f"{len(gone)} model đã ngừng hoặc đã xoá" if len(gone) > 1 else
-              "Model đã ngừng hoặc đã xoá", "provider_kind": None, "unknown": True,
+    merged = {"model_id": None, "provider": None, "label": tr("Không rõ/Đã xóa"),
+              "provider_label": tr("{n} model đã ngừng hoặc đã xoá", n=len(gone)) if len(gone) > 1 else
+              tr("Model đã ngừng hoặc đã xoá"), "provider_kind": None, "unknown": True,
               "calls": sum(r.get("calls") or 0 for r in gone)}
     for key in ("input_tokens", "output_tokens", "cached_tokens", "cost_usd", "credits", "unpriced_calls"):
         merged[key] = total(key)
@@ -323,7 +325,7 @@ def _check_budget(db: sqlite3.Connection, provider_id: str) -> None:
 @router.post(
     "/notebooks/{notebook_id}/chat",
     response_class=StreamingResponse,
-    responses={200: {"content": {"text/event-stream": {}}, "description": "Luồng SSE"}},
+    responses={200: {"content": {"text/event-stream": {}}, "description": "Luồng SSE"}},  # i18n-ignore (OpenAPI)
 )
 def chat(
     notebook_id: str,
@@ -347,7 +349,7 @@ def chat(
             (body.retry_of, notebook_id),
         ).fetchone()
         if row is None:
-            raise HTTPException(404, "Không tìm thấy câu hỏi cần thử lại")
+            raise HTTPException(404, tr("Không tìm thấy câu hỏi cần thử lại"))
         question = row["content"]
 
     estimate = context_estimator.estimate(
@@ -367,18 +369,42 @@ def chat(
         style=nb["chat_style"] or "default",
         length=nb["chat_length"] or "default",
         custom_prompt=nb["chat_custom_prompt"],
+        answer_lang=_answer_lang(nb),
+        translator=_translator(registry, info, provider),
     )
     return StreamingResponse(run_chat(req), media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+def _translator(registry: ModelRegistry, info: ModelInfo, provider):
+    """Model dịch câu hỏi khi khác ngôn ngữ tài liệu (chat/translate.py): model rẻ nhất CÙNG HÃNG với model đang
+    chat (câu hỏi không bị gửi sang hãng khác), không có thì chính model đang chat."""
+    from ..services.quick_ai import pick_low_cost_model
+
+    try:
+        cheap = pick_low_cost_model(registry, provider=info.provider)
+        if cheap is not None and cheap.id != info.id:
+            return cheap, registry.provider(cheap.provider)
+    except Exception:  # noqa: BLE001 - không chọn được thì dùng chính model đang chat
+        pass
+    return info, provider
 
 
 # ------------------------------------------------------------------ cấu hình cuộc trò chuyện
 
 
+def _answer_lang(nb: sqlite3.Row) -> str:
+    value = nb["answer_lang"] if "answer_lang" in nb.keys() else None
+    return value if value in ("auto", "vi", "en", "fr") else "auto"
+
+
 def _style_extra(nb: sqlite3.Row) -> str:
-    """Phần chỉ dẫn phong cách / độ dài thêm vào prompt của notebook này (cuối system prompt + lời nhắc
+    """Phần chỉ dẫn phong cách / độ dài / ngôn ngữ thêm vào prompt của notebook này (cuối system prompt + lời nhắc
     trước câu hỏi) - để ước lượng token cho đúng."""
-    return (style_block(nb["chat_style"], nb["chat_length"], nb["chat_custom_prompt"])
-            + style_reminder(nb["chat_style"], nb["chat_length"], nb["chat_custom_prompt"]))
+    lang = _answer_lang(nb)
+    custom = nb["chat_style"] == "custom" and bool((nb["chat_custom_prompt"] or "").strip())
+    return (style_block(nb["chat_style"], nb["chat_length"], nb["chat_custom_prompt"], lang) + language_block(lang)
+            + style_reminder(nb["chat_style"], nb["chat_length"], nb["chat_custom_prompt"])
+            + language_reminder(lang, None, custom_style=custom))
 
 
 def _chat_config(row: sqlite3.Row) -> ChatConfig:
@@ -400,7 +426,7 @@ def update_chat_config(notebook_id: str, body: ChatConfig, db: sqlite3.Connectio
     _ensure_notebook(db, notebook_id)
     custom = body.custom_prompt.strip()
     if body.style == "custom" and not custom:
-        raise HTTPException(422, "Hãy viết chỉ dẫn cho chế độ Tuỳ chỉnh (hoặc chọn Mặc định).")
+        raise HTTPException(422, tr("Hãy viết chỉ dẫn cho chế độ Tuỳ chỉnh (hoặc chọn Mặc định)."))
     with db:
         db.execute(
             "UPDATE notebooks SET chat_style = ?, chat_length = ?, chat_custom_prompt = ? WHERE id = ?",
@@ -425,7 +451,7 @@ def list_messages(
     registry: ModelRegistry = Depends(get_registry),
 ):
     _ensure_notebook(db, notebook_id)
-    labels = {m.id: m.label for m in registry.all_models()}
+    labels = {m.id: tr(m.label) for m in registry.all_models()}
     rows = db.execute(
         "SELECT m.id, m.notebook_id, m.role, m.content, m.citations, m.model_id, m.reasoning,"
         " m.thinking, m.suggestions, m.reply_to, m.status, m.usage, m.created_at,"

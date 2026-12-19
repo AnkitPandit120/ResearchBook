@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { vi } from "../../i18n/vi";
+import { t } from "../../i18n";
 
 interface Props {
   initial: string;
@@ -22,8 +22,8 @@ export function TitleEditor({ initial, onSave, onCancel, className = "" }: Props
   const commit = () => {
     if (done.current) return;
     done.current = true;
-    const t = value.trim();
-    if (t && t !== initial) onSave(t);
+    const title = value.trim();
+    if (title && title !== initial) onSave(title);
     else onCancel();
   };
 
@@ -32,8 +32,8 @@ export function TitleEditor({ initial, onSave, onCancel, className = "" }: Props
       ref={ref}
       value={value}
       maxLength={200}
-      aria-label={vi.notebooks.titlePlaceholder}
-      placeholder={vi.notebooks.titlePlaceholder}
+      aria-label={t("Tên notebook")}
+      placeholder={t("Tên notebook")}
       onChange={(e) => setValue(e.target.value)}
       onBlur={commit}
       onClick={(e) => e.stopPropagation()}

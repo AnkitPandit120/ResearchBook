@@ -20,6 +20,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 from ..config import MB, settings
+from ..i18n import tr
 from .base import ExtractedDoc, IngestError, clean_text, has_meaningful_text
 
 log = logging.getLogger(__name__)
@@ -51,16 +52,16 @@ class FetchResult:
 def normalize_url(raw: str) -> str:
     url = (raw or "").strip()
     if not url:
-        raise IngestError("Hãy nhập địa chỉ trang web.")
+        raise IngestError(tr("Hãy nhập địa chỉ trang web."))
     if len(url) > MAX_URL_LENGTH:
-        raise IngestError("Địa chỉ web quá dài.")
+        raise IngestError(tr("Địa chỉ web quá dài."))
     if not _HAS_SCHEME.match(url):
         url = "https://" + url
     parts = urlsplit(url)
     if parts.scheme.lower() not in ("http", "https"):
-        raise IngestError("Chỉ hỗ trợ địa chỉ bắt đầu bằng http:// hoặc https://")
+        raise IngestError(tr("Chỉ hỗ trợ địa chỉ bắt đầu bằng http:// hoặc https://"))
     if not parts.hostname or " " in parts.netloc:
-        raise IngestError("Địa chỉ web không hợp lệ.")
+        raise IngestError(tr("Địa chỉ web không hợp lệ."))
     return url
 
 
@@ -70,7 +71,7 @@ def resolve_host(host: str) -> list[str]:
         infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
     except socket.gaierror as exc:
         raise IngestError(
-            f"Không tìm thấy tên miền \"{host}\". Kiểm tra lại địa chỉ hoặc kết nối mạng."
+            tr("Không tìm thấy tên miền \"{host}\". Kiểm tra lại địa chỉ hoặc kết nối mạng.", host=host)
         ) from exc
     return sorted({info[4][0] for info in infos})
 
@@ -85,12 +86,12 @@ def _is_forbidden(ip_text: str) -> bool:
 def check_url_allowed(url: str) -> None:
     host = urlsplit(url).hostname or ""
     if host.lower() in ("localhost", "localhost.localdomain") or host.lower().endswith(".localhost"):
-        raise IngestError("Không thể thêm địa chỉ nội bộ của máy này (localhost).")
+        raise IngestError(tr("Không thể thêm địa chỉ nội bộ của máy này (localhost)."))
     for ip in resolve_host(host):
         if _is_forbidden(ip):
-            raise IngestError(
+            raise IngestError(tr(
                 "Không thể thêm địa chỉ nội bộ của máy này (localhost, 127.x, 169.254.x...)."
-            )
+            ))
 
 
 # ------------------------------------------------------------- tải trang
@@ -110,24 +111,24 @@ def make_client() -> httpx.Client:
 
 def _http_error_message(code: int) -> str:
     if code in (401, 403):
-        return (
-            f"Trang yêu cầu đăng nhập hoặc không cho công cụ tự động tải (mã {code}). "
-            "Bạn có thể mở trang, sao chép nội dung và dùng \"Dán văn bản\"."
+        return tr(
+            "Trang yêu cầu đăng nhập hoặc không cho công cụ tự động tải (mã {code}). "
+            "Bạn có thể mở trang, sao chép nội dung và dùng \"Dán văn bản\".", code=code
         )
     if code == 404:
-        return "Không tìm thấy trang (lỗi 404). Kiểm tra lại địa chỉ."
+        return tr("Không tìm thấy trang (lỗi 404). Kiểm tra lại địa chỉ.")
     if code == 410:
-        return "Trang đã bị gỡ (lỗi 410)."
+        return tr("Trang đã bị gỡ (lỗi 410).")
     if code == 429:
-        return "Trang đang giới hạn số lần truy cập (lỗi 429). Hãy thử lại sau."
+        return tr("Trang đang giới hạn số lần truy cập (lỗi 429). Hãy thử lại sau.")
     if code >= 500:
-        return f"Máy chủ của trang web đang gặp lỗi (mã {code}). Hãy thử lại sau."
-    return f"Trang trả về lỗi {code}."
+        return tr("Máy chủ của trang web đang gặp lỗi (mã {code}). Hãy thử lại sau.", code=code)
+    return tr("Trang trả về lỗi {code}.", code=code)
 
 
 def fetch(url: str) -> FetchResult:
     max_bytes = settings.url_max_mb * MB
-    too_big = f"Trang web quá lớn (vượt quá {settings.url_max_mb} MB)."
+    too_big = tr("Trang web quá lớn (vượt quá {size} MB).", size=settings.url_max_mb)
     deadline = time.monotonic() + settings.url_timeout * 2
     try:
         with make_client() as client:
@@ -137,7 +138,7 @@ def fetch(url: str) -> FetchResult:
                     if resp.is_redirect:
                         location = resp.headers.get("location")
                         if not location:
-                            raise IngestError("Trang chuyển hướng nhưng không cho địa chỉ mới.")
+                            raise IngestError(tr("Trang chuyển hướng nhưng không cho địa chỉ mới."))
                         url = normalize_url(urljoin(url, location))
                         continue
                     if resp.status_code >= 400:
@@ -151,20 +152,20 @@ def fetch(url: str) -> FetchResult:
                         if len(buf) > max_bytes:
                             raise IngestError(too_big)
                         if time.monotonic() > deadline:
-                            raise IngestError("Tải trang quá lâu, đã dừng. Hãy thử lại sau.")
+                            raise IngestError(tr("Tải trang quá lâu, đã dừng. Hãy thử lại sau."))
                     return FetchResult(
                         url=str(resp.url),
                         body=bytes(buf),
                         content_type=resp.headers.get("content-type", ""),
                         charset=resp.charset_encoding,
                     )
-            raise IngestError("Trang chuyển hướng quá nhiều lần.")
+            raise IngestError(tr("Trang chuyển hướng quá nhiều lần."))
     except httpx.TimeoutException as exc:
         raise IngestError(
-            f"Hết thời gian chờ khi tải trang ({settings.url_timeout} giây). Hãy thử lại sau."
+            tr("Hết thời gian chờ khi tải trang ({seconds} giây). Hãy thử lại sau.", seconds=settings.url_timeout)
         ) from exc
     except httpx.HTTPError as exc:
-        raise IngestError(f"Không tải được trang web: {exc.__class__.__name__}.") from exc
+        raise IngestError(tr("Không tải được trang web: {error}.", error=exc.__class__.__name__)) from exc
 
 
 # ------------------------------------------------------------- trích nội dung
@@ -203,11 +204,11 @@ def extract_html(html: str | bytes, url: str | None = None) -> ExtractedDoc:
         text = trafilatura.extract(html, favor_recall=True, **options) or text
     text = clean_text(text or "")
     if not has_meaningful_text(text):
-        raise IngestError(
+        raise IngestError(tr(
             "Không lấy được nội dung chính của trang. Trang có thể cần JavaScript, "
             "yêu cầu đăng nhập, hoặc gần như không có chữ. Bạn có thể sao chép nội dung "
             "và dùng \"Dán văn bản\"."
-        )
+        ))
     title = None
     try:
         meta = trafilatura.extract_metadata(html, default_url=url)
@@ -224,7 +225,7 @@ def extract_url(raw_url: str) -> ExtractedDoc:
     ctype = result.content_type.split(";", 1)[0].strip().lower()
     body = result.body
     if not body:
-        raise IngestError("Trang web không trả về nội dung.")
+        raise IngestError(tr("Trang web không trả về nội dung."))
 
     if ctype == "application/pdf" or body[:5] == b"%PDF-":
         from .pdf import extract_pdf
@@ -237,7 +238,7 @@ def extract_url(raw_url: str) -> ExtractedDoc:
 
         doc = extract_text_bytes(body)
     else:
-        raise IngestError(f"Không hỗ trợ loại nội dung \"{ctype or 'không rõ'}\" từ địa chỉ này.")
+        raise IngestError(tr("Không hỗ trợ loại nội dung \"{type}\" từ địa chỉ này.", type=ctype or tr("không rõ")))
 
     doc.meta["final_url"] = result.url
     if not doc.title:

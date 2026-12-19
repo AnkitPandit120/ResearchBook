@@ -30,6 +30,7 @@ from pathlib import Path
 
 from ..config import BACKEND_DIR, MODELS_DIR, settings
 from ..db import now_iso
+from ..i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -122,7 +123,7 @@ def _convert_vectors(conn: sqlite3.Connection, half: bool) -> int:
 def set_compact_vectors(conn: sqlite3.Connection, on: bool) -> dict:
     """Bật: đổi vector sang float16 rồi nén database (ổ đĩa nhỏ đi thật). Tắt: đổi lại float32 (database to lại)."""
     if not _convert_lock.acquire(blocking=False):
-        raise CleanupBusy("Đang chuyển đổi dữ liệu đọc hiểu, đợi một chút rồi thử lại.")
+        raise CleanupBusy(tr("Đang chuyển đổi dữ liệu đọc hiểu, đợi một chút rồi thử lại."))
     try:
         before = _db_bytes()
         with conn:
@@ -396,44 +397,45 @@ def overview(conn: sqlite3.Connection) -> dict:
     other = max(_dir_size(settings.data_dir) - known, 0)
 
     categories = [
-        {"key": "originals", "label": "Tài liệu gốc", "bytes": originals,
-         "hint": f"{sum(n['files'] for n in notebooks)} file PDF, Word, ảnh… đã tải lên"},
-        {"key": "content", "label": "Nội dung & chỉ mục tìm kiếm", "bytes": db["content_bytes"],
-         "hint": "Chữ đã trích, các đoạn, chỉ mục tìm kiếm, chat, ghi chú"},
-        {"key": "vectors", "label": "Dữ liệu đọc hiểu (embedding)", "bytes": db["vectors_bytes"],
-         "hint": "Để tìm theo ý nghĩa"},
-        {"key": "models", "label": "Mô hình AI local", "bytes": models["models_bytes"] + models["libraries_bytes"],
-         "hint": "Bộ đọc hiểu chạy trên máy (Cài đặt → Bộ cài)"},
-        {"key": "audio", "label": "Âm thanh Studio", "bytes": audio_bytes, "hint": "Tóm tắt âm thanh (MP3)"},
-        {"key": "backups", "label": "Bản sao lưu", "bytes": backups_bytes, "hint": "Cài đặt → Chi phí & sao lưu"},
-        {"key": "temp", "label": "Tệp tạm & chỗ trống", "bytes": temp_bytes + db["free_bytes"],
-         "hint": "Dọn được mà không mất gì"},
-        {"key": "other", "label": "Khác", "bytes": other, "hint": "Cấu hình, chứng chỉ kết nối điện thoại…"},
+        {"key": "originals", "label": tr("Tài liệu gốc"), "bytes": originals,
+         "hint": tr("{n} file PDF, Word, ảnh… đã tải lên", n=sum(n["files"] for n in notebooks))},
+        {"key": "content", "label": tr("Nội dung & chỉ mục tìm kiếm"), "bytes": db["content_bytes"],
+         "hint": tr("Chữ đã trích, các đoạn, chỉ mục tìm kiếm, chat, ghi chú")},
+        {"key": "vectors", "label": tr("Dữ liệu đọc hiểu (embedding)"), "bytes": db["vectors_bytes"],
+         "hint": tr("Để tìm theo ý nghĩa")},
+        {"key": "models", "label": tr("Mô hình AI local"), "bytes": models["models_bytes"] + models["libraries_bytes"],
+         "hint": tr("Bộ đọc hiểu chạy trên máy (Cài đặt → Bộ cài)")},
+        {"key": "audio", "label": tr("Âm thanh Studio"), "bytes": audio_bytes, "hint": tr("Tóm tắt âm thanh (MP3)")},
+        {"key": "backups", "label": tr("Bản sao lưu"), "bytes": backups_bytes, "hint": tr("Cài đặt → Chi phí & sao lưu")},
+        {"key": "temp", "label": tr("Tệp tạm & chỗ trống"), "bytes": temp_bytes + db["free_bytes"],
+         "hint": tr("Dọn được mà không mất gì")},
+        {"key": "other", "label": tr("Khác"), "bytes": other, "hint": tr("Cấu hình, chứng chỉ kết nối điện thoại…")},
     ]
     unused = [e for e in embeddings if not e["kept"]]
     old_backups = _old_backups()
     cleanup = [
-        {"key": "temp", "label": "Tệp tạm, file mồ côi",
-         "description": "Thư mục của bản cũ, file của nguồn / ghi chú đã xoá nhưng còn sót trên ổ đĩa.",
+        {"key": "temp", "label": tr("Tệp tạm, file mồ côi"),
+         "description": tr("Thư mục của bản cũ, file của nguồn / ghi chú đã xoá nhưng còn sót trên ổ đĩa."),
          "bytes": temp_bytes, "count": len(orphans) + len(stray) + len(stale), "recommended": True},
-        {"key": "database", "label": "Nén database",
-         "description": "Lấy lại chỗ trống sau khi xoá dữ liệu và gộp chỉ mục tìm kiếm. Không mất gì; thường lấy lại "
-                        "nhiều hơn con số ước tính.",
+        {"key": "database", "label": tr("Nén database"),
+         "description": tr("Lấy lại chỗ trống sau khi xoá dữ liệu và gộp chỉ mục tìm kiếm. Không mất gì; thường lấy "
+                           "lại nhiều hơn con số ước tính."),
          "bytes": db["free_bytes"], "count": 0, "recommended": True},
-        {"key": "unused_vectors", "label": "Dữ liệu đọc hiểu của bộ không còn dùng",
-         "description": "Vector của bộ đọc hiểu không sổ tay nào đang dùng. Sau này chọn lại bộ đó thì phải đọc lại "
-                        "nguồn từ đầu (bộ chạy qua API có thể tốn phí).",
+        {"key": "unused_vectors", "label": tr("Dữ liệu đọc hiểu của bộ không còn dùng"),
+         "description": tr("Vector của bộ đọc hiểu không sổ tay nào đang dùng. Sau này chọn lại bộ đó thì phải đọc "
+                           "lại nguồn từ đầu (bộ chạy qua API có thể tốn phí)."),
          "bytes": sum(int(e["bytes"]) for e in unused), "count": len(unused), "recommended": False},
-        {"key": "originals", "label": "File gốc của nguồn đã xử lý",
-         "description": "Nội dung, trích dẫn, số trang vẫn giữ nguyên, \"Xử lý lại\" vẫn dùng được. Bản sao lưu sau "
-                        "này sẽ không kèm file PDF / Word gốc.",
+        {"key": "originals", "label": tr("File gốc của nguồn đã xử lý"),
+         "description": tr("Nội dung, trích dẫn, số trang vẫn giữ nguyên, \"Xử lý lại\" vẫn dùng được. Bản sao lưu "
+                           "sau này sẽ không kèm file PDF / Word gốc."),
          "bytes": sum(n["freeable_bytes"] for n in notebooks),
          "count": sum(n["freeable_count"] for n in notebooks), "recommended": False},
-        {"key": "old_backups", "label": "Bản sao lưu cũ",
-         "description": "Chỉ giữ bản mới nhất (một bản bấm tay, một bản tự sao lưu trước cập nhật).",
+        {"key": "old_backups", "label": tr("Bản sao lưu cũ"),
+         "description": tr("Chỉ giữ bản mới nhất (một bản bấm tay, một bản tự sao lưu trước cập nhật)."),
          "bytes": sum(_file_size(p) for p in old_backups), "count": len(old_backups), "recommended": False},
-        {"key": "all_backups", "label": "Tất cả bản sao lưu",
-         "description": "Xoá hết, kể cả bản mới nhất. Lỡ hỏng dữ liệu hay cập nhật lỗi thì không còn bản để khôi phục.",
+        {"key": "all_backups", "label": tr("Tất cả bản sao lưu"),
+         "description": tr("Xoá hết, kể cả bản mới nhất. Lỡ hỏng dữ liệu hay cập nhật lỗi thì không còn bản để khôi "
+                           "phục."),
          "bytes": backups_bytes, "count": len(_all_backups()), "recommended": False},
     ]
     try:
@@ -514,7 +516,7 @@ def compact(conn: sqlite3.Connection) -> int:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     except sqlite3.OperationalError as exc:
         if "locked" in str(exc) or "busy" in str(exc):
-            raise CleanupBusy("Database đang bận (đang xử lý nguồn hoặc đọc hiểu). Đợi xong rồi thử lại.") from exc
+            raise CleanupBusy(tr("Database đang bận (đang xử lý nguồn hoặc đọc hiểu). Đợi xong rồi thử lại.")) from exc
         raise
     freed = max(before - _db_bytes(), 0)
     log.info("Đã nén database, lấy lại %.1f MB", freed / 1024 / 1024)

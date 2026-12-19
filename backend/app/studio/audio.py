@@ -1,8 +1,11 @@
 """Studio → Tóm tắt âm thanh (kiểu podcast): AI viết kịch bản nói từ nguồn, Gemini đọc thành giọng, nén MP3.
 
-1. Kịch bản: chạy như mọi tác vụ Studio (prompts.audio_instructions) - "Trò chuyện" giữa hai người dẫn Minh (nam) và
-   Lan (nữ), hoặc "Một người đọc"; độ dài theo số phút (~150 từ / phút tiếng Việt). Trích dẫn [số] giữ trong kịch bản
-   (bấm được khi đọc) nhưng bị bỏ khi đọc thành tiếng.
+1. Kịch bản: chạy như mọi tác vụ Studio (prompts.audio_instructions) - "Trò chuyện" giữa hai người dẫn (nam dẫn dắt,
+   nữ giải thích; tên theo ngôn ngữ đầu ra: Minh / Lan, James / Emma, Hugo / Léa), hoặc "Một người đọc"; độ dài theo
+   số phút (~150 từ / phút). Trích dẫn [số] giữ trong kịch bản (bấm được khi đọc) nhưng bị bỏ khi đọc thành tiếng.
+   Giọng chọn theo VAI ("Minh" = người dẫn nam, "Lan" = người giải thích nữ, "narrator" = một người đọc - giữ tên khoá
+   cũ để ghi chú / tuỳ chọn đã lưu vẫn đúng), nên đổi ngôn ngữ không phải chọn lại giọng. Giọng dựng sẵn của Gemini
+   đọc được nhiều thứ tiếng (Việt, Anh, Pháp...): chỉ dẫn giọng đọc (STYLE_HINTS) viết bằng chính ngôn ngữ đó.
 2. Đọc: Gemini 3.8 Flash TTS / Flash-Lite TTS qua Interactions API (POST /v1beta/interactions, tài liệu "Speech
    generation" của Google AI Studio, 12/2026): tối đa 2 giọng một lần gọi, 8.192 token vào, ~11 phút âm thanh ra; trả
    PCM 16-bit mono 24 kHz. Kịch bản chia thành các đợt ~2.500 ký tự (ngắt ở ranh giới lượt lời), gọi song song có giới
@@ -20,6 +23,7 @@ import base64
 import datetime as dt
 import logging
 import re
+import unicodedata
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +31,7 @@ from pathlib import Path
 import httpx
 
 from ..config import settings
+from ..i18n import N_, tr
 
 log = logging.getLogger("researchbook.studio.audio")
 
@@ -40,7 +45,14 @@ MAX_CHARS_PER_CALL = 2_500
 CONCURRENCY = 3
 RETRIES = 3
 TIMEOUT = 240
-HOSTS = ("Minh", "Lan")                      # Minh: nam, dẫn dắt; Lan: nữ, giải thích
+# Vai người dẫn (khoá giọng trong tuỳ chọn / meta ghi chú): vai 0 = nam, dẫn dắt; vai 1 = nữ, giải thích.
+HOSTS = ("Minh", "Lan")
+# Tên người dẫn theo ngôn ngữ đầu ra (thứ tự như HOSTS).
+HOST_NAMES: dict[str, tuple[str, str]] = {
+    "vi": ("Minh", "Lan"),
+    "en": ("James", "Emma"),
+    "fr": ("Hugo", "Léa"),  # i18n-ignore: tên người trong kịch bản
+}
 PRICE_CHANGE = dt.date(2027, 1, 1)
 
 
@@ -56,23 +68,37 @@ class TtsModel:
         return self.price_2027 if (today or dt.date.today()) >= PRICE_CHANGE else self.price_2026
 
 
-TTS_MODELS: dict[str, TtsModel] = {
-    "gemini-3.8-flash-tts": TtsModel("gemini-3.8-flash-tts", "Gemini 3.8 Flash TTS", "Tự nhiên, biểu cảm nhất",
+TTS_MODELS: dict[str, TtsModel] = {  # hint: dịch lúc trả về bằng tr()
+    "gemini-3.8-flash-tts": TtsModel("gemini-3.8-flash-tts", "Gemini 3.8 Flash TTS", N_("Tự nhiên, biểu cảm nhất"),
                                      (0.50, 9.00), (1.00, 18.00)),
-    "gemini-3.8-flash-lite-tts": TtsModel("gemini-3.8-flash-lite-tts", "Gemini 3.8 Flash-Lite TTS", "Nhanh, rẻ hơn",
+    "gemini-3.8-flash-lite-tts": TtsModel("gemini-3.8-flash-lite-tts", "Gemini 3.8 Flash-Lite TTS", N_("Nhanh, rẻ hơn"),
                                           (0.50, 6.00), (1.00, 12.00)),
 }
 DEFAULT_MODEL = "gemini-3.8-flash-tts"
 
-# Giọng dựng sẵn của Gemini (30 giọng); chọn vài giọng đọc tiếng Việt rõ.
+# Giọng dựng sẵn của Gemini (30 giọng); chọn vài giọng đọc tiếng Việt rõ. Mô tả: dịch lúc trả về bằng tr().
 VOICES: dict[str, str] = {
-    "Kore": "nữ · chắc, rõ", "Aoede": "nữ · nhẹ nhàng", "Leda": "nữ · trẻ trung", "Zephyr": "nữ · tươi sáng",
-    "Puck": "nam · vui, hoạt bát", "Charon": "nam · điềm đạm", "Orus": "nam · chắc giọng", "Fenrir": "nam · sôi nổi",
+    "Kore": N_("nữ · chắc, rõ"), "Aoede": N_("nữ · nhẹ nhàng"), "Leda": N_("nữ · trẻ trung"),
+    "Zephyr": N_("nữ · tươi sáng"), "Puck": N_("nam · vui, hoạt bát"), "Charon": N_("nam · điềm đạm"),
+    "Orus": N_("nam · chắc giọng"), "Fenrir": N_("nam · sôi nổi"),
 }
 DEFAULT_VOICES = {"Minh": "Puck", "Lan": "Kore", "narrator": "Kore"}
-STYLE_HINTS = {
-    "dialogue": "trò chuyện tự nhiên, thân thiện, nhịp vừa phải như một chương trình podcast",
-    "narration": "kể lại rõ ràng, ấm áp, nhịp vừa phải, nhấn nhá ở ý quan trọng",
+# Chỉ dẫn giọng đọc gửi cho Gemini TTS (prompt, không phải chữ giao diện), viết bằng chính ngôn ngữ của kịch bản.
+STYLE_HINTS: dict[str, dict[str, str]] = {  # i18n-ignore
+    "vi": {
+        "dialogue": "trò chuyện tự nhiên, thân thiện, nhịp vừa phải như một chương trình podcast",  # i18n-ignore
+        "narration": "kể lại rõ ràng, ấm áp, nhịp vừa phải, nhấn nhá ở ý quan trọng",  # i18n-ignore
+    },
+    "en": {
+        "dialogue": "a natural, friendly podcast conversation in clear English, relaxed and at a moderate pace",
+        "narration": "clear, warm storytelling in clear English at a moderate pace, stressing the key points",
+    },
+    "fr": {
+        "dialogue": "une conversation de podcast naturelle et chaleureuse, en français standard, au rythme posé",  # i18n-ignore
+        # i18n-ignore
+        "narration": "un récit clair et chaleureux, en français standard, au rythme posé, en appuyant sur les idées "
+                     "importantes",
+    },
 }
 
 
@@ -85,7 +111,15 @@ class AudioError(Exception):
 
 # ------------------------------------------------------------------ kịch bản → lời đọc
 
-_TURN = re.compile(r"^\s*[*_]*\s*(Minh|Lan)\s*[*_]*\s*[:：]\s*[*_]*\s*(.*)$", re.IGNORECASE)
+def _fold(name: str) -> str:
+    """"Léa" -> "lea": so khớp tên người nói không phân biệt dấu / hoa thường (AI có thể viết "Lea", "LÉA")."""
+    return "".join(ch for ch in unicodedata.normalize("NFD", name) if not unicodedata.combining(ch)).lower()
+
+# Tên người nói (mọi ngôn ngữ, có dấu hoặc không) -> vai (0 / 1).
+_ROLE_OF = {_fold(n): i for names in HOST_NAMES.values() for i, n in enumerate(names)}
+_NAMES = "|".join(sorted({re.escape(n) for names in HOST_NAMES.values() for n in names}
+                         | {re.escape(_fold(n)) for names in HOST_NAMES.values() for n in names}, key=len, reverse=True))
+_TURN = re.compile(rf"^\s*[*_]*\s*({_NAMES})\s*[*_]*\s*[:：]\s*[*_]*\s*(.*)$", re.IGNORECASE)
 _CITE = re.compile(r"\s*\[\s*\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*\s*\]")
 _MARKUP = re.compile(r"[*_`#>]+")
 
@@ -99,7 +133,8 @@ def spoken(text: str) -> str:
 
 
 def parse_turns(script: str, style: str) -> list[tuple[str | None, str]]:
-    """[(người nói, lời)] - "Một người đọc": mỗi đoạn văn một lượt, người nói None."""
+    """[(vai người nói, lời)] - vai là khoá trong HOSTS ("Minh" / "Lan") dù kịch bản viết bằng tiếng nào ("James:",
+    "Léa:"...). "Một người đọc": mỗi đoạn văn một lượt, người nói None."""
     if style != "dialogue":
         paras = [spoken(p) for p in re.split(r"\n\s*\n", script)]
         return [(None, p) for p in paras if p]
@@ -109,7 +144,7 @@ def parse_turns(script: str, style: str) -> list[tuple[str | None, str]]:
             continue
         m = _TURN.match(line)
         if m:
-            name = HOSTS[0] if m.group(1).lower() == "minh" else HOSTS[1]
+            name = HOSTS[_ROLE_OF.get(_fold(m.group(1)), 0)]
             text = spoken(m.group(2))
             if text:
                 turns.append((name, text))
@@ -157,13 +192,36 @@ def _split_sentences(text: str, limit: int) -> list[str]:
 # ------------------------------------------------------------------ gọi Gemini TTS
 
 
-def request_body(model: str, batch: list[tuple[str | None, str]], style: str, voices: dict[str, str]) -> dict:
-    hint = STYLE_HINTS.get(style, STYLE_HINTS["narration"])
+def script_lang(script: str) -> str:
+    """Ngôn ngữ của kịch bản đã lưu, đoán theo tên người dẫn (ghi chú cũ chưa ghi meta "lang"): mặc định tiếng Việt."""
+    counts = {lang: 0 for lang in HOST_NAMES}
+    for line in script.splitlines():
+        m = _TURN.match(line)
+        if m:
+            for lang, names in HOST_NAMES.items():
+                if _fold(m.group(1)) in {_fold(n) for n in names}:
+                    counts[lang] += 1
+    best = max(counts, key=counts.get)
+    return best if counts[best] else "vi"
+
+def speaker_id(role: str, lang: str | None) -> str:
+    """Tên người nói gửi cho Gemini (theo ngôn ngữ, không dấu cho chắc: "Lea"). Tên gợi đúng giọng / quốc tịch hơn
+    là dùng tên vai tiếng Việt cho kịch bản tiếng Anh, tiếng Pháp."""
+    names = HOST_NAMES.get(lang or "vi", HOST_NAMES["vi"])
+    i = HOSTS.index(role) if role in HOSTS else 0
+    return _fold(names[i]).capitalize()
+
+def request_body(model: str, batch: list[tuple[str | None, str]], style: str, voices: dict[str, str],
+                 lang: str | None = None) -> dict:
+    hints = STYLE_HINTS.get(lang or "vi", STYLE_HINTS["vi"])
+    hint = hints.get(style, hints["narration"])
     if style == "dialogue":
         content = [{"type": "text", "text": text,
-                    "annotations": [{"type": "speech_metadata", "speaker": who or HOSTS[0], "style": hint}]}
+                    "annotations": [{"type": "speech_metadata", "speaker": speaker_id(who or HOSTS[0], lang),
+                                     "style": hint}]}
                    for who, text in batch]
-        speech = {"speakers": [{"speaker": h, "voice": voices.get(h) or DEFAULT_VOICES[h]} for h in HOSTS]}
+        speech = {"speakers": [{"speaker": speaker_id(h, lang), "voice": voices.get(h) or DEFAULT_VOICES[h]}
+                               for h in HOSTS]}
     else:
         content = [{"type": "text", "text": "\n\n".join(text for _, text in batch),
                     "annotations": [{"type": "speech_metadata", "style": hint}]}]
@@ -193,7 +251,7 @@ def audio_from_response(data: dict) -> bytes:
              for c in s.get("content") or [] if isinstance(c, dict) and c.get("type") == "audio" and c.get("data")]
     chunks = [_pcm(base64.b64decode(c["data"])) for c in items]
     if not chunks:
-        raise AudioError("no_audio", "Gemini không trả về âm thanh. Hãy thử lại.")
+        raise AudioError("no_audio", tr("Gemini không trả về âm thanh. Hãy thử lại."))
     if len(chunks) == 1 or len(chunks[-1]) >= sum(len(c) for c in chunks[:-1]):
         return chunks[-1]
     return b"".join(chunks)
@@ -221,19 +279,22 @@ def _error(resp: httpx.Response) -> AudioError:
     except (ValueError, AttributeError):
         msg = ""
     if resp.status_code in (401, 403):
-        return AudioError("auth", "Google Gemini từ chối API key. Kiểm tra lại key ở Cài đặt → AI & API key "
-                                  "(key Gemini thường bắt đầu bằng AIza).")
+        return AudioError("auth", tr("Google Gemini từ chối API key. Kiểm tra lại key ở Cài đặt → AI & API key "
+                                     "(key Gemini thường bắt đầu bằng AIza)."))
     if resp.status_code == 429:
-        return AudioError("rate_limit", "Gemini đang giới hạn số lần gọi (hết hạn mức tạm thời). Hãy thử lại sau ít phút.")
+        return AudioError("rate_limit",
+                          tr("Gemini đang giới hạn số lần gọi (hết hạn mức tạm thời). Hãy thử lại sau ít phút."))
     if resp.status_code == 404:
-        return AudioError("unknown_model", "Gemini chưa có model đọc giọng này cho key của bạn.")
-    return AudioError("tts_failed", f"Gemini không đọc được thành giọng nói (HTTP {resp.status_code}). {msg[:200]}".strip())
+        return AudioError("unknown_model", tr("Gemini chưa có model đọc giọng này cho key của bạn."))
+    return AudioError("tts_failed", (tr("Gemini không đọc được thành giọng nói (HTTP {code}).", code=resp.status_code)
+                                     + f" {msg[:200]}").strip())
 
 
 async def synthesize(api_key: str, base_url: str, model: str, script_batches: list[list[tuple[str | None, str]]],
                      style: str, voices: dict[str, str],
                      on_progress: Callable[[int, int], Awaitable[None]] | None = None,
-                     transport: httpx.AsyncBaseTransport | None = None) -> tuple[bytes, int, int]:
+                     transport: httpx.AsyncBaseTransport | None = None,
+                     lang: str | None = None) -> tuple[bytes, int, int]:
     """Đọc từng đợt (song song tối đa CONCURRENCY), ghép PCM theo thứ tự. Trả về (pcm, token vào, token ra)."""
     total = len(script_batches)
     results: list[bytes] = [b""] * total
@@ -246,13 +307,14 @@ async def synthesize(api_key: str, base_url: str, model: str, script_batches: li
         async def one(i: int, batch: list[tuple[str | None, str]]) -> None:
             nonlocal done
             async with sem:
-                body = request_body(model, batch, style, voices)
+                body = request_body(model, batch, style, voices, lang)
                 for attempt in range(RETRIES + 1):
                     try:
                         resp = await client.post(url, headers={"x-goog-api-key": api_key}, json=body)
                     except httpx.HTTPError as exc:
                         if attempt == RETRIES:
-                            raise AudioError("connection", "Không kết nối được tới Google Gemini. Kiểm tra mạng rồi thử lại.") from exc
+                            raise AudioError("connection", tr("Không kết nối được tới Google Gemini. Kiểm tra mạng "
+                                                              "rồi thử lại.")) from exc
                         await asyncio.sleep(2 ** attempt)
                         continue
                     if resp.status_code in (429, 500, 502, 503, 504) and attempt < RETRIES:

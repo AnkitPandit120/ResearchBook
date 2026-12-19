@@ -5,6 +5,7 @@ import { BrainCircuit, Check, ChevronUp, Loader2, Settings2, TriangleAlert } fro
 import { api } from "../../api/client";
 import { keys, useIndexStatus } from "../../api/hooks";
 import type { EmbeddingOption, IndexStatus } from "../../api/types";
+import { t } from "../../i18n";
 import { formatUsd } from "../../lib/cost";
 import { formatPrice, formatTokens } from "../../lib/models";
 import { Popover } from "../common/Popover";
@@ -48,7 +49,7 @@ export function IndexBadge({ notebookId }: { notebookId: string }) {
             onClick={toggle}
             aria-haspopup="dialog"
             aria-expanded={open}
-            title={`${info.hint} Bấm để đổi bộ đọc hiểu.`}
+            title={t("{hint} Bấm để đổi bộ đọc hiểu.", { hint: info.hint })}
             className={`group block w-full cursor-pointer px-3.5 py-2 text-left transition hover:bg-subtle/50 ${open ? "bg-subtle/50" : ""}`}
           >
             <span role="status" aria-live="polite" className={`flex items-center gap-2 text-[11.5px] ${tone}`}>
@@ -59,7 +60,7 @@ export function IndexBadge({ notebookId }: { notebookId: string }) {
               ) : (
                 <BrainCircuit className="size-3.5 shrink-0" />
               )}
-              <span className="min-w-0 flex-1 truncate">{stalled ? "AI tạm dừng đọc hiểu nguồn" : info.text}</span>
+              <span className="min-w-0 flex-1 truncate">{stalled ? t("AI tạm dừng đọc hiểu nguồn") : info.text}</span>
               {(busy || stalled) && <span className="shrink-0 tabular-nums">{pct}%</span>}
               <ChevronUp
                 className={`size-3.5 shrink-0 text-fg-3 transition-transform ${open ? "" : "rotate-180"} opacity-70 group-hover:opacity-100`}
@@ -69,7 +70,7 @@ export function IndexBadge({ notebookId }: { notebookId: string }) {
             {st.label && (
               <span className="mt-0.5 block truncate pl-[22px] text-[10.5px] text-fg-3">
                 {st.label}
-                {st.search_label && ` · tạm tìm bằng ${st.search_label}`}
+                {st.search_label && ` · ${t("tạm tìm bằng {name}", { name: st.search_label })}`}
               </span>
             )}
             {(busy || stalled) && (
@@ -101,30 +102,30 @@ function indexText(st: IndexStatus): { text: string; hint: string } | null {
   switch (st.phase) {
     case "ready":
       return {
-        text: "AI đã đọc hiểu xong nguồn",
-        hint: "Bạn có thể hỏi bằng lời của mình (không cần đúng từ trong tài liệu), AI vẫn tìm ra đúng đoạn liên quan.",
+        text: t("AI đã đọc hiểu xong nguồn"),
+        hint: t("Bạn có thể hỏi bằng lời của mình (không cần đúng từ trong tài liệu), AI vẫn tìm ra đúng đoạn liên quan."),
       };
     case "indexing":
       return {
-        text: "AI đang đọc hiểu nguồn…",
+        text: t("AI đang đọc hiểu nguồn…"),
         hint: st.search_label
-          ? `Vẫn hỏi được ngay: trong lúc đọc, AI tạm tìm bằng ${st.search_label} (đã đọc xong).`
-          : `Vẫn hỏi được ngay. Khi đọc xong, AI hiểu câu hỏi tốt hơn (kể cả khi bạn hỏi bằng lời của mình).${
-              local ? " Chạy trên máy bạn, miễn phí." : ""
+          ? t("Vẫn hỏi được ngay: trong lúc đọc, AI tạm tìm bằng {name} (đã đọc xong).", { name: st.search_label })
+          : `${t("Vẫn hỏi được ngay. Khi đọc xong, AI hiểu câu hỏi tốt hơn (kể cả khi bạn hỏi bằng lời của mình).")}${
+              local ? ` ${t("Chạy trên máy bạn, miễn phí.")}` : ""
             }`,
       };
     case "downloading":
       return {
-        text: "Đang chuẩn bị bộ đọc hiểu (chỉ lần đầu)…",
-        hint: "Tải một lần khoảng 130 MB. Trong lúc chờ, AI vẫn tìm theo từ khoá như bình thường.",
+        text: t("Đang chuẩn bị bộ đọc hiểu (chỉ lần đầu)…"),
+        hint: t("Tải một lần khoảng 130 MB. Trong lúc chờ, AI vẫn tìm theo từ khoá như bình thường."),
       };
     case "error":
       return {
-        text: "Chưa chuẩn bị được bộ đọc hiểu",
-        hint: st.message ?? "Kiểm tra kết nối mạng. AI vẫn tìm theo từ khoá và sẽ tự thử lại sau.",
+        text: t("Chưa chuẩn bị được bộ đọc hiểu"),
+        hint: st.message ?? t("Kiểm tra kết nối mạng. AI vẫn tìm theo từ khoá và sẽ tự thử lại sau."),
       };
     default:
-      return st.message ? { text: "Đang tìm theo từ khoá", hint: st.message } : null;
+      return st.message ? { text: t("Đang tìm theo từ khoá"), hint: st.message } : null;
   }
 }
 
@@ -145,13 +146,17 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
     const paid = unread && (o.estimated_cost == null ? o.pending_tokens > 0 : o.estimated_cost > 0);
     if (paid) {
       close();
-      const cost = o.estimated_cost != null ? `, ước tính ${formatUsd(o.estimated_cost)}` : " (chưa rõ giá)";
+      const tokens = formatTokens(o.pending_tokens);
+      const first =
+        o.estimated_cost != null
+          ? t("AI sẽ đọc khoảng {tokens} token còn thiếu, ước tính {cost}.", { tokens, cost: formatUsd(o.estimated_cost) })
+          : t("AI sẽ đọc khoảng {tokens} token còn thiếu (chưa rõ giá).", { tokens });
       const ok = await askConfirm({
-        title: `Đổi sang ${o.label}?`,
-        message:
-          `AI sẽ đọc khoảng ${formatTokens(o.pending_tokens)} token còn thiếu${cost}. Trong lúc đọc, AI vẫn tìm bằng bộ ` +
-          "đã đọc xong. Phần bộ hiện tại đã đọc được giữ lại: đổi về sau không tốn gì.",
-        confirmLabel: "Đổi và đọc",
+        title: t("Đổi sang {name}?", { name: o.label }),
+        message: `${first} ${t(
+          "Trong lúc đọc, AI vẫn tìm bằng bộ đã đọc xong. Phần bộ hiện tại đã đọc được giữ lại: đổi về sau không tốn gì.",
+        )}`,
+        confirmLabel: t("Đổi và đọc"),
       });
       if (!ok) return;
     }
@@ -160,7 +165,11 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
       const st = await api.setNotebookEmbedding(notebookId, o.id);
       qc.setQueryData(keys.indexStatus(notebookId), st);
       void qc.invalidateQueries({ queryKey: keys.embeddings(notebookId) });
-      toast(unread ? `Đã đổi sang ${o.label}. AI đang đọc nguồn ở nền.` : `Đã đổi sang ${o.label}, không phải đọc lại.`);
+      toast(
+        unread
+          ? t("Đã đổi sang {name}. AI đang đọc nguồn ở nền.", { name: o.label })
+          : t("Đã đổi sang {name}, không phải đọc lại.", { name: o.label }),
+      );
       close();
     } catch (err) {
       toast((err as Error).message, "error");
@@ -180,20 +189,20 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
   return (
     <div className="w-[20rem] max-w-[calc(100vw-2rem)]">
       <div className="px-2.5 pb-1.5 pt-1">
-        <div className="text-[12.5px] font-semibold text-fg">Bộ đọc hiểu của sổ tay</div>
+        <div className="text-[12.5px] font-semibold text-fg">{t("Bộ đọc hiểu của sổ tay")}</div>
         <p className="mt-0.5 text-[11px] leading-snug text-fg-3">
-          Mỗi bộ giữ phần đã đọc: đổi qua lại không phải đọc lại, chỉ nguồn mới thêm mới phải đọc.
+          {t("Mỗi bộ giữ phần đã đọc: đổi qua lại không phải đọc lại, chỉ nguồn mới thêm mới phải đọc.")}
         </p>
       </div>
 
       {opts.isPending ? (
-        <div className="flex justify-center py-5 text-fg-3" role="status" aria-label="Đang tải">
+        <div className="flex justify-center py-5 text-fg-3" role="status" aria-label={t("Đang tải")}>
           <Loader2 className="size-4 animate-spin text-accent-text" />
         </div>
       ) : opts.isError ? (
         <InlineError message={opts.error.message} onRetry={() => opts.refetch()} className="mx-1" />
       ) : (
-        <div role="radiogroup" aria-label="Bộ đọc hiểu của sổ tay" className="space-y-0.5">
+        <div role="radiogroup" aria-label={t("Bộ đọc hiểu của sổ tay")} className="space-y-0.5">
           {usable.map((o) => (
             <button
               key={o.id}
@@ -219,7 +228,7 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
                   )}
                   {o.is_default && (
                     <span className="shrink-0 rounded bg-muted/80 px-1 py-px text-[9.5px] font-semibold uppercase tracking-wide text-fg-3">
-                      Mặc định
+                      {t("Mặc định")}
                     </span>
                   )}
                 </span>
@@ -228,7 +237,7 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
             </button>
           ))}
           {usable.length === 0 && (
-            <p className="px-2.5 py-2 text-xs text-fg-3">Chưa có bộ đọc hiểu nào dùng được. Thêm key trong Cài đặt.</p>
+            <p className="px-2.5 py-2 text-xs text-fg-3">{t("Chưa có bộ đọc hiểu nào dùng được. Thêm key trong Cài đặt.")}</p>
           )}
         </div>
       )}
@@ -252,9 +261,9 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
         >
           <Settings2 className="mt-px size-3.5 shrink-0 text-fg-3" />
           <span className="min-w-0">
-            Quản lý bộ đọc hiểu
+            {t("Quản lý bộ đọc hiểu")}
             {needKey.length > 0 && (
-              <span className="block text-[11px] text-fg-3">Thêm key để dùng {joinNames(needKey)}</span>
+              <span className="block text-[11px] text-fg-3">{t("Thêm key để dùng {names}", { names: joinNames(needKey) })}</span>
             )}
           </span>
         </Link>
@@ -266,13 +275,14 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
 function statusText(o: EmbeddingOption): string {
   const pct = o.total ? Math.floor((o.embedded / o.total) * 100) : 0;
   const done = o.total > 0 && o.embedded >= o.total;
-  const tail = o.searching ? " · đang tạm dùng để tìm" : "";
-  if (o.selected) return (done || !o.total ? "Đang dùng · đã đọc xong" : `Đang dùng · đang đọc ${pct}%`) + tail;
+  const tail = o.searching ? ` · ${t("đang tạm dùng để tìm")}` : "";
+  if (o.selected) return (done || !o.total ? t("Đang dùng · đã đọc xong") : t("Đang dùng · đang đọc {pct}%", { pct })) + tail;
   if (!o.total) return priceText(o);
-  if (done) return "Đã đọc xong · đổi qua không tốn gì" + tail;
+  if (done) return t("Đã đọc xong · đổi qua không tốn gì") + tail;
   const cost = costText(o);
-  if (o.embedded > 0) return `Đã đọc ${o.sources_done}/${o.sources_total} nguồn · đọc nốt ${cost}` + tail;
-  return `Chưa đọc · ${cost}`;
+  if (o.embedded > 0)
+    return t("Đã đọc {done}/{n} nguồn · đọc nốt {cost}", { done: o.sources_done, n: o.sources_total, cost }) + tail;
+  return t("Chưa đọc · {cost}", { cost });
 }
 
 function statusTone(o: EmbeddingOption): string {
@@ -282,14 +292,14 @@ function statusTone(o: EmbeddingOption): string {
 }
 
 function costText(o: EmbeddingOption): string {
-  if (o.estimated_cost == null) return "chưa rõ giá";
-  if (o.estimated_cost === 0) return "miễn phí";
+  if (o.estimated_cost == null) return t("chưa rõ giá");
+  if (o.estimated_cost === 0) return t("miễn phí");
   return `≈ ${formatUsd(o.estimated_cost)}`;
 }
 
 function priceText(o: EmbeddingOption): string {
-  if (o.price_per_m == null || o.price_per_m === 0) return "Miễn phí";
-  return `${formatPrice(o.price_per_m)} / 1 triệu token`;
+  if (o.price_per_m == null || o.price_per_m === 0) return t("Miễn phí");
+  return t("{price} / 1 triệu token", { price: formatPrice(o.price_per_m) });
 }
 
 const PROVIDER_NAMES: Record<string, string> = {

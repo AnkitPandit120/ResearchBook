@@ -1,7 +1,8 @@
 """Bộ cài thêm (Cài đặt → Bộ cài): các phần NẶNG, tuỳ chọn, để bản cài lõi của ResearchBook nhẹ.
 
 - Bộ đọc hiểu chạy trên máy: onnxruntime + tokenizers + numpy (và thư viện phụ của chúng) + model
-  multilingual-e5-small (~135 MB, tải từ Hugging Face, kiểm tra SHA-256).
+  multilingual-e5-small, bản Việt–Anh–Pháp (~66 MB) hoặc đa ngôn ngữ (~129 MB), tải từ npm (kiểm tra SHA-256).
+  Bản Việt–Anh–Pháp cài từ trước (gói Việt–Anh cũ) tự cập nhật: retrieval/local_embed.py (ensure_model).
 
 Thêm mục mới: khai báo trong ADDONS (tệp requirements riêng trong backend/ + phần dữ liệu tải thêm trong
 _data_dirs / _data_ready / _fetch_data).
@@ -34,6 +35,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..config import BACKEND_DIR, settings
+from ..i18n import N_, tr
 
 log = logging.getLogger("researchbook.addons")
 
@@ -55,17 +57,18 @@ class Addon:
 
 EMBED_MODULES = ("onnxruntime", "tokenizers", "numpy")
 # Hai bộ đọc hiểu chạy trên máy: CHỌN MỘT (cài bộ này thì mô hình của bộ kia được gỡ, thư viện dùng chung giữ nguyên).
-# Cùng vector với tài liệu tiếng Việt / tiếng Anh nên chuyển qua lại không phải đọc lại; lên bản đa ngôn ngữ thì chỉ
-# đọc lại các đoạn có chữ nước ngoài (local_embed.purge_foreign_vectors).
-# Dung lượng đo 12/2026 trên Windows 64-bit (Python 3.12): thư viện ~85 MB (sau khi cắt) + mô hình 65 / 129 MB.
+# Cùng vector với tài liệu tiếng Việt / tiếng Anh / tiếng Pháp nên chuyển qua lại không phải đọc lại; lên bản đa ngôn
+# ngữ thì chỉ đọc lại các đoạn có chữ nước ngoài (local_embed.purge_foreign_vectors).
+# Dung lượng đo 12/2026 trên Windows 64-bit (Python 3.12): thư viện ~85 MB (sau khi cắt) + mô hình 66 / 129 MB
+# (gói npm Việt–Anh–Pháp 1.1.0: tải ~44 MB).
 ADDONS: tuple[Addon, ...] = (
-    Addon("local-embed", "Bộ đọc hiểu chạy trên máy · Việt–Anh",
-          "AI hiểu nghĩa câu hỏi ngay trên máy với tài liệu tiếng Việt và tiếng Anh: miễn phí, không cần API key, tài "
-          "liệu không rời khỏi máy. Bản nhẹ, đủ cho hầu hết tài liệu.",
+    Addon("local-embed", N_("Bộ đọc hiểu chạy trên máy · Cơ bản"),
+          N_("AI hiểu nghĩa câu hỏi ngay trên máy với tài liệu tiếng Việt, tiếng Anh và tiếng Pháp: miễn phí, không cần "
+             "API key, tài liệu không rời khỏi máy. Bản nhẹ, đủ cho hầu hết tài liệu."),
           "requirements-embed.txt", EMBED_MODULES, 70, 150, variant="vien"),
-    Addon("local-embed-multi", "Bộ đọc hiểu chạy trên máy · Đa ngôn ngữ",
-          "Như bộ Việt–Anh nhưng đọc hiểu cả tài liệu tiếng Trung, Nhật, Hàn, Nga, Ả Rập… kể cả khi bạn hỏi bằng tiếng "
-          "Việt về chúng. Chỉ cần một trong hai bộ.",
+    Addon("local-embed-multi", N_("Bộ đọc hiểu chạy trên máy · Đa ngôn ngữ"),
+          N_("Như bộ Cơ bản nhưng đọc hiểu cả tài liệu tiếng Trung, Nhật, Hàn, Nga, Đức, Ả Rập… kể cả khi bạn hỏi "
+             "bằng ngôn ngữ khác. Chỉ cần một trong hai bộ."),
           "requirements-embed.txt", EMBED_MODULES, 110, 215, variant="multi"),
 )
 
@@ -264,7 +267,7 @@ def _pip(args: list[str]) -> None:
         if args[0] == "uninstall":
             _remove_dists(args[1:])
             return
-        raise AddonError("Không tìm thấy công cụ cài thư viện. Hãy khởi động lại ResearchBook rồi thử lại.")
+        raise AddonError(tr("Không tìm thấy công cụ cài thư viện. Hãy khởi động lại ResearchBook rồi thử lại."))
     if cmd[0] == sys.executable:
         full = cmd + args[:1] + ["--disable-pip-version-check"] + (["-y"] if args[0] == "uninstall" else []) + args[1:]
     else:
@@ -275,7 +278,7 @@ def _pip(args: list[str]) -> None:
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-5:]
         log.warning("Lệnh cài đặt lỗi (%s): %s", proc.returncode, " | ".join(tail))
-        raise AddonError("Không cài được thư viện. Kiểm tra kết nối mạng rồi thử lại.")
+        raise AddonError(tr("Không cài được thư viện. Kiểm tra kết nối mạng rồi thử lại."))
 
 def _remove_dists(names: list[str]) -> None:
     """Gỡ thư viện mà không cần công cụ cài (bản cài npm đã xoá uv): xoá đúng các tệp ghi trong RECORD của thư viện -
@@ -301,7 +304,7 @@ def _remove_dists(names: list[str]) -> None:
             try:
                 p.unlink(missing_ok=True)
             except OSError as exc:
-                raise AddonError("Thư viện đang được dùng. Hãy khởi động lại ResearchBook rồi gỡ lại.") from exc
+                raise AddonError(tr("Thư viện đang được dùng. Hãy khởi động lại ResearchBook rồi gỡ lại.")) from exc
             dirs.add(p.parent)
         for d in sorted(dirs, key=lambda x: len(x.parts), reverse=True):
             cur = d
@@ -317,7 +320,8 @@ def _remove_dists(names: list[str]) -> None:
                 cur = cur.parent
 
 class AddonError(RuntimeError):
-    """Lỗi hiện cho người dùng (tiếng Việt)."""
+    """Lỗi hiện cho người dùng. Câu luôn bọc tr(): trong luồng nền tr() trả câu tiếng Việt gốc, status() dịch lại
+    lúc trả API."""
 
 
 # ------------------------------------------------------------------ phần dữ liệu tải thêm
@@ -331,7 +335,7 @@ def _data_dirs(addon: Addon) -> list[Path]:
 
         if local_embed._env_dir() is not None:
             return []
-        return [local_embed.variant_dir(addon.variant)]
+        return local_embed.variant_dirs(addon.variant)   # kể cả phiên bản cũ chưa cập nhật
     return []
 
 
@@ -356,7 +360,8 @@ def _fetch_data(addon: Addon, report: Callable[[str, float | None], None]) -> No
                 st = local_embed.state()
                 got = int(st.get("downloaded") or 0)
                 total = int(st.get("total") or 0) or local_embed.VARIANTS[addon.variant].size
-                report(f"Đang tải mô hình ({got // MB}/{total // MB} MB)", min(1.0, got / total))
+                report(N_("Đang tải mô hình ({got}/{total} MB)"), min(1.0, got / total),
+                       got=got // MB, total=total // MB)
 
         threading.Thread(target=watch, daemon=True).start()
         try:
@@ -364,7 +369,7 @@ def _fetch_data(addon: Addon, report: Callable[[str, float | None], None]) -> No
         finally:
             done.set()
         if not ok:
-            raise AddonError("Chưa tải được mô hình. Kiểm tra kết nối mạng rồi thử lại.")
+            raise AddonError(tr("Chưa tải được mô hình. Kiểm tra kết nối mạng rồi thử lại."))
 
 
 def _alternatives(addon: Addon) -> list[Addon]:
@@ -373,26 +378,55 @@ def _alternatives(addon: Addon) -> list[Addon]:
             and o.requirements == addon.requirements]
 
 
+def _update_hint(variant: str) -> str | None:
+    """Bộ Việt–Anh–Pháp cài từ trước còn phiên bản cũ (chưa có chữ tiếng Pháp): tự cập nhật ở lần đọc tài liệu kế tiếp
+    (local_embed.ensure_model) - báo cho người dùng biết, kèm tiến độ khi đang tải."""
+    from ..retrieval import local_embed
+
+    if not local_embed.variant_outdated(variant):
+        return None
+    st = local_embed.state()
+    if st.get("variant") == variant and st.get("phase") == "downloading":
+        total = int(st.get("total") or 0) or local_embed.VARIANTS[variant].size
+        return tr("Đang cập nhật lên bản mới, đọc hiểu cả tài liệu tiếng Pháp ({got}/{total} MB).",
+                  got=int(st.get("downloaded") or 0) // MB, total=total // MB)
+    if st.get("variant") == variant and st.get("phase") == "error":
+        return tr("Chưa tải được bản mới (đọc hiểu cả tài liệu tiếng Pháp). Bản đang có vẫn dùng để tìm; ResearchBook "
+                  "sẽ tự thử lại.")
+    return tr("Có bản mới đọc hiểu cả tài liệu tiếng Pháp: ResearchBook tự tải về và cập nhật khi cần dùng.")
+
+
 def _hint(addon: Addon, foreign: list[dict], states: dict[str, bool]) -> str | None:
-    """Gợi ý theo tài liệu thật của người dùng (tài liệu có chữ nước ngoài hay chỉ tiếng Việt / tiếng Anh)."""
+    """Gợi ý theo tài liệu thật của người dùng (tài liệu có chữ nước ngoài hay chỉ tiếng Việt / Anh / Pháp)."""
     if addon.variant == "multi":
         if foreign and not states[addon.id]:
             first = foreign[0]
             more = len({f["notebook_id"] for f in foreign}) - 1
-            extra = f" và {more} sổ tay khác" if more > 0 else ""
-            return (f"Nên cài: sổ tay “{first['notebook_title']}”{extra} có tài liệu {first['lang']}. Bộ Việt–Anh "
-                    "đọc loại tài liệu này kém hơn.")
+            lang = tr(first["lang"])   # sources.lang_note: nhãn tiếng Việt (retrieval/vien.py LABELS)
+            if more > 0:
+                return tr("Nên cài: sổ tay “{title}” và {n} sổ tay khác có tài liệu {lang}. Bộ Cơ bản đọc loại "
+                          "tài liệu này kém hơn.", title=first["notebook_title"], n=more, lang=lang)
+            return tr("Nên cài: sổ tay “{title}” có tài liệu {lang}. Bộ Cơ bản đọc loại tài liệu này kém hơn.",
+                      title=first["notebook_title"], lang=lang)
         if not foreign and states[addon.id]:
-            return "Tài liệu của bạn đều là tiếng Việt / tiếng Anh: bộ Việt–Anh là đủ và nhẹ hơn khoảng 64 MB."
-    if addon.variant == "vien" and not states[addon.id] and foreign:
-        return f"Một số tài liệu có {foreign[0]['lang']}: nên dùng bộ Đa ngôn ngữ."
+            from ..retrieval import local_embed
+
+            lighter = (local_embed.VARIANTS["multi"].size - local_embed.VARIANTS["vien"].size) / MB
+            return tr("Tài liệu của bạn đều là tiếng Việt, tiếng Anh hoặc tiếng Pháp: bộ Cơ bản là đủ và nhẹ "
+                      "hơn khoảng {size} MB.", size=round(lighter))
+    if addon.variant == "vien":
+        if states[addon.id]:
+            return _update_hint(addon.variant)
+        if foreign:
+            return tr("Một số tài liệu có {lang}: nên dùng bộ Đa ngôn ngữ.", lang=tr(foreign[0]["lang"]))
     return None
 
 
 # ------------------------------------------------------------------ trạng thái + cài / gỡ
 
 _lock = threading.Lock()
-_jobs: dict[str, dict[str, Any]] = {}   # add-on -> {"action", "step", "progress", "error"}
+_jobs: dict[str, dict[str, Any]] = {}   # add-on -> {"action", "step", "step_args", "progress", "error"}
+# step / error lưu câu tiếng Việt gốc (luồng nền không biết ngôn ngữ của request), dịch bằng tr() ở status().
 
 
 def _pending_file() -> Path:
@@ -423,24 +457,24 @@ def status(addon: Addon, foreign: list[dict] | None = None, states: dict[str, bo
     job = _jobs.get(addon.id)
     states = states if states is not None else {a.id: installed(a) for a in ADDONS}
     is_installed = states[addon.id]
-    switch_from = next((o.title for o in _alternatives(addon) if states[o.id]), None) if not is_installed else None
+    switch_from = next((tr(o.title) for o in _alternatives(addon) if states[o.id]), None) if not is_installed else None
     size = 0
     if is_installed:
         size = sum(_dist_size(n) for n in _closure(_requirement_specs(BACKEND_DIR / addon.requirements)))
         size += sum(_dir_size(d) for d in _data_dirs(addon))
     return {
         "id": addon.id,
-        "title": addon.title,
-        "summary": addon.summary,
+        "title": tr(addon.title),
+        "summary": tr(addon.summary),
         "download_mb": addon.download_mb,
         "disk_mb": addon.disk_mb,
         "installed": is_installed,
         "size_mb": round(size / MB) if size else None,
         "pending_removal": addon.id in _pending(),
         "busy": job["action"] if job and job.get("running") else None,
-        "step": job.get("step") if job else None,
+        "step": tr(job["step"], **(job.get("step_args") or {})) if job and job.get("step") else None,
         "progress": job.get("progress") if job else None,
-        "error": job.get("error") if job else None,
+        "error": tr(job["error"]) if job and job.get("error") else None,
         "switch_from": switch_from,
         "hint": _hint(addon, foreign or [], states) if foreign is not None else None,
     }
@@ -462,9 +496,9 @@ def all_status() -> list[dict[str, Any]]:
 
 
 def _run_job(addon: Addon, action: str, work: Callable[[Callable[[str, float | None], None]], None]) -> None:
-    def report(step: str, progress: float | None) -> None:
+    def report(step: str, progress: float | None, **args: Any) -> None:
         with _lock:
-            _jobs[addon.id].update(step=step, progress=progress)
+            _jobs[addon.id].update(step=step, step_args=args, progress=progress)
 
     try:
         work(report)
@@ -478,14 +512,14 @@ def _run_job(addon: Addon, action: str, work: Callable[[Callable[[str, float | N
         log.exception("Lỗi khi %s %s", action, addon.id)
         with _lock:
             _jobs[addon.id] = {"action": action, "running": False, "step": None, "progress": None,
-                               "error": "Có lỗi khi cài đặt. Hãy thử lại."}
+                               "error": N_("Có lỗi khi cài đặt. Hãy thử lại.")}
 
 
 def _start(addon: Addon, action: str, work: Callable[[Callable[[str, float | None], None]], None]) -> None:
     with _lock:
         if any(j.get("running") for j in _jobs.values()):
-            raise AddonError("Đang cài / gỡ một mục khác, hãy đợi xong.")
-        _jobs[addon.id] = {"action": action, "running": True, "step": "Đang chuẩn bị", "progress": None,
+            raise AddonError(tr("Đang cài / gỡ một mục khác, hãy đợi xong."))
+        _jobs[addon.id] = {"action": action, "running": True, "step": N_("Đang chuẩn bị"), "progress": None,
                            "error": None}
     threading.Thread(target=_run_job, args=(addon, action, work), daemon=True, name=f"addon-{addon.id}").start()
 
@@ -493,7 +527,7 @@ def _start(addon: Addon, action: str, work: Callable[[Callable[[str, float | Non
 def install(addon_id: str) -> None:
     addon = find(addon_id)
     if addon is None:
-        raise AddonError("Không có mục này.")
+        raise AddonError(tr("Không có mục này."))
     pending = _pending()
     if addon.id in pending:  # đổi ý: bỏ hẹn gỡ
         _set_pending([x for x in pending if x != addon.id])
@@ -502,7 +536,7 @@ def install(addon_id: str) -> None:
 
     def work(report: Callable[[str, float | None], None]) -> None:
         if not _packages_ready(addon):
-            report("Đang tải và cài thư viện", None)
+            report(N_("Đang tải và cài thư viện"), None)
             try:
                 _pip(["install", "--no-deps", "-r", str(BACKEND_DIR / addon.requirements)])
             finally:
@@ -512,17 +546,21 @@ def install(addon_id: str) -> None:
             _refresh_imports()
             _prune(addon)
             if not _packages_ready(addon):
-                raise AddonError("Đã cài nhưng chưa dùng được. Hãy khởi động lại ResearchBook rồi thử lại.")
+                raise AddonError(tr("Đã cài nhưng chưa dùng được. Hãy khởi động lại ResearchBook rồi thử lại."))
         if not _data_ready(addon):
             _fetch_data(addon, report)
+        exact_gen = None
         if addon.variant:
             from ..retrieval import local_embed
 
             local_embed.set_preferred(addon.variant)
+            # Bộ vừa dùng (sắp gỡ) đọc giống hệt bản đầy đủ tới thế hệ ký tự nào (gói Việt–Anh cũ: chưa có tiếng Pháp).
+            exact_gen = next((local_embed.variant_gen(o.variant) for o in _alternatives(addon)
+                              if o.variant and local_embed.variant_ready(o.variant)), None)
         for other in _alternatives(addon):   # chỉ giữ một bộ: gỡ mô hình của bộ kia (thư viện dùng chung giữ nguyên)
             for d in _data_dirs(other):
                 shutil.rmtree(d, ignore_errors=True)
-        _after_change(addon)
+        _after_change(addon, exact_gen=exact_gen)
 
     _start(addon, "install", work)
 
@@ -531,18 +569,18 @@ def uninstall(addon_id: str) -> str:
     """Gỡ ngay nếu được; thư viện đang được dùng thì hẹn gỡ ở lần khởi động sau. Trả về thông báo."""
     addon = find(addon_id)
     if addon is None:
-        raise AddonError("Không có mục này.")
+        raise AddonError(tr("Không có mục này."))
     if _removable(addon) and _loaded(addon):
         _set_pending(_pending() + [addon.id])
-        return f"{addon.title} đang được dùng: sẽ gỡ khi ResearchBook khởi động lại."
+        return tr("{name} đang được dùng: sẽ gỡ khi ResearchBook khởi động lại.", name=tr(addon.title))
 
     def work(report: Callable[[str, float | None], None]) -> None:
-        report("Đang gỡ", None)
+        report(N_("Đang gỡ"), None)
         _remove(addon)
         _after_change(addon)
 
     _start(addon, "uninstall", work)
-    return f"Đang gỡ {addon.title}."
+    return tr("Đang gỡ {name}.", name=tr(addon.title))
 
 
 def _remove(addon: Addon) -> None:
@@ -576,14 +614,15 @@ def _prune(addon: Addon) -> int:
     return freed
 
 
-def _after_change(addon: Addon) -> None:
+def _after_change(addon: Addon, exact_gen: int | None = None) -> None:
+    """exact_gen: thế hệ ký tự của bản Việt–Anh–Pháp vừa được thay (None = thế hệ hiện tại)."""
     if addon.variant:
         from ..retrieval import local_embed
 
         local_embed._packages = None
         if addon.variant == "multi" and installed(addon):
-            # Lên bản đa ngôn ngữ: đọc lại các đoạn có chữ nước ngoài (bản Việt–Anh đọc chúng kém hơn).
-            local_embed.purge_foreign_vectors()
+            # Lên bản đa ngôn ngữ: đọc lại các đoạn có chữ nước ngoài (bản Việt–Anh–Pháp đọc chúng kém hơn).
+            local_embed.purge_foreign_vectors(exact_gen)
         from ..retrieval.embedding import embed_in_background
 
         embed_in_background()   # sổ tay đang dùng bộ chạy trên máy đọc tiếp ngay

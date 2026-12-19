@@ -75,10 +75,10 @@ def migrate(db_path: Path | None = None, target: int | None = None) -> int:
                 if fk_off:
                     broken = conn.execute("PRAGMA foreign_key_check").fetchall()
                     if broken:
-                        raise RuntimeError(f"vi phạm khoá ngoại sau migration: {broken[:5]}")
+                        raise RuntimeError(f"vi phạm khoá ngoại sau migration: {broken[:5]}")  # i18n-ignore: lỗi khởi động, chỉ vào log
             except Exception as exc:
                 conn.rollback()
-                raise RuntimeError(f"Migration {path.name} thất bại: {exc}") from exc
+                raise RuntimeError(f"Migration {path.name} thất bại: {exc}") from exc  # i18n-ignore: lỗi khởi động, chỉ vào log
             finally:
                 if fk_off:
                     conn.execute("PRAGMA foreign_keys = ON")

@@ -21,6 +21,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..config import settings
+from ..i18n import tr
 from . import local_embed
 from .catalog import CATALOG, DEFAULT_MODELS, LOCAL, PROVIDERS, EmbedModel, find, provider_label
 from .embedding import DIM, KEY_ENV, PRICES, Embedder, is_current, split_key
@@ -47,7 +48,7 @@ def label(spec: str) -> str:
         return local_embed.label()
     info = find(spec)
     if info is not None:
-        return info.label
+        return tr(info.label)
     parsed = parse(spec)
     return f"{parsed[1]} ({provider_label(parsed[0])})" if parsed else spec
 
@@ -93,17 +94,17 @@ def availability(spec: str, env: Mapping[str, str] | None = None,
     if spec == LOCAL:
         if local_embed.packages_available():
             return LocalEmbedder(), None
-        return None, "Chưa cài: tải về ở Cài đặt → Bộ cài."
+        return None, tr("Chưa cài: tải về ở Cài đặt → Bộ cài.")
     parsed = parse(spec)
     if parsed is None:
-        return None, "Không có bộ đọc hiểu này."
+        return None, tr("Không có bộ đọc hiểu này.")
     provider, model = parsed
     name = provider_label(provider)
     if provider in (_disabled() if off is None else off):
-        return None, f"{name} đang được tắt tạm trong Cài đặt."
+        return None, tr("{provider} đang được tắt tạm trong Cài đặt.", provider=name)
     key = (env.get(KEY_ENV[provider]) or "").strip()
     if not key:
-        return None, f"Chưa có API key của {name}."
+        return None, tr("Chưa có API key của {provider}.", provider=name)
     base = base_url(provider, env)
     info = find(spec)
     return Embedder(provider, model, key, base, info.dim if info else DIM), None
@@ -270,15 +271,15 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
         from ..services.doclang import foreign_sources
 
         foreign = foreign_sources(conn, notebook_id)
-        if foreign:  # bộ Việt–Anh đọc loại tài liệu này kém hơn: gợi ý bộ đa ngôn ngữ
-            local_hint = (f"Sổ tay có tài liệu {foreign[0]['lang']}: cài bộ đọc hiểu Đa ngôn ngữ ở Cài đặt → Bộ cài "
-                          "để AI hiểu tốt hơn.")
+        if foreign:  # bộ Việt–Anh–Pháp đọc loại tài liệu này kém hơn: gợi ý bộ đa ngôn ngữ
+            local_hint = tr("Sổ tay có tài liệu {lang}: cài bộ đọc hiểu Đa ngôn ngữ ở Cài đặt → Bộ cài "
+                            "để AI hiểu tốt hơn.", lang=tr(foreign[0]["lang"]))
     out = []
     for spec in option_specs(nb.chosen, default):
         provider, model = parse(spec)  # type: ignore[misc]
         info = find(spec)
         if settings.embedding_provider == "off":
-            emb, why = None, "Tìm theo ý nghĩa đang tắt trong cấu hình của ResearchBook."
+            emb, why = None, tr("Tìm theo ý nghĩa đang tắt trong cấu hình của ResearchBook.")
         else:
             emb, why = availability(spec, env, off)
         vkey = vector_key(spec) or ""
@@ -321,10 +322,10 @@ def catalog_choices(env: Mapping[str, str] | None = None) -> list[dict[str, Any]
     out = []
     for m in CATALOG:
         if settings.embedding_provider == "off":
-            emb, why = None, "Tìm theo ý nghĩa đang tắt trong cấu hình của ResearchBook."
+            emb, why = None, tr("Tìm theo ý nghĩa đang tắt trong cấu hình của ResearchBook.")
         else:
             emb, why = availability(m.spec, env, off)
-        out.append({"id": m.spec, "provider": m.provider, "label": m.label, "price_per_m": m.price_per_m,
+        out.append({"id": m.spec, "provider": m.provider, "label": tr(m.label), "price_per_m": m.price_per_m,
                     "available": emb is not None, "reason": why})
     return out
 
@@ -336,11 +337,12 @@ def vector_label(vkey: str) -> tuple[str, str]:
         return vkey, ""
     provider, model, _, _ = parts
     if provider == LOCAL:
-        name = local_embed.LABEL if model == local_embed.MODEL_NAME else model
+        name = tr(local_embed.LABEL) if model == local_embed.MODEL_NAME else model
     else:
         name = label(f"{provider}:{model}")
     if not is_current(vkey):  # "Tên (chạy trên máy)" -> "Tên (chạy trên máy, bản mã hoá cũ)"
-        name = f"{name[:-1]}, bản mã hoá cũ)" if name.endswith(")") else f"{name} (bản mã hoá cũ)"
+        name = (tr("{label}, bản mã hoá cũ)", label=name[:-1]) if name.endswith(")")
+                else tr("{label} (bản mã hoá cũ)", label=name))
     return name, provider
 
 
@@ -374,8 +376,8 @@ def delete_vectors(conn: sqlite3.Connection, vkey: str, env: Mapping[str, str] |
     rồi sổ tay đó phải đọc lại từ đầu (có thể tốn phí) - hãy đổi bộ ở sổ tay đó trước."""
     users = in_use(conn, env).get(vkey, [])
     if users:
-        raise ChoiceError(f"Bộ này đang được {len(users)} sổ tay dùng. Hãy đổi bộ đọc hiểu ở sổ tay đó trước "
-                          "(xoá bây giờ sẽ phải đọc lại từ đầu).")
+        raise ChoiceError(tr("Bộ này đang được {n} sổ tay dùng. Hãy đổi bộ đọc hiểu ở sổ tay đó trước "
+                             "(xoá bây giờ sẽ phải đọc lại từ đầu).", n=len(users)))
     with conn:
         return conn.execute("DELETE FROM chunk_vectors WHERE model = ?", (vkey,)).rowcount
 
@@ -390,13 +392,13 @@ def set_choice(conn: sqlite3.Connection, notebook_id: str, spec: str | None,
     spec = (spec or "").strip() or None
     if spec is not None:
         if settings.embedding_provider == "off":
-            raise ChoiceError("Tìm theo ý nghĩa đang tắt trong cấu hình của ResearchBook.")
+            raise ChoiceError(tr("Tìm theo ý nghĩa đang tắt trong cấu hình của ResearchBook."))
         off = _disabled()
         if spec not in option_specs(chosen_spec(conn, notebook_id), default_spec(env, off)):
-            raise ChoiceError("Không có bộ đọc hiểu này.")
+            raise ChoiceError(tr("Không có bộ đọc hiểu này."))
         emb, why = availability(spec, env, off)
         if emb is None:
-            raise ChoiceError(why or "Bộ đọc hiểu này chưa dùng được.")
+            raise ChoiceError(why or tr("Bộ đọc hiểu này chưa dùng được."))
     with conn:
         conn.execute("UPDATE notebooks SET embedding = ? WHERE id = ?", (spec, notebook_id))
     from .embedding import clear_errors

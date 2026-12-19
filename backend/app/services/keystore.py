@@ -17,6 +17,7 @@ import threading
 from pathlib import Path
 
 from ..config import ENV_FILE, SYSTEM_ENV_NAMES
+from ..i18n import tr
 
 _lock = threading.Lock()
 _LINE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
@@ -26,7 +27,7 @@ _FORBIDDEN = set("\"'`#\\=$ ")
 
 
 class KeyError_(ValueError):
-    """Key không hợp lệ (thông báo tiếng Việt)."""
+    """Key không hợp lệ (thông báo đã dịch theo ngôn ngữ của request)."""
 
 
 def env_path() -> Path:
@@ -51,9 +52,9 @@ def hint(value: str) -> str | None:
 def validate(value: str) -> str:
     value = value.strip()
     if not value:
-        raise KeyError_("Key đang để trống.")
+        raise KeyError_(tr("Key đang để trống."))
     if not _KEY_OK.match(value) or any(c in _FORBIDDEN for c in value):
-        raise KeyError_("Key có ký tự không hợp lệ (dấu cách, dấu ngoặc, xuống dòng...). Hãy dán lại đúng key.")
+        raise KeyError_(tr("Key có ký tự không hợp lệ (dấu cách, dấu ngoặc, xuống dòng...). Hãy dán lại đúng key."))
     return value
 
 
@@ -66,9 +67,9 @@ def _read_lines(path: Path) -> list[str]:
 def write(name: str, value: str | None) -> None:
     """Đặt (value) hoặc xoá (None/"") một biến trong .env, rồi cập nhật os.environ."""
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", name):
-        raise KeyError_("Tên biến không hợp lệ.")
+        raise KeyError_(tr("Tên biến không hợp lệ."))
     if is_system(name):
-        raise KeyError_("Key này được đặt sẵn trong cài đặt của Windows nên không sửa ở đây được.")
+        raise KeyError_(tr("Key này được đặt sẵn trong cài đặt của Windows nên không sửa ở đây được."))
     value = (value or "").strip()
     if value:
         value = validate(value)

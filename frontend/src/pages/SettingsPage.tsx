@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, BrainCircuit, HardDrive, Info, KeyRound, PackagePlus, PiggyBank, Smartphone } from "lucide-react";
 import { ThemeToggle } from "../components/common/ThemeToggle";
+import { LanguagePicker } from "../components/common/LanguagePicker";
 import { AboutPanel } from "../components/settings/AboutPanel";
 import { AddonsPanel } from "../components/settings/AddonsPanel";
 import { AIProvidersPanel } from "../components/settings/AIProvidersPanel";
@@ -10,15 +11,18 @@ import { RemotePanel } from "../components/settings/RemotePanel";
 import { useRemoteView } from "../components/remote/RemoteLoginGate";
 import { StoragePanel } from "../components/settings/StoragePanel";
 import { UsageBackupPanel } from "../components/settings/UsageBackupPanel";
+import { N, t } from "../i18n";
 
+// label = tên đầy đủ (tooltip, nơi khác nhắc tới tab); tab = tên trên hàng tab: tiếng Việt giống hệt, ngôn ngữ dài hơn
+// (Pháp, Tây Ban Nha...) dùng tên gọn để cả hàng luôn vừa MỘT dòng như tiếng Việt (đã đo: mọi ngôn ngữ <= bản tiếng Việt).
 const TABS = [
-  { key: "ai", label: "AI & API key", icon: KeyRound },
-  { key: "embedding", label: "Đọc hiểu nguồn", icon: BrainCircuit },
-  { key: "usage", label: "Chi phí & sao lưu", icon: PiggyBank },
-  { key: "storage", label: "Lưu trữ", icon: HardDrive },
-  { key: "addons", label: "Bộ cài", icon: PackagePlus },
-  { key: "remote", label: "Điện thoại", icon: Smartphone },
-  { key: "about", label: "Giới thiệu", icon: Info },
+  { key: "ai", label: N("AI & API key"), tab: N("AI & API key||tab"), icon: KeyRound },
+  { key: "embedding", label: N("Đọc hiểu nguồn"), tab: N("Đọc hiểu nguồn||tab"), icon: BrainCircuit },
+  { key: "usage", label: N("Chi phí & sao lưu"), tab: N("Chi phí & sao lưu||tab"), icon: PiggyBank },
+  { key: "storage", label: N("Lưu trữ"), tab: N("Lưu trữ||tab"), icon: HardDrive },
+  { key: "addons", label: N("Bộ cài"), tab: N("Bộ cài||tab"), icon: PackagePlus },
+  { key: "remote", label: N("Điện thoại"), tab: N("Điện thoại||tab"), icon: Smartphone },
+  { key: "about", label: N("Giới thiệu"), tab: N("Giới thiệu||tab"), icon: Info },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -29,17 +33,17 @@ export default function SettingsPage() {
   const navigate = useNavigate();
   const remoteView = useRemoteView();
   const requested = params.get("tab");
-  const tab: TabKey = TABS.some((t) => t.key === requested) ? (requested as TabKey) : "ai";
+  const tab: TabKey = TABS.some((item) => item.key === requested) ? (requested as TabKey) : "ai";
 
   // Mở từ trong ứng dụng (notebook / trang đầu) -> quay lại đúng trang đó; mở thẳng bằng
   // đường dẫn (không có trang trước) -> về danh sách notebook.
   const from = (location.state as { from?: string } | null)?.from;
   const fromNotebook = !!from?.startsWith("/notebook/");
-  const backLabel = fromNotebook ? "Quay lại notebook" : "Về danh sách notebook";
+  const backLabel = fromNotebook ? t("Quay lại notebook") : t("Về danh sách notebook");
   const goBack = () => navigate(from?.startsWith("/") ? from : "/");
 
   useEffect(() => {
-    document.title = "Cài đặt · ResearchBook";
+    document.title = t("Cài đặt · ResearchBook");
   }, []);
 
   return (
@@ -55,26 +59,28 @@ export default function SettingsPage() {
           >
             <ArrowLeft className="size-[18px]" />
           </button>
-          <h1 className="font-serif text-[19px] font-medium tracking-tight text-fg">Cài đặt</h1>
+          <h1 className="font-serif text-[19px] font-medium tracking-tight text-fg">{t("Cài đặt")}</h1>
           <div className="ml-auto flex items-center gap-2">
+            <LanguagePicker />
             <ThemeToggle />
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+        {/* Luôn một hàng; màn hẹp (điện thoại) thì cuộn ngang. */}
         <div
           role="tablist"
-          aria-label="Mục cài đặt"
+          aria-label={t("Mục cài đặt")}
           className="mb-6 inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-subtle/75 p-0.5"
         >
-          {TABS.map(({ key, label, icon: Icon }) => (
+          {TABS.map(({ key, label, tab: short, icon: Icon }) => (
             <button
               key={key}
               type="button"
               role="tab"
               aria-selected={tab === key}
-              title={label}
+              title={t(label)}
               // Giữ nguyên state (trang đã mở Cài đặt) khi đổi tab để nút quay lại vẫn đúng.
               onClick={() => setParams(key === "ai" ? {} : { tab: key }, { replace: true, state: location.state })}
               className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] transition sm:px-3.5 sm:text-[13px] ${
@@ -85,14 +91,15 @@ export default function SettingsPage() {
             >
               <Icon className={`size-3.5 ${tab === key ? "text-accent-text" : ""}`} />
               {/* Màn rất hẹp: tab chưa chọn chỉ hiện biểu tượng (tên ở tooltip). */}
-              <span className={tab === key ? "" : "max-[379px]:sr-only"}>{label}</span>
+              <span className={tab === key ? "" : "max-[379px]:sr-only"}>{t(short)}</span>
             </button>
           ))}
         </div>
         {remoteView && (
           <p className="mb-4 rounded-xl border border-line bg-subtle/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-fg-2">
-            Đang mở từ thiết bị khác: chỉ xem được cài đặt. Đổi API key, sao lưu, Bộ cài, cập nhật… làm trên máy tính chạy
-            ResearchBook.
+            {t(
+              "Đang mở từ thiết bị khác: chỉ xem được cài đặt. Đổi API key, sao lưu, Bộ cài, cập nhật… làm trên máy tính chạy ResearchBook.",
+            )}
           </p>
         )}
         <div role="tabpanel">

@@ -7,10 +7,12 @@ nhất - kể cả khi không trùng từ nào ("kinh đô" vẫn tìm ra "thủ
 - Model: multilingual-e5-small (intfloat, giấy phép MIT), bản ONNX lượng tử hoá int8 của Xenova
   (~113 MB) + tokenizer (~16 MB). Hiểu tốt tiếng Việt và ~100 ngôn ngữ; vector 384 chiều.
 - Chạy bằng onnxruntime (CPU) + tokenizers + numpy (requirements-embed.txt, start.bat tự cài).
-- Hai bản (Cài đặt → Bộ cài): "Việt–Anh" (bộ từ vựng đã cắt, 65 MB, gói npm researchbook-e5-vien) và "đa ngôn
-  ngữ" (bản đầy đủ, 129 MB, Hugging Face). Cùng vector với văn bản tiếng Việt / tiếng Anh nên dùng chung dữ liệu đã
-  đọc; có bản đa ngôn ngữ thì dùng nó. Tải về MỘT LẦN (đúng phiên bản đã ghim, kiểm tra SHA-256) vào backend/.models/
-  (bản cài bằng npm: ~/.researchbook/models/).
+- Hai bản (Cài đặt → Bộ cài): "Việt–Anh–Pháp" (bộ từ vựng đã cắt, 66 MB, gói npm researchbook-e5-vien) và "đa
+  ngôn ngữ" (bản đầy đủ, 129 MB, gói npm researchbook-e5-multi / Hugging Face). Cùng vector với văn bản tiếng Việt /
+  tiếng Anh / tiếng Pháp nên dùng chung dữ liệu đã đọc; có bản đa ngôn ngữ thì dùng nó. Tải về MỘT LẦN (đúng phiên bản
+  đã ghim, kiểm tra SHA-256) vào backend/.models/ (bản cài bằng npm: ~/.researchbook/models/), mỗi phiên bản gói một
+  thư mục. Máy còn bản cũ (Variant.legacy, vd. gói Việt–Anh 1.0.0) thì vẫn dùng nó để tìm, và tự tải bản mới ở lần
+  đọc tài liệu kế tiếp (ensure_model); tải xong chỉ đọc lại các đoạn có ký tự bản mới vừa thêm (chữ tiếng Pháp).
   Chưa cài thư viện / chưa tải xong / không có mạng: chat vẫn chạy bằng tìm theo từ khoá.
 - Quy ước của e5: đoạn tài liệu có tiền tố "passage: ", câu hỏi có tiền tố "query: "; vector =
   trung bình các token (mean pooling) rồi chuẩn hoá độ dài 1.
@@ -39,7 +41,7 @@ import math
 import os
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -47,11 +49,13 @@ from typing import Any
 import httpx
 
 from ..config import MODELS_DIR
+from ..i18n import N_, tr
+from .vien import GEN as VIEN_GEN
 
 log = logging.getLogger("researchbook.embedding.local")
 
 MODEL_NAME = "multilingual-e5-small"
-LABEL = "Multilingual E5 Small (chạy trên máy)"
+LABEL = N_("Multilingual E5 Small (chạy trên máy)")  # dịch lúc hiển thị: tr(LABEL)
 DIM = 384
 MAX_TOKENS = 512
 BATCH = 64            # số đoạn mỗi lần gọi embed() khi mã hoá nền (chia tiếp thành lô nhỏ bên dưới)
@@ -66,15 +70,30 @@ SNAP_BACK = 16         # dời điểm bắt đầu khúc lùi tối đa chừng
 # vẫn tìm bằng vector phiên bản cũ (cùng model, câu hỏi mã hoá như nhau), đọc xong mới xoá bản cũ.
 # w256: khúc 256 token, tiêu đề kèm mỗi khúc "Tên nguồn - Chương / Mục".
 INDEX_VERSION = "w256"
+
+
+@dataclass(frozen=True)
+class Legacy:
+    """Phiên bản cũ đã phát hành của một bản mô hình (máy cài từ trước còn giữ). Vẫn dùng được (tìm; đọc tạm khi chưa
+    tải được bản mới) cho tới khi ensure_model tải xong phiên bản hiện tại; lúc đó đọc lại một lần các đoạn mà hai
+    phiên bản tách từ khác nhau (vien.changed_since)."""
+
+    dirname: str                               # thư mục trong MODELS_DIR
+    sizes: dict[str, int]                      # tên tệp -> kích thước byte (để nhận ra phiên bản này)
+    gen: int                                   # thế hệ bộ ký tự (retrieval/vien.py)
+
+
 @dataclass(frozen=True)
 class Variant:
-    """Một bản mô hình (cùng kiến trúc, cùng vector với văn bản tiếng Việt / tiếng Anh)."""
+    """Một bản mô hình (cùng kiến trúc, cùng vector với văn bản tiếng Việt / tiếng Anh / tiếng Pháp)."""
 
     id: str                                    # "vien" | "multi"
-    dirname: str                               # thư mục trong MODELS_DIR
+    dirname: str                               # thư mục trong MODELS_DIR (phiên bản hiện tại)
     files: dict[str, tuple[str, str, int]]     # tên tệp -> (đường dẫn trên Hugging Face, SHA-256, kích thước byte)
     npm: tuple[str, str]                       # gói .tgz trên npm chứa đúng các tệp trên (tên gói, phiên bản)
     hf_fallback: bool = False                  # npm lỗi thì tải từng tệp từ Hugging Face (chỉ bản gốc có ở đó)
+    gen: int | None = None                     # thế hệ bộ ký tự của bản đã cắt từ vựng; None = bản đầy đủ
+    legacy: tuple[Legacy, ...] = ()            # phiên bản cũ còn dùng được (tự cập nhật lên bản này)
 
     @property
     def size(self) -> int:
@@ -83,29 +102,34 @@ class Variant:
 
 REPO = "Xenova/multilingual-e5-small"
 REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78"  # ghim phiên bản: file không đổi ngầm
-# Bản Việt–Anh: cùng mô hình nhưng đã cắt bộ từ vựng (scripts/prune_vocab.py) - giữ 109.087/250.002 mảnh từ (mọi
-# mảnh chỉ gồm chữ tiếng Việt / tiếng Anh, số, ASCII, vài ký hiệu, và mọi mảnh một ký tự). Văn bản tiếng Việt / tiếng
-# Anh cho vector GIỐNG HỆT bản đầy đủ (đo 12/2026: 300/300 câu hỏi, 298/300 đoạn tài liệu thật - 2 đoạn còn lại có
-# ký tự hiếm, cosine >= 0,9995), nên hai bản dùng chung vector đã lưu. Nhẹ hơn một nửa: tải 45 MB thay vì 135 MB.
+# Bản Việt–Anh–Pháp: cùng mô hình nhưng đã cắt bộ từ vựng (scripts/prune_vocab.py) - giữ 111.868/250.002 mảnh từ
+# (mọi mảnh chỉ gồm chữ tiếng Việt / tiếng Anh / tiếng Pháp, số, ASCII, vài ký hiệu, và mọi mảnh một ký tự). Văn bản
+# chỉ gồm các ký tự đó cho vector GIỐNG HỆT bản đầy đủ, nên hai bản dùng chung vector đã lưu. Đo 12/2026: câu hỏi và
+# đoạn tiếng Pháp / Anh / Việt (luật, văn học, khoa học, tin tức; có œ ç ë « ») cosine 1,000000, tách từ giống hệt;
+# 20.000 chuỗi ngẫu nhiên từ bộ ký tự cũng vậy. (Gói 1.0.0 chỉ Việt–Anh, 109.087 mảnh: 300/300 câu hỏi, 298/300 đoạn
+# tài liệu thật giống hệt; đoạn tiếng Pháp có ç œ î... chỉ cosine 0,97-0,99.) Nhẹ hơn một nửa: tải 46 MB thay vì 135 MB.
 # Cả hai bản đều tải từ npm (ở Việt Nam npm thường ổn định hơn Hugging Face): researchbook-e5-vien (đã cắt từ vựng,
 # scripts/prune_vocab.py) và researchbook-e5-multi (bản gốc, scripts/pack_multi_model.py). Bản gốc còn có ở Hugging
 # Face: npm lỗi thì tải từ đó.
 NPM_PACKAGE = "researchbook-e5-vien"
-NPM_VERSION = "1.0.0"
+NPM_VERSION = "1.1.0"
 REGISTRY = "https://registry.npmjs.org"        # đổi được bằng RESEARCHBOOK_REGISTRY
 VARIANTS: dict[str, Variant] = {
-    "vien": Variant("vien", f"{MODEL_NAME}-vien", {
+    "vien": Variant("vien", f"{MODEL_NAME}-vien-{NPM_VERSION}", {
         "model_quantized.onnx": (
             "model_quantized.onnx",   # chỉ có trên npm (bản đã cắt từ vựng)
-            "06880d42881f51baedd9ab56d0ed2c8b93ac26df7ab72c7bf8e6d9c1f2275790",
-            64_183_385,
+            "a03f8a305d93a42cdc8802622406c862ca70fe3040a3eaf1f996df4306480935",
+            65_251_289,
         ),
         "tokenizer.json": (
             "tokenizer.json",
-            "237eaf641e309d2ec32e4c30a775b96d46b45a70cc2a13e0bc12503104a8865c",
-            3_830_343,
+            "d87cebde97ed5c88473dafae6a916d5aae9bb050374c6d29e4a3a5b1f421ad01",
+            3_924_865,
         ),
-    }, (NPM_PACKAGE, NPM_VERSION)),
+    }, (NPM_PACKAGE, NPM_VERSION), gen=VIEN_GEN, legacy=(
+        # Gói 1.0.0: Việt–Anh, chưa có chữ tiếng Pháp.
+        Legacy(f"{MODEL_NAME}-vien", {"model_quantized.onnx": 64_183_385, "tokenizer.json": 3_830_343}, 1),
+    )),
     "multi": Variant("multi", MODEL_NAME, {
         "model_quantized.onnx": (
             "onnx/model_quantized.onnx",
@@ -133,16 +157,63 @@ def _env_dir() -> Path | None:
     return Path(raw).expanduser() if raw else None
 
 
+def _dir(dirname: str) -> Path:
+    return _env_dir() or MODELS_DIR / dirname
+
+
 def variant_dir(variant: str) -> Path:
-    return _env_dir() or MODELS_DIR / VARIANTS[variant].dirname
+    """Thư mục của phiên bản HIỆN TẠI (nơi tải về)."""
+    return _dir(VARIANTS[variant].dirname)
+
+
+def _has(d: Path, sizes: dict[str, int]) -> bool:
+    try:
+        return all((d / name).stat().st_size == size for name, size in sizes.items())
+    except OSError:
+        return False
+
+
+def variant_current(variant: str) -> bool:
+    """Đã có đúng phiên bản hiện tại."""
+    return _has(variant_dir(variant), {name: size for name, (_, _, size) in VARIANTS[variant].files.items()})
+
+
+def _legacy(variant: str) -> Legacy | None:
+    """Phiên bản cũ còn trên máy (khi chưa có phiên bản hiện tại)."""
+    return next((old for old in VARIANTS[variant].legacy if _has(_dir(old.dirname), old.sizes)), None)
 
 
 def variant_ready(variant: str) -> bool:
-    d = variant_dir(variant)
-    try:
-        return all((d / name).stat().st_size == size for name, (_, _, size) in VARIANTS[variant].files.items())
-    except OSError:
-        return False
+    """Dùng được ngay: có phiên bản hiện tại, hoặc phiên bản cũ (sẽ tự cập nhật - ensure_model)."""
+    return variant_current(variant) or _legacy(variant) is not None
+
+
+def variant_outdated(variant: str) -> bool:
+    """Đang dùng phiên bản cũ, chưa tải phiên bản hiện tại."""
+    return not variant_current(variant) and _legacy(variant) is not None
+
+
+def variant_gen(variant: str) -> int | None:
+    """Thế hệ bộ ký tự của bản đang có trên máy (vien.py); None = bản đầy đủ hoặc chưa có."""
+    if variant_current(variant):
+        return VARIANTS[variant].gen
+    old = _legacy(variant)
+    return old.gen if old else None
+
+
+def variant_dirs(variant: str) -> list[Path]:
+    """Mọi thư mục của bản này (phiên bản hiện tại + các phiên bản cũ) - để đo dung lượng / gỡ."""
+    v = VARIANTS[variant]
+    return list(dict.fromkeys([variant_dir(variant), *(_dir(old.dirname) for old in v.legacy)]))
+
+
+def _files_dir(variant: str) -> Path:
+    """Thư mục chứa bản dùng được của `variant`: phiên bản hiện tại nếu đã tải, không thì phiên bản cũ."""
+    if not variant_current(variant):
+        old = _legacy(variant)
+        if old is not None:
+            return _dir(old.dirname)
+    return variant_dir(variant)
 
 
 def _choice_file() -> Path:
@@ -170,19 +241,19 @@ def preferred_variant() -> str | None:
 
 def active_variant() -> str | None:
     """Bản đang dùng: bản người dùng chọn gần nhất nếu đã tải xong; không thì đa ngôn ngữ (đọc được mọi thứ), rồi
-    Việt–Anh; None = chưa có bản nào."""
+    Việt–Anh–Pháp; None = chưa có bản nào. Phiên bản cũ còn trên máy cũng tính (vẫn tìm được, tự cập nhật sau)."""
     order = [preferred_variant(), "multi", "vien"]
     return next((v for v in order if v and variant_ready(v)), None)
 
 
 def label(variant: str | None = None) -> str:
     v = variant or active_variant()
-    return {"vien": "E5 Small · Việt–Anh (chạy trên máy)",
-            "multi": "E5 Small · đa ngôn ngữ (chạy trên máy)"}.get(v or "", LABEL)
+    return tr({"vien": N_("E5 Small · Cơ bản (chạy trên máy)"),
+               "multi": N_("E5 Small · đa ngôn ngữ (chạy trên máy)")}.get(v or "", LABEL))
 
 
 def model_dir() -> Path:
-    return variant_dir(active_variant() or "vien")
+    return _files_dir(active_variant() or "vien")
 
 
 _packages: bool | None = None
@@ -203,12 +274,17 @@ def model_ready() -> bool:
 # ------------------------------------------------------------------ trạng thái (cho giao diện)
 
 _state_lock = threading.Lock()
-_state: dict[str, Any] = {"phase": "idle", "downloaded": 0, "total": 0, "message": None, "failed_at": 0.0}
+_state: dict[str, Any] = {"phase": "idle", "variant": None, "downloaded": 0, "total": 0, "message": None,
+                          "failed_at": 0.0}   # variant: bản đang / vừa tải
 
 
 def state() -> dict[str, Any]:
+    """Bản sao trạng thái. message là câu tiếng Việt cố định đặt trong luồng nền -> dịch theo request đang đọc."""
     with _state_lock:
-        return dict(_state)
+        out = dict(_state)
+    if out.get("message"):
+        out["message"] = tr(out["message"])
+    return out
 
 
 def _set(**kw: Any) -> None:
@@ -222,19 +298,27 @@ _download_lock = threading.Lock()
 
 
 def ensure_model(variant: str | None = None) -> bool:
-    """Tải bản mô hình (CHẶN - chỉ gọi trong luồng nền). None = bản nào cũng được (chưa có thì tải bản Việt–Anh,
-    nhẹ nhất). True = sẵn sàng dùng."""
-    if (variant is None and model_ready()) or (variant is not None and variant_ready(variant)):
+    """Tải bản mô hình (CHẶN - chỉ gọi trong luồng nền). None = bản đang dùng (chưa có bản nào thì tải bản
+    Việt–Anh–Pháp, nhẹ nhất). True = sẵn sàng đọc tài liệu.
+
+    Máy còn phiên bản cũ (vd. gói Việt–Anh 1.0.0): tải phiên bản hiện tại vào thư mục riêng (luồng khác chờ tải xong,
+    câu hỏi vẫn tìm bằng bản cũ), rồi đọc lại các đoạn mà hai phiên bản tách từ khác nhau (_finish_upgrade - xét MỌI
+    đoạn đã đọc, nên đoạn đọc bằng bản cũ lúc chưa tải được cũng được đọc lại). Chưa tải được (mất mạng, gói chưa
+    phát hành...) thì tạm đọc tiếp bằng bản cũ, 10 phút sau thử lại. Thư mục mô hình do bên ngoài chỉ định
+    (LOCAL_EMBED_DIR) thì không tự cập nhật."""
+    vid = variant or active_variant() or "vien"
+    if variant_current(vid) or (_env_dir() is not None and variant_ready(vid)):
         return True
     if time.time() - float(state()["failed_at"]) < RETRY_AFTER:
-        return False
-    v = VARIANTS[variant or "vien"]
+        return variant_ready(vid)
+    v = VARIANTS[vid]
     with _download_lock:
-        if variant_ready(v.id):
+        if variant_current(v.id):
             return True
+        old = _legacy(v.id)
         d = variant_dir(v.id)
         d.mkdir(parents=True, exist_ok=True)
-        _set(phase="downloading", downloaded=0, total=v.size, message=None)
+        _set(phase="downloading", variant=v.id, downloaded=0, total=v.size, message=None)
         try:
             with httpx.Client(timeout=httpx.Timeout(60.0, connect=20.0), follow_redirects=True) as client:
                 try:
@@ -248,12 +332,36 @@ def ensure_model(variant: str | None = None) -> bool:
         except Exception as exc:  # noqa: BLE001 - mất mạng, nguồn tải lỗi...: thử lại sau
             log.warning("Không tải được model nhúng chạy trên máy (%s): %s", v.id, exc)
             _set(phase="error", failed_at=time.time(),
-                 message="Chưa tải được mô hình tìm kiếm theo ý nghĩa (kiểm tra kết nối mạng). "
-                         "ResearchBook vẫn tìm theo từ khoá và sẽ tự thử lại sau.")
-            return False
+                 message=N_("Chưa tải được mô hình tìm kiếm theo ý nghĩa (kiểm tra kết nối mạng). "
+                            "ResearchBook vẫn tìm theo từ khoá và sẽ tự thử lại sau."))
+            return old is not None   # còn phiên bản cũ: dùng tạm
         _set(phase="idle", downloaded=int(state().get("total") or v.size), message=None, failed_at=0.0)
-        log.info("Đã tải model nhúng %s (%s) vào %s", MODEL_NAME, v.id, d)
-        return True
+        log.info("Đã tải model nhúng %s (%s %s) vào %s", MODEL_NAME, v.id, v.npm[1], d)
+    if old is not None:
+        _finish_upgrade(v, old)
+    return True
+
+
+def _finish_upgrade(v: Variant, old: Legacy) -> None:
+    """Vừa thay phiên bản cũ bằng phiên bản hiện tại: đọc lại các đoạn mà hai phiên bản tách từ khác nhau (có ký tự
+    vừa thêm, vd. chữ tiếng Pháp) - đoạn khác giữ nguyên vector (giống hệt). Rồi xoá phiên bản cũ (tệp đang mở trên
+    Windows thì drop_superseded xoá ở lần khởi động sau)."""
+    import shutil
+
+    from .vien import changed_since
+
+    try:
+        n = purge_vectors(lambda text: changed_since(text, old.gen, v.gen or VIEN_GEN),
+                          "Đã cập nhật bộ đọc hiểu: đọc lại %d đoạn có ký tự mới")  # i18n-ignore: chỉ ghi log
+    except Exception:  # noqa: BLE001 - chưa có database (công cụ đo...): bỏ qua
+        log.exception("Không đọc lại được các đoạn sau khi cập nhật mô hình")
+        n = 0
+    if _env_dir() is None:
+        shutil.rmtree(MODELS_DIR / old.dirname, ignore_errors=True)
+    if n:
+        from .embedding import embed_in_background
+
+        embed_in_background()   # mọi sổ tay đang dùng bộ chạy trên máy đọc lại phần vừa xoá
 
 
 def _download_hf(client: httpx.Client, v: Variant, d: Path) -> None:
@@ -278,7 +386,7 @@ def _download_npm(client: httpx.Client, v: Variant, d: Path) -> None:
     try:
         with client.stream("GET", url) as resp:
             if resp.status_code != 200:
-                raise LocalEmbedError(f"HTTP {resp.status_code} khi tải {package}")
+                raise LocalEmbedError(f"HTTP {resp.status_code} khi tải {package}")  # i18n-ignore: chỉ ghi log
             total = int(resp.headers.get("content-length") or 0)
             if total:
                 _set(total=total)
@@ -288,7 +396,7 @@ def _download_npm(client: httpx.Client, v: Variant, d: Path) -> None:
                     f.write(chunk)
                     got += len(chunk)
                     if got > v.size + (64 << 20):
-                        raise LocalEmbedError("gói mô hình lớn bất thường")
+                        raise LocalEmbedError("gói mô hình lớn bất thường")  # i18n-ignore: chỉ ghi log
                     _set(downloaded=got)
         wanted = {f"package/{name}": (name, sha, size) for name, (_, sha, size) in v.files.items()}
         with tarfile.open(tgz, "r:gz") as tar:
@@ -297,7 +405,7 @@ def _download_npm(client: httpx.Client, v: Variant, d: Path) -> None:
                     continue
                 name, sha, size = wanted.pop(member.name)
                 if not member.isfile() or member.size != size:
-                    raise LocalEmbedError(f"{name} trong gói không đúng kích thước")
+                    raise LocalEmbedError(f"{name} trong gói không đúng kích thước")  # i18n-ignore: chỉ ghi log
                 src = tar.extractfile(member)
                 part = d / (name + ".part")
                 h = hashlib.sha256()
@@ -307,46 +415,67 @@ def _download_npm(client: httpx.Client, v: Variant, d: Path) -> None:
                         h.update(chunk)
                 if h.hexdigest() != sha:
                     part.unlink(missing_ok=True)
-                    raise LocalEmbedError(f"{name} tải về không đúng (sai mã SHA-256)")
+                    raise LocalEmbedError(f"{name} tải về không đúng (sai mã SHA-256)")  # i18n-ignore: chỉ ghi log
                 os.replace(part, d / name)
         if wanted:
-            raise LocalEmbedError("gói mô hình thiếu tệp")
+            raise LocalEmbedError("gói mô hình thiếu tệp")  # i18n-ignore: chỉ ghi log
     finally:
         tgz.unlink(missing_ok=True)
 
 
-def purge_foreign_vectors() -> int:
-    """Xoá vector (bộ chạy trên máy) của các đoạn có ký tự ngoài bộ Việt–Anh, để bản vừa chọn đọc lại chúng. Đoạn chỉ
-    gồm chữ Việt / Anh giữ nguyên: hai bản cho vector giống hệt. Trả về số đoạn sẽ được đọc lại."""
+def purge_vectors(changed: Callable[[str], bool], note: str) -> int:
+    """Xoá vector (bộ chạy trên máy) của các đoạn mà changed(văn bản) đúng, để bản đang dùng đọc lại chúng ở nền.
+    Văn bản xét = tiêu đề kèm đoạn (tên nguồn, chương / mục) + nội dung: đúng phần mô hình đọc. Trả về số đoạn."""
     from ..db import connect
-    from .vien import is_vien
+    from .embedding import chunk_titles
 
     key = LocalEmbedder().key
     conn = connect()
     try:
-        ids = [cid for cid, text in conn.execute(
-            "SELECT c.id, c.content FROM chunks c JOIN chunk_vectors v ON v.chunk_id = c.id WHERE v.model = ?",
-            (key,)) if not is_vien(text)]
+        ids: list[str] = []
+        crumbs: dict[str, str] = {}
+        cur = conn.execute(
+            "SELECT c.id, c.content, c.heading, c.source_id, s.title FROM chunks c JOIN sources s ON s.id = c.source_id"
+            " JOIN chunk_vectors v ON v.chunk_id = c.id WHERE v.model = ?", (key,))
+        while rows := cur.fetchmany(500):
+            for r, title in zip(rows, chunk_titles(conn, rows, crumbs)):
+                if changed(f"{title}\n{r['content']}"):
+                    ids.append(r["id"])
         if ids:
             with conn:
                 conn.executemany("DELETE FROM chunk_vectors WHERE chunk_id = ? AND model = ?", [(i, key) for i in ids])
-            log.info("Đọc lại %d đoạn có chữ nước ngoài bằng bản %s", len(ids), active_variant())
+            log.info(note + " (bản %s)", len(ids), active_variant())  # i18n-ignore: chỉ ghi log
         return len(ids)
     finally:
         conn.close()
 
 
+def purge_foreign_vectors(gen: int | None = None) -> int:
+    """Lên bản đa ngôn ngữ: xoá vector của các đoạn có ký tự ngoài bộ Việt–Anh–Pháp ở thế hệ `gen` (thế hệ của bản đã
+    cắt từ vựng vừa dùng; None = thế hệ hiện tại), để bản đa ngôn ngữ đọc lại chúng. Đoạn chỉ gồm chữ Việt / Anh / Pháp
+    giữ nguyên: hai bản cho vector giống hệt. Trả về số đoạn sẽ được đọc lại."""
+    from .vien import is_vien
+
+    g = VIEN_GEN if gen is None else gen
+    return purge_vectors(lambda text: not is_vien(text, g), "Đọc lại %d đoạn có chữ nước ngoài")  # i18n-ignore: log
+
+
 def drop_superseded() -> None:
-    """Chỉ giữ một bản mô hình: bản không dùng (gỡ lúc chuyển chưa xong vì tệp đang mở) bị xoá lúc khởi động."""
+    """Chỉ giữ một bản mô hình: bản không dùng (gỡ lúc chuyển chưa xong vì tệp đang mở) và phiên bản cũ đã được thay
+    (tệp đang mở lúc cập nhật) bị xoá lúc khởi động."""
     import shutil
 
     if _env_dir() is not None:
         return
     keep = active_variant()
-    for v in VARIANTS:
-        d = MODELS_DIR / VARIANTS[v].dirname
-        if keep and v != keep and d.exists():
-            shutil.rmtree(d, ignore_errors=True)
+    if keep is None:
+        return
+    keep_dir = _files_dir(keep)
+    for v in VARIANTS.values():
+        for name in (v.dirname, *(old.dirname for old in v.legacy)):
+            d = MODELS_DIR / name
+            if d != keep_dir and d.exists():
+                shutil.rmtree(d, ignore_errors=True)
 
 
 def _download(client: httpx.Client, url: str, dest: Path, sha: str, size: int, offset: int) -> None:
@@ -356,17 +485,17 @@ def _download(client: httpx.Client, url: str, dest: Path, sha: str, size: int, o
     try:
         with client.stream("GET", url) as resp:
             if resp.status_code != 200:
-                raise LocalEmbedError(f"HTTP {resp.status_code} khi tải {dest.name}")
+                raise LocalEmbedError(f"HTTP {resp.status_code} khi tải {dest.name}")  # i18n-ignore: chỉ ghi log
             with tmp.open("wb") as f:
                 for chunk in resp.iter_bytes(1 << 20):
                     f.write(chunk)
                     h.update(chunk)
                     got += len(chunk)
                     if got > size + (1 << 20):
-                        raise LocalEmbedError(f"{dest.name} lớn bất thường")
+                        raise LocalEmbedError(f"{dest.name} lớn bất thường")  # i18n-ignore: chỉ ghi log
                     _set(downloaded=offset + got)
         if got != size or h.hexdigest() != sha:
-            raise LocalEmbedError(f"{dest.name} tải về không đúng (sai kích thước / mã SHA-256)")
+            raise LocalEmbedError(f"{dest.name} tải về không đúng (sai kích thước / mã SHA-256)")  # i18n-ignore: chỉ ghi log
         os.replace(tmp, dest)
     finally:
         if tmp.exists():
@@ -415,9 +544,9 @@ def _load() -> tuple[Any, Any, Any, tuple[str, ...]]:
         if _runtime is not None and _runtime_dir == current:
             return _runtime
         if not packages_available():
-            raise LocalEmbedError("chưa cài onnxruntime / tokenizers / numpy")
+            raise LocalEmbedError("chưa cài onnxruntime / tokenizers / numpy")  # i18n-ignore: chỉ ghi log
         if not model_ready():
-            raise LocalEmbedError("chưa tải model")
+            raise LocalEmbedError("chưa tải model")  # i18n-ignore: chỉ ghi log
         import onnxruntime as ort  # noqa: PLC0415 - nạp lúc cần (nặng)
         from tokenizers import Tokenizer  # noqa: PLC0415
 

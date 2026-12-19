@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
 import { Check, RotateCcw, X } from "lucide-react";
 import type { Citation } from "../../api/types";
+import { t, tr } from "../../i18n";
 import { AnswerMarkdown } from "../chat/MessageView";
 import { Button } from "../common/ui";
+import { QUIZ_ANSWER, QUIZ_EXPLAIN, QUIZ_SPLIT } from "./markers";
 
 /**
- * Bài kiểm tra trắc nghiệm do AI soạn (ghi chú loại "quiz"). AI viết theo định dạng cố định:
+ * Bài kiểm tra trắc nghiệm do AI soạn (ghi chú loại "quiz"). AI viết theo định dạng cố định (nhãn theo ngôn ngữ
+ * đầu ra - "### Question 1." / "**Answer:**", "**Réponse :**"...: xem markers.ts):
  *
  *   ### Câu 1. <câu hỏi>
  *   A. ... / B. ... / C. ... / D. ...
@@ -28,7 +31,7 @@ export interface QuizQuestion {
 const KEYS = ["A", "B", "C", "D"] as const;
 
 export function parseQuiz(markdown: string): QuizQuestion[] {
-  const blocks = markdown.replace(/\r\n/g, "\n").split(/^#{2,4}\s*Câu\s*(\d+)\s*[.:)\-–]?\s*/im);
+  const blocks = markdown.replace(/\r\n/g, "\n").split(QUIZ_SPLIT);
   const out: QuizQuestion[] = [];
   // split có nhóm bắt: [trước, số, nội dung, số, nội dung...]
   for (let i = 1; i < blocks.length; i += 2) {
@@ -43,9 +46,11 @@ export function parseQuiz(markdown: string): QuizQuestion[] {
     for (const raw of lines) {
       const line = raw.trim();
       if (!line) continue;
+      // Dòng đầu tiên luôn là nội dung câu hỏi (kể cả khi mở đầu bằng "Giải thích…", "Explanation…").
+      const first = mode === "q" && !qLines.length;
       const opt = line.match(/^(?:[-*]\s*)?\*{0,2}([ABCD])\*{0,2}\s*[.)\]:]\s*(.+)$/);
-      const ans = line.match(/^\*{0,2}(?:Đáp án(?: đúng)?)\s*:?\*{0,2}\s*:?\s*\*{0,2}([ABCD])\b/i);
-      const exp = line.match(/^\*{0,2}Giải thích\s*:?\*{0,2}\s*:?\s*(.*)$/i);
+      const ans = first ? null : line.match(QUIZ_ANSWER);
+      const exp = first ? null : line.match(QUIZ_EXPLAIN);
       if (ans) {
         answer = ans[1].toUpperCase() as QuizQuestion["answer"];
         mode = "exp";
@@ -96,15 +101,25 @@ export function QuizView({
         {submitted ? (
           <>
             <span className={`font-semibold ${pct >= 80 ? "text-ok" : pct >= 50 ? "text-warn" : "text-danger"}`}>
-              {score}/{questions.length} câu đúng ({pct}%)
+              {t("{score}/{total} câu đúng ({pct}%)", { score, total: questions.length, pct })}
             </span>
             <span className="text-fg-3">
-              {pct === 100 ? "Xuất sắc! 🎉" : pct >= 80 ? "Rất tốt!" : pct >= 50 ? "Khá ổn, ôn thêm chút nữa." : "Cần ôn lại nhé."}
+              {pct === 100
+                ? t("Xuất sắc! 🎉")
+                : pct >= 80
+                  ? t("Rất tốt!")
+                  : pct >= 50
+                    ? t("Khá ổn, ôn thêm chút nữa.")
+                    : t("Cần ôn lại nhé.")}
             </span>
           </>
         ) : (
           <span className="text-fg-2">
-            Đã trả lời <b className="text-fg">{answered}</b>/{questions.length} câu
+            {tr("Đã trả lời <b>{answered}</b>/{total} câu", {
+              answered,
+              total: questions.length,
+              b: (c) => <b className="text-fg">{c}</b>,
+            })}
           </span>
         )}
         <span className="ml-auto flex shrink-0 gap-1.5 whitespace-nowrap">
@@ -116,11 +131,11 @@ export function QuizView({
                 setSubmitted(false);
               }}
             >
-              <RotateCcw className="size-3.5" /> Làm lại
+              <RotateCcw className="size-3.5" /> {t("Làm lại")}
             </Button>
           ) : (
             <Button size="sm" variant="primary" disabled={!answered} onClick={() => setSubmitted(true)}>
-              Nộp bài
+              {t("Nộp bài")}
             </Button>
           )}
         </span>
@@ -132,10 +147,10 @@ export function QuizView({
           return (
             <li key={q.n} className="rounded-xl border border-line bg-surface p-3.5">
               <p className="rb-reader text-[15px] font-medium leading-relaxed text-fg">
-                <span className="mr-1.5 text-accent-text">Câu {q.n}.</span>
+                <span className="mr-1.5 text-accent-text">{t("Câu {num}.", { num: q.n })}</span>
                 {q.question}
               </p>
-              <div role="radiogroup" aria-label={`Câu ${q.n}`} className="mt-2.5 grid gap-1.5">
+              <div role="radiogroup" aria-label={t("Câu {num}", { num: q.n })} className="mt-2.5 grid gap-1.5">
                 {q.options.map((o) => {
                   const isMine = mine === o.key;
                   const isRight = submitted && q.answer === o.key;
@@ -179,17 +194,17 @@ export function QuizView({
               {submitted && (q.explanation || !q.answer) && (
                 <div className="mt-2.5 rounded-lg bg-subtle/60 px-3 py-2 text-[13px] text-fg-2">
                   {!q.answer ? (
-                    <span className="text-warn">AI không ghi đáp án cho câu này.</span>
+                    <span className="text-warn">{t("AI không ghi đáp án cho câu này.")}</span>
                   ) : (
                     <>
-                      <span className="font-semibold text-fg">Đáp án {q.answer}. </span>
+                      <span className="font-semibold text-fg">{t("Đáp án {answer}.", { answer: q.answer })} </span>
                       <AnswerMarkdown content={q.explanation} citations={citations ?? null} onCite={onCite} />
                     </>
                   )}
                 </div>
               )}
               {submitted && !mine && q.answer && (
-                <p className="mt-1.5 text-xs text-warn">Bạn chưa chọn câu này.</p>
+                <p className="mt-1.5 text-xs text-warn">{t("Bạn chưa chọn câu này.")}</p>
               )}
             </li>
           );

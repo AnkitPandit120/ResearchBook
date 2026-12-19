@@ -4,6 +4,7 @@ import { ApiError, api } from "../../api/client";
 import { keys } from "../../api/hooks";
 import { addSessionCost } from "../../lib/cost";
 import { postSSE } from "../../api/sse";
+import { t } from "../../i18n";
 import type { Alternative, ChatRequestBody, Citation, ContextEstimate, ReasoningLevel, Usage } from "../../api/types";
 
 /** Câu trả lời đang stream (hiển thị trước khi lưu xong vào lịch sử). */
@@ -29,6 +30,8 @@ export interface LiveAnswer {
     source_count?: number;
     sources_used?: number;
     retrievers?: string[];
+    /** Câu hỏi đã dịch sang ngôn ngữ của tài liệu để tìm kèm (khi hỏi khác ngôn ngữ tài liệu). */
+    translated_query?: string | null;
   } | null;
   status: "connecting" | "streaming" | "done" | "error" | "stopped";
   error: { code: string; message: string; retry: boolean; alternatives: Alternative[] } | null;
@@ -130,7 +133,7 @@ export function useChatStream(notebookId: string) {
         }
         if (controller.signal.aborted) patch({ status: "stopped" });
       } catch (e) {
-        const message = e instanceof ApiError ? e.message : "Đã xảy ra lỗi.";
+        const message = e instanceof ApiError ? e.message : t("Đã xảy ra lỗi.");
         patch({ status: "error", error: { code: "request", message, retry: false, alternatives: [] } });
       } finally {
         if (abortRef.current === controller) abortRef.current = null;

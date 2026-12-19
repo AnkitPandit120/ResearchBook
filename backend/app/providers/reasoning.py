@@ -60,6 +60,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..i18n import N_
+from .errors import Msg
 from .model_info import LEVELS, ModelInfo
 
 # Giá trị mặc định khi models.json không có reasoning_map cho mức đó.
@@ -121,31 +123,35 @@ NO_REASONING = ReasoningPlan(level=None)
 def validate_native(provider: str, value: Any) -> str | None:
     """Kiểm tra một giá trị trong reasoning_map. Trả về thông báo lỗi hoặc None nếu hợp lệ."""
     if isinstance(value, bool):
-        return "phải là chuỗi hoặc số, không phải true/false"
+        return Msg(N_("phải là chuỗi hoặc số, không phải true/false"))
     if provider == "openai":
         if value in OPENAI_EFFORTS:
             return None
-        return "OpenAI chỉ nhận: " + ", ".join(OPENAI_EFFORTS)
+        return Msg(N_("{provider} chỉ nhận: {allowed}"), provider="OpenAI", allowed=", ".join(OPENAI_EFFORTS))
     if provider == "anthropic":
         if isinstance(value, int):
-            return None if value >= ANTHROPIC_MIN_BUDGET else f"budget_tokens phải >= {ANTHROPIC_MIN_BUDGET}"
+            return None if value >= ANTHROPIC_MIN_BUDGET else Msg(N_("{field} phải >= {min}"), field="budget_tokens",
+                                                                  min=ANTHROPIC_MIN_BUDGET)
         if value in ANTHROPIC_EFFORTS or value in ANTHROPIC_MODES:
             return None
-        return "Anthropic chỉ nhận: " + ", ".join(ANTHROPIC_EFFORTS + ANTHROPIC_MODES) + " hoặc số budget_tokens"
+        return Msg(N_("{provider} chỉ nhận: {allowed} hoặc số {field}"), provider="Anthropic",
+                   allowed=", ".join(ANTHROPIC_EFFORTS + ANTHROPIC_MODES), field="budget_tokens")
     if provider == "gemini":
         if isinstance(value, int):
-            return None if value >= -1 else "thinkingBudget phải >= -1"
+            return None if value >= -1 else Msg(N_("{field} phải >= {min}"), field="thinkingBudget", min=-1)
         if value in GEMINI_LEVELS:
             return None
-        return "Gemini chỉ nhận: " + ", ".join(GEMINI_LEVELS) + " hoặc số thinkingBudget"
+        return Msg(N_("{provider} chỉ nhận: {allowed} hoặc số {field}"), provider="Gemini",
+                   allowed=", ".join(GEMINI_LEVELS), field="thinkingBudget")
     for name, allowed in (("deepseek", DEEPSEEK_EFFORTS), ("groq", GROQ_EFFORTS),
                           ("xai", XAI_EFFORTS), ("openrouter", OPENROUTER_EFFORTS), ("kimi", KIMI_EFFORTS),
                           ("qwen", QWEN_EFFORTS), ("zai", ZAI_EFFORTS), ("minimax", MINIMAX_EFFORTS),
                           ("meta", META_EFFORTS), ("mai", MAI_EFFORTS),
                           ("perplexity", PERPLEXITY_EFFORTS), ("mistral", MISTRAL_EFFORTS)):
         if provider == name:
-            return None if value in allowed else f"{name} chỉ nhận: " + ", ".join(allowed)
-    return None if isinstance(value, (str, int)) else "phải là chuỗi hoặc số"
+            return None if value in allowed else Msg(N_("{provider} chỉ nhận: {allowed}"), provider=name,
+                                                     allowed=", ".join(allowed))
+    return None if isinstance(value, (str, int)) else Msg(N_("phải là chuỗi hoặc số"))
 
 
 def map_reasoning(provider: str, model: ModelInfo, level: str | None) -> ReasoningPlan:

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from ..db import get_db
+from ..i18n import tr
 from ..schemas import (
     StorageCleanupRequest,
     StorageCleanupResult,
@@ -44,7 +45,7 @@ def free_originals(body: StorageFreeRequest, db: sqlite3.Connection = Depends(ge
     if body.notebook_id is not None and db.execute(
         "SELECT 1 FROM notebooks WHERE id = ?", (body.notebook_id,)
     ).fetchone() is None:
-        raise HTTPException(404, "Không tìm thấy notebook")
+        raise HTTPException(404, tr("Không tìm thấy notebook"))
     return storage.free_originals(db, body.notebook_id)
 
 
@@ -52,5 +53,5 @@ def free_originals(body: StorageFreeRequest, db: sqlite3.Connection = Depends(ge
 def run_cleanup(body: StorageCleanupRequest, db: sqlite3.Connection = Depends(get_db)):
     unknown = set(body.keys) - set(storage.CLEANUP_ORDER)
     if unknown:
-        raise HTTPException(422, f"Mục dọn dẹp không hợp lệ: {', '.join(sorted(unknown))}")
+        raise HTTPException(422, tr("Mục dọn dẹp không hợp lệ: {keys}", keys=", ".join(sorted(unknown))))
     return storage.cleanup(db, body.keys)

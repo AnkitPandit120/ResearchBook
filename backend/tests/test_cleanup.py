@@ -133,7 +133,7 @@ def test_addon_install_skips_unused_dependencies(client, monkeypatch, tmp_path):
     state = {"ready": False}
     monkeypatch.setattr(addons, "_packages_ready", lambda a: state["ready"])
     monkeypatch.setattr(addons, "_data_ready", lambda a: True)
-    monkeypatch.setattr(addons, "_after_change", lambda a: None)
+    monkeypatch.setattr(addons, "_after_change", lambda a, **kw: None)
 
     def pip(args):
         seen.append(args)

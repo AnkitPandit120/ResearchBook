@@ -33,6 +33,7 @@ from typing import Any
 
 from ..config import settings
 from ..db import new_id, now_iso
+from ..i18n import tr
 from .ai_config import _get, _set
 
 log = logging.getLogger("researchbook.remote")
@@ -78,11 +79,11 @@ def _derive(password: str, salt: bytes) -> bytes:
 
 def check_password_rules(password: str) -> None:
     if len(password) < MIN_PASSWORD:
-        raise RemoteError(f"Mật khẩu cần ít nhất {MIN_PASSWORD} ký tự.")
+        raise RemoteError(tr("Mật khẩu cần ít nhất {n} ký tự.", n=MIN_PASSWORD))
     if len(password) > MAX_PASSWORD:
-        raise RemoteError("Mật khẩu quá dài.")
+        raise RemoteError(tr("Mật khẩu quá dài."))
     if password.strip() != password or len(set(password)) < 4:
-        raise RemoteError("Mật khẩu quá dễ đoán (lặp ký tự hoặc có khoảng trắng ở đầu / cuối).")
+        raise RemoteError(tr("Mật khẩu quá dễ đoán (lặp ký tự hoặc có khoảng trắng ở đầu / cuối)."))
 
 
 def set_password(conn: sqlite3.Connection, password: str) -> None:
@@ -113,7 +114,7 @@ def has_password(conn: sqlite3.Connection) -> bool:
 def set_enabled(conn: sqlite3.Connection, enabled: bool) -> None:
     cfg = load(conn)
     if enabled and not has_password(conn):
-        raise RemoteError("Hãy đặt mật khẩu trước khi bật.")
+        raise RemoteError(tr("Hãy đặt mật khẩu trước khi bật."))
     cfg["enabled"] = enabled
     _save(conn, cfg)
     if not enabled:
@@ -246,7 +247,7 @@ def describe_device(ua: str | None) -> str:
     ua = ua or ""
     os_name = next((name for key, name in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"),
                                            ("Windows", "Windows"), ("Mac OS X", "Mac"), ("Linux", "Linux"))
-                    if key in ua), "Thiết bị khác")
+                    if key in ua), tr("Thiết bị khác"))
     browser = next((name for key, name in (("EdgA", "Edge"), ("Edg/", "Edge"), ("SamsungBrowser", "Samsung Internet"),
                                            ("CriOS", "Chrome"), ("FxiOS", "Firefox"), ("Firefox", "Firefox"),
                                            ("Chrome", "Chrome"), ("Safari", "Safari")) if key in ua), "")
@@ -340,6 +341,7 @@ def ensure_cert(addresses: list[str] | None = None) -> str:
     cert_file, key_file = cert_paths()
     if not (cert_file.is_file() and key_file.is_file() and _cert_ok(cert_file, addresses)):
         key = ec.generate_private_key(ec.SECP256R1())
+        # i18n-ignore: tên trong chứng chỉ tự ký, tạo một lần và lưu trong tệp
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "ResearchBook trên máy này")])
         now = dt.datetime.now(dt.timezone.utc)
         alt = [x509.DNSName(n) for n in sorted(host_names())]
@@ -375,10 +377,14 @@ def fingerprint() -> str | None:
 # ------------------------------------------------------------------ trạng thái máy chủ cho điện thoại
 
 
-_runtime: dict[str, Any] = {"running": False, "port": None, "error": None}
+# error: câu tiếng Việt gốc (đặt lúc khởi động / trong vòng lặp sự kiện, không gắn với request) + error_args;
+# dịch ở status() theo ngôn ngữ của người xem.
+_runtime: dict[str, Any] = {"running": False, "port": None, "error": None, "error_args": None}
 
 
 def set_runtime(**kw: Any) -> None:
+    if "error" in kw and "error_args" not in kw:
+        kw["error_args"] = None
     _runtime.update(kw)
 
 
@@ -393,7 +399,7 @@ def status(conn: sqlite3.Connection) -> dict[str, Any]:
         "port": port,
         "urls": [f"https://{ip}:{port}" for ip in addresses],
         "fingerprint": fingerprint() if _runtime["running"] else None,
-        "error": _runtime["error"],
+        "error": tr(_runtime["error"], **(_runtime["error_args"] or {})) if _runtime["error"] else None,
         "sessions": list_sessions(conn),
         "password_changed_at": cfg["changed_at"],
     }

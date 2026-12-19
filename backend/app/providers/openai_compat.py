@@ -203,7 +203,7 @@ class OpenAICompatProvider(HTTPProvider):
             if isinstance(u, dict):
                 self.merge_usage(usage, u)
         if not done and finish is None:
-            raise self.abort("interrupted", model, detail="luồng kết thúc khi chưa có [DONE]")
+            raise self.abort("interrupted", model, detail="luồng kết thúc khi chưa có [DONE]")  # i18n-ignore
         if finish == "content_filter":
             raise self.abort("refused", model, detail="finish_reason=content_filter")
         if finish == "error":
@@ -349,7 +349,7 @@ class XAIProvider(OpenAICompatProvider):
     def check_key_response(self, resp) -> None:
         data = resp.json() if resp.content else {}
         if isinstance(data, dict) and any(data.get(k) for k in ("api_key_blocked", "api_key_disabled", "team_blocked")):
-            raise self.abort("auth", detail="xAI: key hoặc team đang bị khoá")
+            raise self.abort("auth", detail="xAI: key hoặc team đang bị khoá")  # i18n-ignore
 
     def merge_usage(self, usage: Usage, u: dict) -> None:
         super().merge_usage(usage, u)

@@ -11,6 +11,7 @@ import { RemoteLoginGate } from "./components/remote/RemoteLoginGate";
 import { GlobalShortcuts } from "./components/common/Shortcuts";
 import { initFont } from "./lib/font";
 import { initTheme } from "./lib/theme";
+import { LangRoot, initLang } from "./i18n";
 import "@fontsource-variable/literata/opsz.css";
 import "@fontsource-variable/literata/opsz-italic.css";
 import "@fontsource-variable/inter/opsz.css";
@@ -42,22 +43,30 @@ const queryClient = new QueryClient({
   },
 });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <ErrorBoundary>
-          <RemoteLoginGate>
-            <App />
-          </RemoteLoginGate>
-        </ErrorBoundary>
-        <ConnectionBanner />
-        <ConfirmHost />
-        <Toaster />
-        <SystemOverlay />
-        <NotebookLockGuard />
-        <GlobalShortcuts />
-      </BrowserRouter>
-    </QueryClientProvider>
-  </StrictMode>,
+// Đổi ngôn ngữ: báo mọi query tải lại để chữ do máy chủ gửi (nhãn, thông báo) cũng đổi theo.
+const refetchAll = () => void queryClient.invalidateQueries();
+
+// Nạp bản dịch của ngôn ngữ đã chọn trước khi vẽ (tiếng Việt mặc định: không cần tải gì).
+void initLang().finally(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <LangRoot onChange={refetchAll}>
+          <BrowserRouter>
+            <ErrorBoundary>
+              <RemoteLoginGate>
+                <App />
+              </RemoteLoginGate>
+            </ErrorBoundary>
+            <ConnectionBanner />
+            <ConfirmHost />
+            <Toaster />
+            <SystemOverlay />
+            <NotebookLockGuard />
+            <GlobalShortcuts />
+          </BrowserRouter>
+        </LangRoot>
+      </QueryClientProvider>
+    </StrictMode>,
+  ),
 );

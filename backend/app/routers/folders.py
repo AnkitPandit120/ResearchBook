@@ -9,6 +9,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from ..db import get_db, new_id, now_iso
+from ..i18n import tr
 from ..schemas import FolderCreate, FolderUpdate, SourceFolder, SourceFoldersUpdate
 
 router = APIRouter(prefix="/notebooks", tags=["folders"])
@@ -19,19 +20,19 @@ MAX_FOLDERS = 200
 def _clean(name: str) -> str:
     name = " ".join(name.split())
     if not name:
-        raise HTTPException(422, "Tên thư mục không được để trống.")
+        raise HTTPException(422, tr("Tên thư mục không được để trống."))
     return name
 
 
 def _ensure_notebook(db: sqlite3.Connection, notebook_id: str) -> None:
     if db.execute("SELECT 1 FROM notebooks WHERE id = ?", (notebook_id,)).fetchone() is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy notebook")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
 
 
 def _folder(db: sqlite3.Connection, notebook_id: str, folder_id: str) -> sqlite3.Row:
     row = db.execute("SELECT * FROM source_folders WHERE id = ? AND notebook_id = ?", (folder_id, notebook_id)).fetchone()
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy thư mục")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy thư mục"))
     return row
 
 
@@ -68,9 +69,9 @@ def create_folder(notebook_id: str, body: FolderCreate, db: sqlite3.Connection =
     count, last = db.execute("SELECT COUNT(*), COALESCE(MAX(position), -1) FROM source_folders WHERE notebook_id = ?",
                              (notebook_id,)).fetchone()
     if count >= MAX_FOLDERS:
-        raise HTTPException(409, f"Mỗi notebook có tối đa {MAX_FOLDERS} thư mục.")
+        raise HTTPException(409, tr("Mỗi notebook có tối đa {n} thư mục.", n=MAX_FOLDERS))
     if _name_taken(db, notebook_id, name):
-        raise HTTPException(409, f"Đã có thư mục “{name}”.")
+        raise HTTPException(409, tr("Đã có thư mục “{name}”.", name=name))
     fid = new_id()
     with db:
         db.execute("INSERT INTO source_folders (id, notebook_id, name, position, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -86,7 +87,7 @@ def update_folder(notebook_id: str, folder_id: str, body: FolderUpdate, db: sqli
         if body.name is not None:
             name = _clean(body.name)
             if _name_taken(db, notebook_id, name, except_id=folder_id):
-                raise HTTPException(409, f"Đã có thư mục “{name}”.")
+                raise HTTPException(409, tr("Đã có thư mục “{name}”.", name=name))
             db.execute("UPDATE source_folders SET name = ? WHERE id = ?", (name, folder_id))
         if body.position is not None:
             ids = [r[0] for r in db.execute("SELECT id FROM source_folders WHERE notebook_id = ?"
@@ -111,14 +112,14 @@ def set_source_folders(notebook_id: str, source_id: str, body: SourceFoldersUpda
                        db: sqlite3.Connection = Depends(get_db)):
     """Đặt các thư mục chứa một nguồn (rỗng = không thuộc thư mục nào). Trả về danh sách thư mục mới."""
     if db.execute("SELECT 1 FROM sources WHERE id = ? AND notebook_id = ?", (source_id, notebook_id)).fetchone() is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy nguồn")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy nguồn"))
     wanted = list(dict.fromkeys(body.folder_ids))
     if wanted:
         marks = ",".join("?" for _ in wanted)
         found = {r[0] for r in db.execute(f"SELECT id FROM source_folders WHERE notebook_id = ? AND id IN ({marks})",
                                           (notebook_id, *wanted))}
         if found != set(wanted):
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy thư mục")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy thư mục"))
     with db:
         db.execute("DELETE FROM source_folder_items WHERE source_id = ?", (source_id,))
         db.executemany("INSERT INTO source_folder_items (folder_id, source_id) VALUES (?, ?)",

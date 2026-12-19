@@ -1,5 +1,5 @@
 # Thử cài ResearchBook như người dùng thật trên Linux, Mac (chip Apple) và Windows: đóng gói npm, cài toàn cục,
-# chạy rsbook, gọi API, cài Bộ đọc hiểu Việt–Anh, tạo tệp báo lỗi, tắt.
+# chạy rsbook, gọi API, cài Bộ đọc hiểu Cơ bản, tạo tệp báo lỗi, tắt.
 # Chỉ chạy khi bấm "Run workflow" trên GitHub (tab Actions) hoặc khi đẩy tag phiên bản (vd. v1.9.1), để không tốn
 # phút chạy của GitHub ở mỗi lần đẩy code. Không dùng API key nào.
 name: Thử cài đặt (Windows / Mac / Linux)
@@ -39,7 +39,7 @@ jobs:
           curl -sf http://127.0.0.1:8790/api/health
           curl -sf http://127.0.0.1:8790/api/whatsnew > /dev/null
           rsbook status
-      - name: Cài Bộ đọc hiểu Việt–Anh
+      - name: Cài Bộ đọc hiểu Cơ bản
         shell: bash
         run: |
           curl -sf -X POST -H "Origin: http://127.0.0.1:8790" http://127.0.0.1:8790/api/addons/local-embed/install

@@ -29,6 +29,7 @@ from .. import __version__
 from ..config import settings
 from ..chat.styles import LENGTHS, clip_words
 from ..db import connect, new_id, now_iso
+from ..i18n import tr
 from .vi_text import chunk_search_text
 
 FORMAT = "researchbook-notebook"
@@ -195,7 +196,7 @@ def _rows(conn, sql: str, params) -> list[dict]:
 def export_notebook(conn: sqlite3.Connection, notebook_id: str, dest: Path) -> Path:
     nb = conn.execute("SELECT * FROM notebooks WHERE id = ?", (notebook_id,)).fetchone()
     if nb is None:
-        raise BackupError("Không tìm thấy notebook")
+        raise BackupError(tr("Không tìm thấy notebook"))
     sources = _rows(conn, "SELECT * FROM sources WHERE notebook_id = ? ORDER BY created_at, rowid", (notebook_id,))
     ids = [s["id"] for s in sources]
     contents, chunks = [], []
@@ -238,11 +239,11 @@ def export_notebook(conn: sqlite3.Connection, notebook_id: str, dest: Path) -> P
 def _read_member(z: zipfile.ZipFile, name: str, limit: int) -> bytes:
     info = z.getinfo(name)
     if info.file_size > limit:
-        raise BackupError("File sao lưu quá lớn hoặc không hợp lệ.")
+        raise BackupError(tr("File sao lưu quá lớn hoặc không hợp lệ."))
     with z.open(info) as f:
         data = f.read(limit + 1)
     if len(data) > limit:
-        raise BackupError("File sao lưu quá lớn hoặc không hợp lệ.")
+        raise BackupError(tr("File sao lưu quá lớn hoặc không hợp lệ."))
     return data
 
 
@@ -251,19 +252,19 @@ def import_notebook(path: Path) -> str:
     try:
         z = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise BackupError("File không phải bản xuất notebook của ResearchBook (.zip).") from exc
+        raise BackupError(tr("File không phải bản xuất notebook của ResearchBook (.zip).")) from exc
     with z:
         names = set(z.namelist())
         if "notebook.json" not in names:
-            raise BackupError("File .zip không có notebook.json - không phải bản xuất của ResearchBook.")
+            raise BackupError(tr("File .zip không có notebook.json - không phải bản xuất của ResearchBook."))
         try:
             data = json.loads(_read_member(z, "notebook.json", MAX_IMPORT_JSON).decode("utf-8"))
         except (ValueError, UnicodeDecodeError) as exc:
-            raise BackupError("notebook.json bị hỏng.") from exc
+            raise BackupError(tr("notebook.json bị hỏng.")) from exc
         if not isinstance(data, dict) or data.get("format") != FORMAT:
-            raise BackupError("File không đúng định dạng xuất notebook của ResearchBook.")
+            raise BackupError(tr("File không đúng định dạng xuất notebook của ResearchBook."))
         if int(data.get("version") or 0) > FORMAT_VERSION:
-            raise BackupError("File được xuất từ phiên bản ResearchBook mới hơn. Hãy cập nhật ResearchBook.")
+            raise BackupError(tr("File được xuất từ phiên bản ResearchBook mới hơn. Hãy cập nhật ResearchBook."))
         return _import_data(z, names, data)
 
 
@@ -288,7 +289,8 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
                 "INSERT INTO notebooks (id, title, emoji, description, title_locked, created_at, updated_at,"
                 " chat_model, chat_reasoning, studio_model, studio_reasoning, chat_style, chat_length,"
                 " chat_custom_prompt, embedding) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (new_nb, str(nb.get("title") or "Notebook đã nhập")[:200] + " (đã nhập)", nb.get("emoji"),
+                (new_nb, tr("{title} (đã nhập)", title=str(nb.get("title") or tr("Notebook đã nhập"))[:200]),
+                 nb.get("emoji"),
                  str(nb.get("description") or "").strip()[:2000] or None,
                  ts, ts, nb.get("chat_model"), nb.get("chat_reasoning"), nb.get("studio_model"),
                  nb.get("studio_reasoning"), style, length, custom, _embedding_choice(nb.get("embedding"))),
@@ -313,7 +315,7 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
                     "INSERT INTO sources (id, notebook_id, type, title, status, enabled, error, original_name,"
                     " url, file_path, size_bytes, page_count, char_count, token_estimate, ocr_model,"
                     " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (sid, new_nb, s["type"], str(s.get("title") or "Nguồn")[:200], status,
+                    (sid, new_nb, s["type"], str(s.get("title") or tr("Nguồn"))[:200], status,
                      1 if s.get("enabled", 1) else 0, s.get("error"), s.get("original_name"), s.get("url"), rel,
                      s.get("size_bytes"), s.get("page_count"), s.get("char_count"), s.get("token_estimate"),
                      s.get("ocr_model"), s.get("created_at") or ts, ts),
@@ -367,7 +369,7 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
                 conn.execute(
                     "INSERT INTO notes (id, notebook_id, kind, title, content, citations, message_id, meta,"
                     " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (note_id, new_nb, kind, str(n.get("title") or "Ghi chú")[:200], str(n.get("content") or ""),
+                    (note_id, new_nb, kind, str(n.get("title") or tr("Ghi chú"))[:200], str(n.get("content") or ""),
                      _remap_citations(n.get("citations"), src_map, chunk_ids), msg_map.get(str(n.get("message_id"))),
                      n.get("meta"), n.get("created_at") or ts, ts),
                 )

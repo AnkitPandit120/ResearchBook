@@ -1,5 +1,7 @@
 // Kiểu dữ liệu khớp với backend/app/schemas.py
 
+export type AnswerLang = "auto" | "vi" | "en" | "fr";
+
 export interface Notebook {
   id: string;
   title: string;
@@ -12,6 +14,8 @@ export interface Notebook {
   locked: boolean;
   /** Đã ghim: đứng đầu danh sách. */
   pinned?: boolean;
+  /** Ngôn ngữ trả lời (menu Tuỳ chỉnh): auto = theo câu hỏi (Việt / Anh / Pháp), hoặc luôn vi / en / fr. */
+  answer_lang?: AnswerLang;
   source_count: number;
   created_at: string;
   updated_at: string;
@@ -716,7 +720,14 @@ export type ChatEvent =
       reasoning_level: ReasoningLevel | null;
       supports_reasoning: boolean;
       retry_of: string | null;
-      retrieval: { mode: string; reason: string; source_count: number; chunk_count: number };
+      retrieval: {
+        mode: string;
+        reason: string;
+        source_count: number;
+        chunk_count: number;
+        /** Câu hỏi khác ngôn ngữ tài liệu: bản dịch đã dùng kèm để tìm (chat/translate.py). */
+        translated_query?: string | null;
+      };
       context: ContextEstimate | null;
     }
   | { type: "thinking"; text: string }
@@ -771,6 +782,20 @@ export interface StudioOptions {
   tts_model?: string | null;
 }
 
+/** Ngôn ngữ kết quả Studio (vi / en / fr). */
+export type StudioLangCode = "vi" | "en" | "fr";
+
+/** GET /notebooks/{id}/studio/lang: ngôn ngữ kết quả Studio khi không nhập mô tả + tên hai người dẫn podcast. */
+export interface StudioLang {
+  lang: StudioLangCode;
+  /** "Ngôn ngữ trả lời" của notebook; "auto": mô tả viết bằng tiếng nào thì kết quả theo tiếng đó. */
+  setting: AnswerLang;
+  /** Ngôn ngữ chính của các nguồn đang bật (chỉ khi setting = "auto"; null = trộn nhiều tiếng / chưa rõ). */
+  doc_lang: StudioLangCode | null;
+  /** Vai -> tên người dẫn: { Minh: "James", Lan: "Emma" }. */
+  hosts: Record<string, string>;
+}
+
 /** GET /studio/audio: tuỳ chọn cho hộp thoại Tóm tắt âm thanh. */
 export interface AudioOptions {
   available: boolean;
@@ -803,6 +828,8 @@ export interface Note {
     count?: number;
     minutes?: number;
     style?: "dialogue" | "narration";
+    /** Ngôn ngữ kết quả Studio (vi / en / fr). */
+    lang?: StudioLangCode;
     /** Tóm tắt âm thanh: tệp MP3 đã đọc xong. */
     audio?: {
       seconds: number;
@@ -829,6 +856,7 @@ export type StudioEvent =
       strategy: "single" | "map_reduce";
       parts: number;
       source_count: number;
+      lang?: StudioLangCode;
     }
   | { type: "progress"; stage: "map" | "reduce" | "write" | "audio" | "encode"; done: number; total: number; message: string }
   | { type: "token"; text: string }

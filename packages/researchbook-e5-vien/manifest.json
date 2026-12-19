@@ -1,14 +1,14 @@
 {
- "kept": 109087,
+ "kept": 111868,
  "original": 250002,
  "files": {
   "model_quantized.onnx": {
-   "sha256": "06880d42881f51baedd9ab56d0ed2c8b93ac26df7ab72c7bf8e6d9c1f2275790",
-   "size": 64183385
+   "sha256": "a03f8a305d93a42cdc8802622406c862ca70fe3040a3eaf1f996df4306480935",
+   "size": 65251289
   },
   "tokenizer.json": {
-   "sha256": "237eaf641e309d2ec32e4c30a775b96d46b45a70cc2a13e0bc12503104a8865c",
-   "size": 3830343
+   "sha256": "d87cebde97ed5c88473dafae6a916d5aae9bb050374c6d29e4a3a5b1f421ad01",
+   "size": 3924865
   }
  }
 }

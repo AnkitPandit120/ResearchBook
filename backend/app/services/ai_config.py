@@ -25,6 +25,7 @@ import threading
 from typing import Any
 
 from ..db import connect, now_iso
+from ..i18n import tr
 
 SELECTED = "provider_models"
 CUSTOM = "custom_models"
@@ -218,7 +219,7 @@ def save_provider(item: dict[str, Any]) -> None:
                 idx = next((i for i, p in enumerate(items) if p.get("id") == item["id"]), None)
                 if idx is None:
                     if len(items) >= MAX_CUSTOM_PROVIDERS:
-                        raise ValueError(f"Chỉ thêm được tối đa {MAX_CUSTOM_PROVIDERS} nhà cung cấp tuỳ chỉnh.")
+                        raise ValueError(tr("Chỉ thêm được tối đa {n} nhà cung cấp tuỳ chỉnh.", n=MAX_CUSTOM_PROVIDERS))
                     items.append(item)
                 else:
                     items[idx] = {**items[idx], **item}
@@ -286,9 +287,10 @@ def add_custom(item: dict[str, Any]) -> None:
                 custom = [c for c in _get(conn, CUSTOM, []) if isinstance(c, dict)]
                 same = [c for c in custom if c.get("provider") == item["provider"]]
                 if any(c.get("model") == item["model"] for c in same):
-                    raise ValueError(f'Model "{item["model"]}" đã có trong danh sách tuỳ chỉnh.')
+                    raise ValueError(tr('Model "{model}" đã có trong danh sách tuỳ chỉnh.', model=item["model"]))
                 if len(same) >= MAX_CUSTOM_PER_PROVIDER:
-                    raise ValueError(f"Mỗi nhà cung cấp chỉ thêm được tối đa {MAX_CUSTOM_PER_PROVIDER} model tuỳ chỉnh.")
+                    raise ValueError(tr("Mỗi nhà cung cấp chỉ thêm được tối đa {n} model tuỳ chỉnh.",
+                                        n=MAX_CUSTOM_PER_PROVIDER))
                 custom.append(item)
                 _set(conn, CUSTOM, custom)
         finally:

@@ -20,6 +20,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from ..i18n import N_
+from .errors import Msg
+
 PER = 1_000_000
 
 
@@ -42,22 +45,23 @@ def parse_price(raw: Any) -> tuple[Price | None, str | None]:
     if raw is None:
         return None, None
     if not isinstance(raw, Mapping):
-        return None, '"price" phải là object {"input": ..., "output": ...}'
+        # Giữ "{" "}" của ví dụ JSON nguyên văn: đưa vào bằng biến.
+        return None, Msg(N_('"price" phải là object {example}'), example='{"input": ..., "output": ...}')
 
     def num(key: str, required: bool = False) -> float | None:
         v = raw.get(key)
         if v is None:
             if required:
-                raise ValueError(f'"price.{key}" là bắt buộc')
+                raise ValueError(Msg(N_('"{field}" là bắt buộc'), field=f"price.{key}"))
             return None
         if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
-            raise ValueError(f'"price.{key}" phải là số >= 0 (USD / 1 triệu token)')
+            raise ValueError(Msg(N_('"{field}" phải là số >= 0 (USD / 1 triệu token)'), field=f"price.{key}"))
         return float(v)
 
     try:
         threshold = raw.get("long_context_threshold")
         if threshold is not None and (isinstance(threshold, bool) or not isinstance(threshold, int) or threshold <= 0):
-            raise ValueError('"price.long_context_threshold" phải là số nguyên dương')
+            raise ValueError(Msg(N_('"{field}" phải là số nguyên dương'), field="price.long_context_threshold"))
         return Price(
             input=num("input", True),  # type: ignore[arg-type]
             output=num("output", True),  # type: ignore[arg-type]
@@ -68,7 +72,7 @@ def parse_price(raw: Any) -> tuple[Price | None, str | None]:
             long_output=num("long_output"),
         ), None
     except ValueError as exc:
-        return None, str(exc)
+        return None, exc.args[0] if exc.args and isinstance(exc.args[0], Msg) else str(exc)
 
 
 def estimate_cost(price: Price | None, input_tokens: int, output_tokens: int,

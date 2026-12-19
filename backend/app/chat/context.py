@@ -11,6 +11,7 @@ import sqlite3
 from collections.abc import Sequence
 
 from ..config import settings
+from ..i18n import fmt_num, N_, tr
 from ..providers.model_info import ModelInfo
 from ..providers.pricing import estimate_cost
 from ..services import tokencal
@@ -26,10 +27,10 @@ OUTLINE_TOKENS = 1_500  # bản đồ chương / mục kèm theo ở chế độ
 DEFAULT_OUTPUT_RESERVE = 16_000
 TYPICAL_ANSWER_TOKENS = 1_000      # câu trả lời chat thường gặp
 _SYSTEM_TOKENS = estimate_tokens(SYSTEM_PROMPT) + 200
+SEARCH_LABEL = N_("Dùng chế độ truy xuất (chỉ gửi đoạn liên quan)")  # dịch lúc dùng: tr(SEARCH_LABEL)
 
 
-def _fmt(n: int) -> str:
-    return f"{n:,}".replace(",", ".")
+_fmt = fmt_num  # số có dấu tách hàng nghìn theo ngôn ngữ
 
 
 def _cache_hint(model: ModelInfo, mode: str, source_tokens: int) -> str | None:
@@ -39,9 +40,10 @@ def _cache_hint(model: ModelInfo, mode: str, source_tokens: int) -> str | None:
     price = model.price
     if price and price.cached_input is not None and price.input > 0:
         save = 1 - price.cached_input / price.input
-        return (f"Nguồn được gửi giống nhau mỗi câu hỏi nên hãng cache lại: từ câu thứ 2 (trong vài "
-                f"phút), phần nguồn rẻ hơn khoảng {save:.0%}. Ước tính ở đây chưa trừ phần giảm này.")
-    return "Nguồn được gửi giống nhau mỗi câu hỏi; hãng có thể giảm giá phần nguồn từ câu thứ 2."
+        return tr("Nguồn được gửi giống nhau mỗi câu hỏi nên hãng cache lại: từ câu thứ 2 (trong vài "
+                  "phút), phần nguồn rẻ hơn khoảng {percent}. Ước tính ở đây chưa trừ phần giảm này.",
+                  percent=f"{save:.0%}")
+    return tr("Nguồn được gửi giống nhau mỗi câu hỏi; hãng có thể giảm giá phần nguồn từ câu thứ 2.")
 
 
 def _history_tokens(conn: sqlite3.Connection, notebook_id: str) -> int:
@@ -116,20 +118,23 @@ def estimate(
 
     over = total > window
     result["status"] = "over" if over else "warn"
-    verb = "vượt quá" if over else "gần chạm"
     # Chế độ truy xuất chỉ giúp được nếu nguồn là phần lớn và bỏ bớt nguồn thì vừa.
     search_helps = mode == "full" and (search_sources + fixed + output_reserve) < window * WARN_RATIO
     if search_helps:
+        kw = {"sources": _fmt(source_tokens), "window": _fmt(window), "model": model.label}
         result["message"] = (
-            f"Toàn bộ nguồn đang bật (~{_fmt(source_tokens)} token) cùng câu hỏi và phần trả lời "
-            f"{verb} giới hạn {_fmt(window)} token của {model.label}."
-        )
-        result["suggestions"].append({"action": "search", "label": "Dùng chế độ truy xuất (chỉ gửi đoạn liên quan)"})
+            tr("Toàn bộ nguồn đang bật (~{sources} token) cùng câu hỏi và phần trả lời vượt quá giới hạn "
+               "{window} token của {model}.", **kw) if over else
+            tr("Toàn bộ nguồn đang bật (~{sources} token) cùng câu hỏi và phần trả lời gần chạm giới hạn "
+               "{window} token của {model}.", **kw))
+        result["suggestions"].append({"action": "search", "label": tr(SEARCH_LABEL)})
     else:
+        kw = {"input": _fmt(estimated), "output": _fmt(output_reserve), "window": _fmt(window), "model": model.label}
         result["message"] = (
-            f"Nội dung gửi đi (~{_fmt(estimated)} token) cùng phần trả lời (tối đa "
-            f"{_fmt(output_reserve)} token) {verb} giới hạn {_fmt(window)} token của {model.label}."
-        )
+            tr("Nội dung gửi đi (~{input} token) cùng phần trả lời (tối đa {output} token) vượt quá giới hạn "
+               "{window} token của {model}.", **kw) if over else
+            tr("Nội dung gửi đi (~{input} token) cùng phần trả lời (tối đa {output} token) gần chạm giới hạn "
+               "{window} token của {model}.", **kw))
     _suggest_bigger(result, model, alternatives, total)
     return result
 
@@ -142,7 +147,7 @@ def _suggest_bigger(result: dict, model: ModelInfo, alternatives: Sequence[Model
     for m in bigger[:2]:
         result["suggestions"].append({
             "action": "model", "model_id": m.id,
-            "label": f"Chuyển sang {m.label} ({_fmt(m.context_window or 0)} token)",
+            "label": tr("Chuyển sang {model} ({tokens} token)", model=m.label, tokens=_fmt(m.context_window or 0)),
         })
 
 
@@ -157,14 +162,15 @@ def _apply_status(result: dict, model: ModelInfo, alternatives: Sequence[ModelIn
         return
     over = total > window
     result["status"] = "over" if over else "warn"
-    verb = "vượt quá" if over else "gần chạm"
+    kw = {"input": _fmt(result["estimated_input_tokens"]), "output": _fmt(result["reserved_output_tokens"]),
+          "window": _fmt(window), "model": model.label}
     result["message"] = (
-        f"Nội dung gửi đi ({_fmt(result['estimated_input_tokens'])} token, đếm chính xác) cùng phần "
-        f"trả lời (tối đa {_fmt(result['reserved_output_tokens'])} token) {verb} giới hạn "
-        f"{_fmt(window)} token của {model.label}."
-    )
+        tr("Nội dung gửi đi ({input} token, đếm chính xác) cùng phần trả lời (tối đa {output} token) vượt quá "
+           "giới hạn {window} token của {model}.", **kw) if over else
+        tr("Nội dung gửi đi ({input} token, đếm chính xác) cùng phần trả lời (tối đa {output} token) gần chạm "
+           "giới hạn {window} token của {model}.", **kw))
     if result["suggestions"] == [] and result["mode"] == "full":
-        result["suggestions"].append({"action": "search", "label": "Dùng chế độ truy xuất (chỉ gửi đoạn liên quan)"})
+        result["suggestions"].append({"action": "search", "label": tr(SEARCH_LABEL)})
     _suggest_bigger(result, model, alternatives, total)
 
 
@@ -194,7 +200,7 @@ async def refine_with_exact_count(
 
     try:
         retrieval = await asyncio.to_thread(
-            _retrieve, notebook_id, question or "tổng quan", retrieval_mode, model.context_window)
+            _retrieve, notebook_id, question or "tổng quan", retrieval_mode, model.context_window)  # i18n-ignore
         refs = number_chunks(retrieval.chunks)
         labels = load_page_labels(conn, (r.chunk.source_id for r in refs))
         history = load_history(conn, notebook_id, settings.chat_history_turns)
@@ -204,10 +210,10 @@ async def refine_with_exact_count(
         exact = await asyncio.wait_for(
             provider.count_tokens(messages, system_prompt, model, reasoning_level), timeout=15)
     except (_Abort, TimeoutError, OSError) as exc:
-        logging.getLogger("researchbook.chat").info("Không đếm được token chính xác: %s", exc)
+        logging.getLogger("researchbook.chat").info("Không đếm được token chính xác: %s", exc)  # i18n-ignore: log
         return
     except Exception:  # noqa: BLE001
-        logging.getLogger("researchbook.chat").exception("Lỗi khi đếm token chính xác")
+        logging.getLogger("researchbook.chat").exception("Lỗi khi đếm token chính xác")  # i18n-ignore: log
         return
     if not exact:
         return

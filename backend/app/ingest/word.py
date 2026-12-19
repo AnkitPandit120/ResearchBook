@@ -12,6 +12,7 @@ import re
 import zipfile
 from pathlib import Path
 
+from ..i18n import tr
 from .base import ExtractedDoc, IngestError, clean_text, has_meaningful_text
 
 _HEADING_LEVEL = re.compile(r"(\d)")
@@ -136,9 +137,9 @@ def extract_docx(path: Path) -> ExtractedDoc:
     try:
         document = Document(str(path))
     except (PackageNotFoundError, zipfile.BadZipFile, KeyError, ValueError) as exc:
-        raise IngestError(
+        raise IngestError(tr(
             "Không đọc được file Word. File có thể bị hỏng hoặc không phải định dạng .docx."
-        ) from exc
+        )) from exc
 
     blocks: list[str] = []
     for item in document.iter_inner_content():
@@ -153,7 +154,7 @@ def extract_docx(path: Path) -> ExtractedDoc:
 
     text = clean_text("\n\n".join(blocks))
     if not has_meaningful_text(text):
-        raise IngestError("File Word không có nội dung chữ.")
+        raise IngestError(tr("File Word không có nội dung chữ."))
 
     title = None
     try:

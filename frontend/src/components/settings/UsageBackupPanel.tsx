@@ -9,22 +9,23 @@ import { ProviderLogo } from "../common/ProviderLogo";
 import { QuotaGroups, hasAnyQuota, useNow, useResetWatcher } from "../common/QuotaBars";
 import { ErrorState, Spinner } from "../common/Status";
 import { Button, askConfirm, toast } from "../common/ui";
-import { numberFmt } from "../../i18n/vi";
+import { N, fmtNum, t, tr } from "../../i18n";
 import { formatUsd } from "../../lib/cost";
+import { nbTitle } from "../../lib/notebookTitle";
 import { useRemoteView } from "../remote/RemoteLoginGate";
 
 const KIND_LABEL: Record<string, string> = {
-  chat: "Chat",
-  studio: "Studio",
-  ocr: "Đọc chữ (OCR)",
-  embedding: "Tìm theo ý nghĩa",
+  chat: N("Chat"),
+  studio: N("Studio"),
+  ocr: N("Đọc chữ (OCR)"),
+  embedding: N("Tìm theo ý nghĩa"),
 };
 
 const RANGES: { key: UsageRange; label: string }[] = [
-  { key: "24h", label: "24 giờ" },
-  { key: 7, label: "7 ngày" },
-  { key: 30, label: "30 ngày" },
-  { key: 90, label: "90 ngày" },
+  { key: "24h", label: N("24 giờ") },
+  { key: 7, label: N("7 ngày") },
+  { key: 30, label: N("30 ngày") },
+  { key: 90, label: N("90 ngày") },
 ];
 const BUDGET_KEY = keys.budget;
 const usageKey = (range: UsageRange) => ["usage", range] as const;
@@ -94,7 +95,7 @@ function BudgetCard({ budget }: { budget: BudgetStatus }) {
   return (
     <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
       <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-        <PiggyBank className="size-5 text-accent-text" /> Ngân sách API
+        <PiggyBank className="size-5 text-accent-text" /> {t("Ngân sách API")}
       </h2>
       {hasAnyQuota(budget) ? (
         <div className="mt-4">
@@ -102,8 +103,8 @@ function BudgetCard({ budget }: { budget: BudgetStatus }) {
         </div>
       ) : (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Meter label="Hôm nay" used={budget.today_usd} limit={0} />
-          <Meter label="Tháng này" used={budget.month_usd} limit={0} />
+          <Meter label={t("Hôm nay")} used={budget.today_usd} limit={0} />
+          <Meter label={t("Tháng này")} used={budget.month_usd} limit={0} />
         </div>
       )}
       {alerts.map((a) => (
@@ -147,9 +148,9 @@ function toDraft(b: BudgetStatus): Draft {
     monthlyOn: b.monthly_limit > 0,
     monthly: b.monthly_limit > 0 ? String(b.monthly_limit) : "10",
     tokDailyOn: td > 0,
-    tokDaily: td > 0 ? groupDigits(String(td)) : "1.000.000",
+    tokDaily: groupDigits(String(td > 0 ? td : 1_000_000)),
     tokMonthlyOn: tm > 0,
-    tokMonthly: tm > 0 ? groupDigits(String(tm)) : "20.000.000",
+    tokMonthly: groupDigits(String(tm > 0 ? tm : 20_000_000)),
     action: b.action,
   };
 }
@@ -167,10 +168,11 @@ function parseTokens(v: string): number | null {
   return Number.isSafeInteger(n) && n >= 1 && n <= 1_000_000_000_000 ? n : null;
 }
 
-/** Thêm dấu chấm phân cách hàng nghìn khi gõ: 1500000 -> "1.500.000". */
+/** Thêm dấu phân cách hàng nghìn theo ngôn ngữ khi gõ: 1500000 -> "1.500.000" / "1,500,000" / "1 500 000". */
 function groupDigits(v: string): string {
   const digits = v.replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const sep = fmtNum(1_000_000).replace(/\d/g, "").charAt(0) || ".";
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 }
 
 function BudgetForm({ budget }: { budget: BudgetStatus }) {
@@ -214,7 +216,7 @@ function BudgetForm({ budget }: { budget: BudgetStatus }) {
       });
       qc.setQueryData(BUDGET_KEY, st);
       void qc.invalidateQueries({ queryKey: ["usage"] });
-      toast(anyOn ? "Đã lưu hạn mức chi tiêu" : "Đã tắt hạn mức chi tiêu");
+      toast(anyOn ? t("Đã lưu hạn mức chi tiêu") : t("Đã tắt hạn mức chi tiêu"));
     } catch (err) {
       toast((err as Error).message, "error");
     } finally {
@@ -228,11 +230,11 @@ function BudgetForm({ budget }: { budget: BudgetStatus }) {
     <form onSubmit={save} className="mt-5 border-t border-line pt-4">
       <div className="space-y-2.5">
         <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-3">
-          Nhà cung cấp chính chủ · theo USD
+          {t("Nhà cung cấp chính chủ · theo USD")}
         </div>
         <LimitRow
           id="budget-daily"
-          label="Giới hạn mỗi ngày"
+          label={t("Giới hạn mỗi ngày")}
           on={draft.dailyOn}
           value={draft.daily}
           invalid={draft.dailyOn && daily === null}
@@ -241,7 +243,7 @@ function BudgetForm({ budget }: { budget: BudgetStatus }) {
         />
         <LimitRow
           id="budget-monthly"
-          label="Giới hạn mỗi tháng"
+          label={t("Giới hạn mỗi tháng")}
           on={draft.monthlyOn}
           value={draft.monthly}
           invalid={draft.monthlyOn && monthly === null}
@@ -249,14 +251,14 @@ function BudgetForm({ budget }: { budget: BudgetStatus }) {
           onValue={(v) => set({ monthly: v })}
         />
         <div className="pt-2">
-          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-3">Custom Provider · theo token</div>
+          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-3">{t("Custom Provider · theo token")}</div>
           <p className="mt-0.5 text-xs text-fg-3">
-            Cổng API bên thứ 3 không có bảng giá nên giới hạn theo tổng token vào + ra (cộng chung mọi Custom Provider).
+            {t("Cổng API bên thứ 3 không có bảng giá nên giới hạn theo tổng token vào + ra (cộng chung mọi Custom Provider).")}
           </p>
         </div>
         <LimitRow
           id="budget-tok-daily"
-          label="Giới hạn token mỗi ngày"
+          label={t("Giới hạn token mỗi ngày")}
           unit="tokens"
           on={draft.tokDailyOn}
           value={draft.tokDaily}
@@ -266,7 +268,7 @@ function BudgetForm({ budget }: { budget: BudgetStatus }) {
         />
         <LimitRow
           id="budget-tok-monthly"
-          label="Giới hạn token mỗi tháng"
+          label={t("Giới hạn token mỗi tháng")}
           unit="tokens"
           on={draft.tokMonthlyOn}
           value={draft.tokMonthly}
@@ -275,12 +277,12 @@ function BudgetForm({ budget }: { budget: BudgetStatus }) {
           onValue={(v) => set({ tokMonthly: groupDigits(v) })}
         />
         <div className={`flex flex-wrap items-center justify-between gap-2 transition-opacity ${anyOn ? "" : "opacity-45"}`}>
-          <span className="text-sm text-fg-2">Khi vượt hạn mức</span>
-          <div role="radiogroup" aria-label="Khi vượt hạn mức" className="inline-flex gap-0.5 rounded-xl border border-line bg-subtle/75 p-0.5 text-xs">
+          <span className="text-sm text-fg-2">{t("Khi vượt hạn mức")}</span>
+          <div role="radiogroup" aria-label={t("Khi vượt hạn mức")} className="inline-flex gap-0.5 rounded-xl border border-line bg-subtle/75 p-0.5 text-xs">
             {(
               [
-                { key: "block", label: "Dừng gọi AI" },
-                { key: "warn", label: "Chỉ cảnh báo" },
+                { key: "block", label: t("Dừng gọi AI") },
+                { key: "warn", label: t("Chỉ cảnh báo") },
               ] as const
             ).map((o) => (
               <button
@@ -305,17 +307,17 @@ function BudgetForm({ budget }: { budget: BudgetStatus }) {
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 flex-1 text-xs leading-relaxed text-fg-3">
-          "Mỗi ngày" tính từ 0:00 tới 23:59 giờ Việt Nam (GMT+7). "Mỗi tháng" luôn tính từ ngày 1 của tháng, kể cả khi bạn
-          bật hạn mức giữa tháng. Số tiền là ước tính theo giá của từng model (OpenRouter và xAI dùng số tiền thật hãng
-          báo về); chốt chặn chắc chắn nhất vẫn là giới hạn chi tiêu trên trang của hãng.
+          {t(
+            "\"Mỗi ngày\" tính từ 0:00 tới 23:59 giờ Việt Nam (GMT+7). \"Mỗi tháng\" luôn tính từ ngày 1 của tháng, kể cả khi bạn bật hạn mức giữa tháng. Số tiền là ước tính theo giá của từng model (OpenRouter và xAI dùng số tiền thật hãng báo về); chốt chặn chắc chắn nhất vẫn là giới hạn chi tiêu trên trang của hãng.",
+          )}
         </p>
         {dirty && (
           <div className="flex shrink-0 gap-2">
             <Button size="sm" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
-              Huỷ
+              {t("Huỷ")}
             </Button>
             <Button size="sm" variant="primary" type="submit" disabled={saving || invalid}>
-              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Lưu
+              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} {t("Lưu")}
             </Button>
           </div>
         )}
@@ -417,7 +419,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
         <span className="text-fg-2">{label}</span>
         <span>
           <span className="font-serif text-xl font-medium tabular-nums text-fg">{formatUsd(used) || "$0"}</span>
-          <span className="text-xs text-fg-3"> {limit > 0 ? `/ $${limit}` : "· không giới hạn"}</span>
+          <span className="text-xs text-fg-3"> {limit > 0 ? `/ $${limit}` : `· ${t("không giới hạn")}`}</span>
         </span>
       </div>
       {limit > 0 && (
@@ -452,15 +454,17 @@ function UsageSection({
   const total = data.by_day.reduce((s, d) => s + (d.cost_usd ?? 0), 0);
   const calls = data.by_day.reduce((s, d) => s + d.calls, 0);
   const unpriced = data.by_model.reduce((s, m) => s + (m.unpriced_calls ?? 0), 0);
-  const period = hourly ? "24 giờ qua" : `${data.days} ngày qua`;
+  const noCalls = hourly
+    ? t("Chưa có lần gọi AI nào trong 24 giờ qua.")
+    : t("Chưa có lần gọi AI nào trong {n} ngày qua.", { n: data.days });
   return (
     <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-busy={loading}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-          Chi phí ước tính
-          {loading && <Loader2 className="size-4 animate-spin text-fg-3" aria-label="Đang tải" />}
+          {t("Chi phí ước tính")}
+          {loading && <Loader2 className="size-4 animate-spin text-fg-3" aria-label={t("Đang tải")} />}
         </h2>
-        <div className="flex gap-0.5 rounded-xl border border-line bg-subtle/75 p-0.5 text-xs" role="tablist" aria-label="Khoảng thời gian">
+        <div className="flex gap-0.5 rounded-xl border border-line bg-subtle/75 p-0.5 text-xs" role="tablist" aria-label={t("Khoảng thời gian")}>
           {RANGES.map((r) => (
             <button
               key={r.key}
@@ -477,23 +481,23 @@ function UsageSection({
                   : "text-fg-2 hover:text-fg"
               }`}
             >
-              {r.label}
+              {t(r.label)}
             </button>
           ))}
         </div>
       </div>
       <div className={`transition-opacity duration-150 ${loading ? "opacity-60" : ""}`}>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label="Tổng (USD)" value={formatUsd(total) || "$0"} />
-        <Stat label="Số lần gọi AI" value={numberFmt.format(calls)} />
+        <Stat label={t("Tổng (USD)")} value={formatUsd(total) || "$0"} />
+        <Stat label={t("Số lần gọi AI")} value={fmtNum(calls)} />
         <Stat
-          label={hourly ? "Trung bình / giờ" : "Trung bình / ngày"}
+          label={hourly ? t("Trung bình / giờ") : t("Trung bình / ngày")}
           value={formatUsd(total / Math.max(hourly ? data.hours! : data.days, 1)) || "$0"}
         />
       </div>
       {calls === 0 ? (
         <p className="mt-5 rounded-xl border border-dashed border-line bg-subtle/25 py-8 text-center text-sm text-fg-3">
-          Chưa có lần gọi AI nào trong {period}.
+          {noCalls}
         </p>
       ) : (
         <>
@@ -502,28 +506,28 @@ function UsageSection({
             <ModelUsageList rows={data.by_model} />
             <div className="space-y-6">
               <Table
-                title="Theo loại"
-                head={["Loại", "Lần", "USD"]}
-                rows={data.by_kind.map((k) => [KIND_LABEL[k.kind] ?? k.kind, numberFmt.format(k.calls), formatUsd(k.cost_usd) || "—"])}
+                title={t("Theo loại")}
+                head={[t("Loại"), t("Lần"), "USD"]}
+                rows={data.by_kind.map((k) => [t(KIND_LABEL[k.kind] ?? k.kind), fmtNum(k.calls), formatUsd(k.cost_usd) || "—"])}
               />
               <Table
-                title="Theo notebook"
-                head={["Notebook", "Lần", "USD"]}
+                title={t("Theo notebook")}
+                head={[t("Notebook"), t("Lần"), "USD"]}
                 rows={data.by_notebook.map((n) => [
                   n.deleted ? (
                     <span className="inline-flex items-center gap-1.5 italic text-fg-3">
-                      <Trash2 className="size-3.5 shrink-0" aria-hidden /> Không rõ/Đã xóa
+                      <Trash2 className="size-3.5 shrink-0" aria-hidden /> {t("Không rõ/Đã xóa")}
                     </span>
                   ) : (
-                    n.title ?? ""
+                    nbTitle(n.title) ?? ""
                   ),
-                  numberFmt.format(n.calls),
+                  fmtNum(n.calls),
                   formatUsd(n.cost_usd) || "—",
                 ])}
                 titles={data.by_notebook.map((n) =>
                   n.deleted
-                    ? "Tổng chi phí của các notebook đã xoá và các lần gọi không thuộc notebook nào (vd. nút Chạy thử trong Cài đặt)"
-                    : (n.title ?? ""),
+                    ? t("Tổng chi phí của các notebook đã xoá và các lần gọi không thuộc notebook nào (vd. nút Chạy thử trong Cài đặt)")
+                    : (nbTitle(n.title) ?? ""),
                 )}
                 rowClassNames={data.by_notebook.map((n) => (n.deleted ? "bg-subtle/30" : undefined))}
               />
@@ -531,7 +535,7 @@ function UsageSection({
           </div>
           {unpriced > 0 && (
             <p className="mt-4 text-xs text-warn">
-              {unpriced} lần gọi dùng model chưa có bảng giá (thường là model tuỳ chỉnh) nên không được tính tiền ở đây.
+              {t("{n} lần gọi dùng model chưa có bảng giá (thường là model tuỳ chỉnh) nên không được tính tiền ở đây.", { n: unpriced })}
             </p>
           )}
         </>
@@ -554,7 +558,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function compactTokens(n: number): string {
   if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(2)}M`;
   if (n >= 10_000) return `${Math.round(n / 1_000)}K`;
-  return numberFmt.format(n);
+  return fmtNum(n);
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -593,14 +597,16 @@ function CostChart({ data }: { data: UsageSummary }) {
   return (
     <figure className="mt-6">
       <figcaption className="mb-2 text-xs text-fg-3">
-        Chi phí theo {data.hours ? "giờ" : "ngày"} (rê chuột để xem chi tiết)
+        {data.hours
+          ? t("Chi phí theo giờ (rê chuột để xem chi tiết)")
+          : t("Chi phí theo ngày (rê chuột để xem chi tiết)")}
       </figcaption>
       <div className="flex h-32 items-end gap-[2px] rounded-xl border border-line bg-subtle/35 px-2 pt-3">
         {all.map((d) => (
           <div
             key={d.key}
             className="group relative flex h-full flex-1 items-end"
-            title={`${d.title}: ${formatUsd(d.cost) || "$0"} · ${d.calls} lần`}
+            title={`${nbTitle(d.title)}: ${formatUsd(d.cost) || "$0"} · ${t("{n} lần", { n: d.calls })}`}
           >
             <div
               className="w-full rounded-t-[3px] bg-accent/80 transition-[height,background-color] duration-300 group-hover:bg-accent"
@@ -612,7 +618,7 @@ function CostChart({ data }: { data: UsageSummary }) {
       <div className="mt-1.5 flex justify-between font-mono text-[10px] text-fg-3">
         <span>{all[0]?.label}</span>
         {data.hours && <span>{mid?.label}</span>}
-        <span>{data.hours ? "Bây giờ" : all[all.length - 1]?.label}</span>
+        <span>{data.hours ? t("Bây giờ") : all[all.length - 1]?.label}</span>
       </div>
     </figure>
   );
@@ -633,15 +639,15 @@ function ModelUsageList({ rows }: { rows: ModelUsage[] }) {
   const maxCost = Math.max(...sorted.map((m) => m.cost_usd ?? 0), 0);
   return (
     <div>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">Theo model</h3>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Theo model")}</h3>
       {sorted.length === 0 ? (
-        <p className="text-sm text-fg-3">Không có dữ liệu.</p>
+        <p className="text-sm text-fg-3">{t("Không có dữ liệu.")}</p>
       ) : (
         // Khung cao cố định, cuộn bên trong: nhiều model không kéo dài cả trang.
         <ul className="max-h-[25.5rem] divide-y divide-line overflow-y-auto overscroll-contain rounded-xl border border-line">
           {sorted.map((m) => {
             const priced = m.cost_usd != null;
-            const cost = priced ? formatUsd(m.cost_usd) : "Chưa có giá";
+            const cost = priced ? formatUsd(m.cost_usd) : t("Chưa có giá");
             const share = priced && maxCost > 0 ? (m.cost_usd ?? 0) / maxCost : 0;
             const inTok = m.input_tokens ?? 0;
             const outTok = m.output_tokens ?? 0;
@@ -673,9 +679,13 @@ function ModelUsageList({ rows }: { rows: ModelUsage[] }) {
                     <span className="truncate">{m.provider_label}</span>
                     <span
                       className="shrink-0 tabular-nums"
-                      title={`${numberFmt.format(inTok)} token vào, ${numberFmt.format(outTok)} token ra`}
+                      title={t("{input} token vào, {output} token ra", { input: fmtNum(inTok), output: fmtNum(outTok) })}
                     >
-                      {numberFmt.format(m.calls)} lần · {compactTokens(inTok)} / {compactTokens(outTok)} token
+                      {t("{n} lần · {input} / {output} token", {
+                        n: fmtNum(m.calls),
+                        input: compactTokens(inTok),
+                        output: compactTokens(outTok),
+                      })}
                     </span>
                   </div>
                   {priced && (
@@ -714,7 +724,7 @@ function Table({
     <div>
       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">{title}</h3>
       {rows.length === 0 ? (
-        <p className="text-sm text-fg-3">Không có dữ liệu.</p>
+        <p className="text-sm text-fg-3">{t("Không có dữ liệu.")}</p>
       ) : (
         <div className="overflow-hidden rounded-xl border border-line">
           <table className="w-full table-fixed text-left text-xs">
@@ -769,7 +779,7 @@ function BackupSection() {
     setBusy("backup");
     try {
       const r = await api.createBackup();
-      toast(`Đã sao lưu: ${r.name}`);
+      toast(t("Đã sao lưu: {name}", { name: r.name }));
       await backups.refetch();
       window.location.href = api.backupUrl(r.name);
     } catch (e) {
@@ -785,7 +795,7 @@ function BackupSection() {
     try {
       const r = await api.importNotebook(file);
       await qc.invalidateQueries({ queryKey: keys.notebooks });
-      toast("Đã nhập notebook");
+      toast(t("Đã nhập notebook"));
       navigate(`/notebook/${r.notebook_id}`);
     } catch (e) {
       toast((e as Error).message, "error");
@@ -795,23 +805,24 @@ function BackupSection() {
     }
   };
 
-  const fmtSize = (n: number) => `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+  const fmtSize = (n: number) =>
+    `${fmtNum(n / 1024 / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 
   const remove = async (name?: string) => {
     const all = name === undefined;
     const count = backups.data?.backups.length ?? 0;
     const ok = await askConfirm({
-      title: all ? `Xoá cả ${count} bản sao lưu?` : "Xoá bản sao lưu này?",
+      title: all ? t("Xoá cả {n} bản sao lưu?", { n: count }) : t("Xoá bản sao lưu này?"),
       message: all
-        ? "Lỡ hỏng dữ liệu hay cập nhật lỗi thì sẽ không còn bản nào để khôi phục. Muốn giữ thì tải về máy trước."
-        : `Xoá "${name}". Muốn giữ thì tải về máy trước.`,
-      confirmLabel: all ? "Xoá tất cả" : "Xoá",
+        ? t("Lỡ hỏng dữ liệu hay cập nhật lỗi thì sẽ không còn bản nào để khôi phục. Muốn giữ thì tải về máy trước.")
+        : t("Xoá \"{name}\". Muốn giữ thì tải về máy trước.", { name }),
+      confirmLabel: all ? t("Xoá tất cả") : t("Xoá"),
       danger: true,
     });
     if (!ok) return;
     try {
       const r = all ? await api.deleteAllBackups() : await api.deleteBackup(name);
-      toast(`Đã xoá, giải phóng ${fmtSize(r.freed_bytes)}`);
+      toast(t("Đã xoá, giải phóng {size}", { size: fmtSize(r.freed_bytes) }));
       qc.setQueryData(["backups"], (old: { folder: string } | undefined) => old && { ...old, backups: r.backups });
       void qc.invalidateQueries({ queryKey: ["storage"] });
     } catch (e) {
@@ -822,32 +833,33 @@ function BackupSection() {
   return (
     <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
       <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-        <Archive className="size-5 text-accent-text" /> Sao lưu
+        <Archive className="size-5 text-accent-text" /> {t("Sao lưu")}
       </h2>
       <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
-        Sao lưu toàn bộ dữ liệu (mọi notebook, nguồn, chat, ghi chú, file đã tải lên) thành một file .zip. Muốn chuyển
-        một notebook sang máy khác: mở notebook, bấm <b className="font-medium text-fg">Tuỳ chỉnh → Xuất .zip</b> (góc trên
-        bên phải), rồi nhập file .zip đó ở đây trên máy kia.
+        {tr(
+          "Sao lưu toàn bộ dữ liệu (mọi notebook, nguồn, chat, ghi chú, file đã tải lên) thành một file .zip. Muốn chuyển một notebook sang máy khác: mở notebook, bấm <b>Tuỳ chỉnh → Xuất .zip</b> (góc trên bên phải), rồi nhập file .zip đó ở đây trên máy kia.",
+          { b: (c) => <b className="font-medium text-fg">{c}</b> },
+        )}
       </p>
       <div className="mt-4 flex flex-wrap gap-2.5">
         <Button variant="primary" onClick={backup} disabled={busy !== null}>
-          {busy === "backup" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Sao lưu ngay
+          {busy === "backup" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} {t("Sao lưu ngay")}
         </Button>
         <Button onClick={() => fileRef.current?.click()} disabled={busy !== null}>
-          {busy === "import" ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />} Nhập notebook (.zip)
+          {busy === "import" ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />} {t("Nhập notebook (.zip)")}
         </Button>
         <input ref={fileRef} type="file" accept=".zip" className="hidden" onChange={(e) => void importFile(e.target.files?.[0])} />
       </div>
       {backups.data && backups.data.backups.length > 0 && (
         <div className="mt-5">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">Bản sao lưu gần đây</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Bản sao lưu gần đây")}</h3>
             <button
               type="button"
               onClick={() => void remove()}
               className="cursor-pointer rounded-lg px-2 py-1 text-xs font-medium text-fg-3 transition hover:bg-danger-soft hover:text-danger"
             >
-              Xoá tất cả
+              {t("Xoá tất cả")}
             </button>
           </div>
           <ul className="divide-y divide-line rounded-xl border border-line text-sm">
@@ -857,17 +869,17 @@ function BackupSection() {
                 {b.auto && (
                   <span
                     className="shrink-0 rounded-md bg-subtle px-1.5 py-px text-[11px] text-fg-2"
-                    title="Tự sao lưu dữ liệu ngay trước khi chạy bản mới"
+                    title={t("Tự sao lưu dữ liệu ngay trước khi chạy bản mới")}
                   >
-                    {b.to_version ? `Trước bản ${b.to_version}` : "Tự động"}
+                    {b.to_version ? t("Trước bản {version}", { version: b.to_version }) : t("Tự động")}
                   </span>
                 )}
                 <span className="shrink-0 tabular-nums text-xs text-fg-3">{fmtSize(b.size_bytes)}</span>
                 <a
                   href={api.backupUrl(b.name)}
                   className="shrink-0 rounded-lg p-1.5 text-fg-3 transition hover:bg-subtle hover:text-fg"
-                  aria-label={`Tải ${b.name}`}
-                  title="Tải về"
+                  aria-label={t("Tải {name}", { name: b.name })}
+                  title={t("Tải về")}
                 >
                   <Download className="size-4" />
                 </a>
@@ -875,8 +887,8 @@ function BackupSection() {
                   type="button"
                   onClick={() => void remove(b.name)}
                   className="shrink-0 cursor-pointer rounded-lg p-1.5 text-fg-3 transition hover:bg-danger-soft hover:text-danger"
-                  aria-label={`Xoá ${b.name}`}
-                  title="Xoá"
+                  aria-label={t("Xoá {name}", { name: b.name })}
+                  title={t("Xoá")}
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -884,15 +896,18 @@ function BackupSection() {
             ))}
           </ul>
           <p className="mt-2.5 text-xs text-fg-3">
-            Giữ 10 bản bấm tay gần nhất và 3 bản tự sao lưu trước mỗi lần cập nhật (bản tự động chỉ gồm dữ liệu sổ tay,
-            không gồm file đã tải lên). Bản sao lưu nằm ở{" "}
-            <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[11px] text-fg-2">{backups.data.folder}</code>.
-            Muốn khôi phục: tắt ResearchBook, đổi tên thư mục dữ liệu cũ, giải nén bản sao lưu vào một thư mục dữ liệu mới
-            cùng tên, rồi mở lại ResearchBook.
+            {tr(
+              "Giữ 10 bản bấm tay gần nhất và 3 bản tự sao lưu trước mỗi lần cập nhật (bản tự động chỉ gồm dữ liệu sổ tay, không gồm file đã tải lên). Bản sao lưu nằm ở {folder}. Muốn khôi phục: tắt ResearchBook, đổi tên thư mục dữ liệu cũ, giải nén bản sao lưu vào một thư mục dữ liệu mới cùng tên, rồi mở lại ResearchBook.",
+              { folder: <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[11px] text-fg-2">{backups.data.folder}</code> },
+            )}
           </p>
         </div>
       )}
-      {backups.isError && <p className="mt-3 text-sm text-danger">Không tải được danh sách sao lưu: {backups.error.message}</p>}
+      {backups.isError && (
+        <p className="mt-3 text-sm text-danger">
+          {t("Không tải được danh sách sao lưu: {error}", { error: backups.error.message })}
+        </p>
+      )}
     </section>
   );
 }

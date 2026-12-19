@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { BudgetStatus } from "../../api/types";
+import { locale, t } from "../../i18n";
 import { formatUsd } from "../../lib/cost";
 import { formatTokens } from "../../lib/models";
 
@@ -30,7 +31,7 @@ export function formatCountdown(ms: number): string {
   const hh = String(Math.floor((s % 86_400) / 3600)).padStart(2, "0");
   const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
   const ss = String(s % 60).padStart(2, "0");
-  return d > 0 ? `${d} ngày ${hh}:${mm}` : `${hh}:${mm}:${ss}`;
+  return d > 0 ? t("{n} ngày {time}", { n: d, time: `${hh}:${mm}` }) : `${hh}:${mm}:${ss}`;
 }
 
 /** Giờ hiện tại, cập nhật mỗi giây (chỉ khi component đang hiện). */
@@ -38,8 +39,8 @@ export function useNow(active = true): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
   }, [active]);
   return now;
 }
@@ -68,7 +69,7 @@ export interface QuotaBarProps {
 }
 
 const fmt = (v: number, unit: "usd" | "tokens") =>
-  unit === "usd" ? formatUsd(v) || "$0" : `${formatTokens(Math.round(v))} token`;
+  unit === "usd" ? formatUsd(v) || "$0" : t("{size} token", { size: formatTokens(Math.round(v)) });
 
 export function QuotaBar({ label, used, limit, unit, resetsAt, now, size = "sm" }: QuotaBarProps) {
   const on = limit > 0;
@@ -85,7 +86,7 @@ export function QuotaBar({ label, used, limit, unit, resetsAt, now, size = "sm" 
           <span className={`tabular-nums text-fg ${lg ? "font-serif text-xl font-medium" : "font-medium"}`}>
             {fmt(used, unit)}
           </span>
-          <span className="text-xs text-fg-3"> {on ? `/ ${fmt(limit, unit)}` : "· không giới hạn"}</span>
+          <span className="text-xs text-fg-3"> {on ? `/ ${fmt(limit, unit)}` : t("· không giới hạn")}</span>
         </span>
       </div>
       {on && (
@@ -106,8 +107,8 @@ export function QuotaBar({ label, used, limit, unit, resetsAt, now, size = "sm" 
           <div className="mt-1 flex items-center justify-between gap-2 text-[11px] tabular-nums">
             <span className={`font-semibold ${tone.text}`}>{pct}%</span>
             {reset != null && (
-              <span className="text-fg-3" title={`Đặt lại lúc ${new Date(Date.parse(resetsAt!)).toLocaleString("vi-VN")}`}>
-                Đặt lại sau {formatCountdown(reset)}
+              <span className="text-fg-3" title={t("Đặt lại lúc {time}", { time: new Date(Date.parse(resetsAt!)).toLocaleString(locale()) })}>
+                {t("Đặt lại sau {time}", { time: formatCountdown(reset) })}
               </span>
             )}
           </div>
@@ -129,25 +130,25 @@ export function QuotaGroups({ budget, now, size = "sm" }: { budget: BudgetStatus
   const groups = [
     usdOn && {
       key: "usd",
-      title: "Nhà cung cấp chính chủ · USD",
+      title: t("Nhà cung cấp chính chủ · USD"),
       rows: [
-        budget.daily_limit > 0 && { label: "Hôm nay", used: budget.today_usd, limit: budget.daily_limit, resets: budget.day_resets_at },
-        budget.monthly_limit > 0 && { label: "Tháng này", used: budget.month_usd, limit: budget.monthly_limit, resets: budget.month_resets_at },
+        budget.daily_limit > 0 && { label: t("Hôm nay"), used: budget.today_usd, limit: budget.daily_limit, resets: budget.day_resets_at },
+        budget.monthly_limit > 0 && { label: t("Tháng này"), used: budget.month_usd, limit: budget.monthly_limit, resets: budget.month_resets_at },
       ],
       unit: "usd" as const,
     },
     tokOn && {
       key: "tokens",
-      title: "Custom Provider · token",
+      title: t("Custom Provider · token"),
       rows: [
         (budget.token_daily_limit ?? 0) > 0 && {
-          label: "Hôm nay",
+          label: t("Hôm nay"),
           used: budget.today_tokens ?? 0,
           limit: budget.token_daily_limit ?? 0,
           resets: budget.day_resets_at,
         },
         (budget.token_monthly_limit ?? 0) > 0 && {
-          label: "Tháng này",
+          label: t("Tháng này"),
           used: budget.month_tokens ?? 0,
           limit: budget.token_monthly_limit ?? 0,
           resets: budget.month_resets_at,

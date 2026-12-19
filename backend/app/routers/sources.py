@@ -18,6 +18,7 @@ from starlette.formparsers import MultiPartException
 from ..chat.citation_check import label_for, load_page_labels, page_range_label
 from ..config import settings
 from ..db import get_db, new_id, now_iso
+from ..i18n import current, fmt_num, N_, tr
 from ..ingest import FILE_TYPES, UNSUPPORTED_HINTS, IngestError
 from ..ingest.url import normalize_url
 from ..schemas import (
@@ -58,7 +59,7 @@ _IMAGE_MAGIC = {
     ".webp": (b"RIFF",),
 }
 _LABELS = {"pdf": "PDF", "docx": "Word (.docx)", "pptx": "PowerPoint (.pptx)", "xlsx": "Excel (.xlsx)",
-           "image": "ảnh"}
+           "image": N_("ảnh")}
 
 
 # ------------------------------------------------------------------ tiện ích
@@ -68,19 +69,21 @@ def _row_to_source(row: sqlite3.Row) -> Source:
     data = dict(row)
     data["enabled"] = bool(data["enabled"])
     data["has_file"] = bool(data.get("has_file"))
+    if data.get("error"):  # lỗi ghi lúc xử lý nền (câu tiếng Việt gốc): dịch lúc trả về
+        data["error"] = tr(data["error"])
     return Source(**data)
 
 
 def _get_source(db: sqlite3.Connection, source_id: str) -> Source:
     row = db.execute(_SELECT + " WHERE s.id = ?", (source_id,)).fetchone()
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy nguồn")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy nguồn"))
     return _row_to_source(row)
 
 
 def _ensure_notebook(db: sqlite3.Connection, notebook_id: str) -> None:
     if db.execute("SELECT 1 FROM notebooks WHERE id = ?", (notebook_id,)).fetchone() is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy notebook")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
 
 
 def _touch_notebook(db: sqlite3.Connection, notebook_id: str) -> None:
@@ -99,7 +102,12 @@ def _insert_source(db: sqlite3.Connection, **fields) -> str:
 
 
 def _format_mb(n_bytes: int) -> str:
-    return f"{n_bytes / (1024 * 1024):.1f}".replace(".", ",") + " MB"
+    """Số MB, 1 chữ số thập phân theo ngôn ngữ giao diện (12,5 / 12.5); đơn vị nằm trong câu dịch."""
+    text = f"{n_bytes / (1024 * 1024):.1f}"
+    return text if current() in ("en", "zh") else text.replace(".", ",")
+
+
+_num = fmt_num  # số có dấu tách hàng nghìn theo ngôn ngữ
 
 
 def safe_filename(name: str) -> str:
@@ -121,11 +129,16 @@ def _file_type_or_error(filename: str) -> str:
     if ext in FILE_TYPES:
         return FILE_TYPES[ext]
     if ext in UNSUPPORTED_HINTS:
-        raise IngestError(UNSUPPORTED_HINTS[ext])
+        raise IngestError(tr(UNSUPPORTED_HINTS[ext]))
     supported = "PDF, DOCX, PPTX, XLSX, TXT, MD, PNG, JPG, WEBP"
     raise IngestError(
-        f"Định dạng \"{ext or 'không có đuôi'}\" không được hỗ trợ. Chỉ nhận: {supported}."
+        tr('Định dạng "{ext}" không được hỗ trợ. Chỉ nhận: {supported}.', ext=ext or tr("không có đuôi"),
+           supported=supported)
     )
+
+
+class _TooLarge(IngestError):
+    """File vượt dung lượng cho phép: mọi file đều bị loại vì lý do này thì trả 413."""
 
 
 def _save_upload(upload: UploadFile, dest: Path, source_type: str) -> int:
@@ -142,16 +155,17 @@ def _save_upload(upload: UploadFile, dest: Path, source_type: str) -> int:
     if ok and dest.suffix.lower() == ".webp":
         ok = head[8:12] == b"WEBP"
     if not ok:
-        label = _LABELS.get(source_type, source_type)
-        raise IngestError(f"Nội dung file không phải {label} dù có đuôi tương ứng (file hỏng hoặc bị đổi đuôi).")
+        label = tr(_LABELS.get(source_type, source_type))
+        raise IngestError(tr("Nội dung file không phải {label} dù có đuôi tương ứng (file hỏng hoặc bị đổi đuôi).",
+                             label=label))
     upload.file.seek(0)
     try:
         with open(dest, "wb") as out:
             while chunk := upload.file.read(COPY_BUFFER):
                 size += len(chunk)
                 if size > limit:
-                    raise IngestError(
-                        f"File vượt quá dung lượng cho phép ({limit // (1024 * 1024)} MB)."
+                    raise _TooLarge(
+                        tr("File vượt quá dung lượng cho phép ({mb} MB).", mb=limit // (1024 * 1024))
                     )
                 out.write(chunk)
     except BaseException:
@@ -159,7 +173,7 @@ def _save_upload(upload: UploadFile, dest: Path, source_type: str) -> int:
         raise
     if size == 0:
         ingestion.remove_file_quietly(dest)
-        raise IngestError("File rỗng (0 byte).")
+        raise IngestError(tr("File rỗng (0 byte)."))
     return size
 
 
@@ -192,9 +206,8 @@ async def upload_sources(
     if length.isdigit() and int(length) > total_limit:
         raise HTTPException(
             413,
-            f"Tổng dung lượng tải lên quá lớn ({_format_mb(int(length))}). "
-            f"Mỗi file tối đa {settings.max_upload_mb} MB, tối đa "
-            f"{settings.max_files_per_upload} file mỗi lần.",
+            tr("Tổng dung lượng tải lên quá lớn ({size} MB). Mỗi file tối đa {mb} MB, tối đa {n} file mỗi lần.",
+               size=_format_mb(int(length)), mb=settings.max_upload_mb, n=settings.max_files_per_upload),
         )
 
     try:
@@ -206,18 +219,19 @@ async def upload_sources(
             raise
         msg = str(getattr(exc, "detail", None) or exc)
         if "Too many files" in msg:
-            msg = f"Chỉ được tải tối đa {settings.max_files_per_upload} file mỗi lần."
+            msg = tr("Chỉ được tải tối đa {n} file mỗi lần.", n=settings.max_files_per_upload)
         else:
-            msg = f"Dữ liệu tải lên không hợp lệ: {msg}"
+            msg = tr("Dữ liệu tải lên không hợp lệ: {error}", error=msg)
         raise HTTPException(400, msg) from exc
 
     try:
         uploads = [f for f in form.getlist("files") if isinstance(f, UploadFile)]
         if not uploads:
-            raise HTTPException(400, "Chưa chọn file nào để tải lên (trường \"files\").")
+            raise HTTPException(400, tr('Chưa chọn file nào để tải lên (trường "files").'))
 
         created_ids: list[str] = []
         rejected: list[dict] = []
+        too_large = 0
         for upload in uploads:
             filename = safe_filename(upload.filename or "")
             dest: Path | None = None
@@ -241,6 +255,7 @@ async def upload_sources(
                 created_ids.append(sid)
             except IngestError as exc:
                 rejected.append({"filename": filename, "error": exc.message})
+                too_large += isinstance(exc, _TooLarge)
             except Exception:
                 ingestion.remove_file_quietly(dest)
                 raise
@@ -251,9 +266,9 @@ async def upload_sources(
         ingestion.submit(sid)
     created = [_get_source(db, sid) for sid in created_ids]
     if not created:
-        detail = rejected[0]["error"] if len(rejected) == 1 else "Không file nào hợp lệ."
+        detail = rejected[0]["error"] if len(rejected) == 1 else tr("Không file nào hợp lệ.")
         # 413 cho lỗi dung lượng để client dễ phân biệt.
-        code = 413 if all("dung lượng" in r["error"] for r in rejected) else 400
+        code = 413 if too_large == len(rejected) else 400
         raise HTTPException(code, detail if len(rejected) == 1 else _join_rejected(detail, rejected))
     return UploadResult(created=created, rejected=rejected)
 
@@ -281,12 +296,12 @@ def create_text_source(
 
     text = clean_text(body.text)
     if not text:
-        raise HTTPException(422, "Nội dung văn bản không được để trống")
+        raise HTTPException(422, tr("Nội dung văn bản không được để trống"))
     if len(text) > MAX_PASTED_CHARS:
         raise HTTPException(
             413,
-            f"Văn bản quá dài ({len(text):,} ký tự, tối đa {MAX_PASTED_CHARS:,}). "
-            "Hãy lưu thành file .txt và tải lên.".replace(",", "."),
+            tr("Văn bản quá dài ({n} ký tự, tối đa {max}). Hãy lưu thành file .txt và tải lên.",
+               n=_num(len(text)), max=_num(MAX_PASTED_CHARS)),
         )
     title = body.title or _auto_title(text)
     with db:
@@ -303,7 +318,7 @@ def _auto_title(text: str) -> str:
     first_line = text.strip().split("\n", 1)[0].lstrip("#").strip()
     if len(first_line) > 80:
         first_line = first_line[:80].rsplit(" ", 1)[0] + "…"
-    return first_line or "Văn bản đã dán"
+    return first_line or tr("Văn bản đã dán")
 
 
 @router.post(
@@ -364,10 +379,10 @@ def update_source(source_id: str, body: SourceUpdate, db: sqlite3.Connection = D
     _get_source(db, source_id)
     changes = body.model_dump(exclude_unset=True)
     if "title" in changes and changes["title"] is None:
-        raise HTTPException(422, "Tiêu đề không được để trống")
+        raise HTTPException(422, tr("Tiêu đề không được để trống"))
     if "enabled" in changes:
         if changes["enabled"] is None:
-            raise HTTPException(422, "Giá trị bật/tắt không hợp lệ")
+            raise HTTPException(422, tr("Giá trị bật/tắt không hợp lệ"))
         changes["enabled"] = int(changes["enabled"])
     if changes:
         cols = ", ".join(f"{k} = ?" for k in changes)  # chỉ title/enabled
@@ -386,7 +401,7 @@ def get_source_content(source_id: str, db: sqlite3.Connection = Depends(get_db))
         "SELECT text, page_map, page_labels FROM source_contents WHERE source_id = ?", (source_id,)
     ).fetchone()
     if source.status != "ready" or content is None:
-        raise HTTPException(409, "Nguồn chưa xử lý xong hoặc đã gặp lỗi.")
+        raise HTTPException(409, tr("Nguồn chưa xử lý xong hoặc đã gặp lỗi."))
     chunks = db.execute(
         "SELECT id, position, char_start, char_end, page, page_end, heading, token_estimate"
         " FROM chunks WHERE source_id = ? ORDER BY position",
@@ -422,13 +437,13 @@ def _loads_list(value: str | None) -> list | None:
 def reprocess_source(source_id: str, db: sqlite3.Connection = Depends(get_db)):
     source = _get_source(db, source_id)
     if ingestion.is_active(source_id):
-        raise HTTPException(409, "Nguồn đang được xử lý.")
+        raise HTTPException(409, tr("Nguồn đang được xử lý."))
     if source.type in ingestion.FILE_SOURCE_TYPES:
         row = db.execute("SELECT file_path FROM sources WHERE id = ?", (source_id,)).fetchone()
         has_file = bool(row["file_path"]) and ingestion.upload_path(row["file_path"]).is_file()
         # Không còn file gốc thì vẫn chia đoạn lại được từ phần chữ đã trích lần trước.
         if not has_file and not ingestion.has_stored_text(db, source_id):
-            raise HTTPException(409, "File gốc không còn trên ổ đĩa. Hãy xoá nguồn và tải lên lại.")
+            raise HTTPException(409, tr("File gốc không còn trên ổ đĩa. Hãy xoá nguồn và tải lên lại."))
     with db:
         db.execute(
             "UPDATE sources SET status = 'processing', error = NULL, updated_at = ? WHERE id = ?",
@@ -444,7 +459,7 @@ def free_source_original(source_id: str, db: sqlite3.Connection = Depends(get_db
     source = _get_source(db, source_id)
     if source.has_file:
         if source.status != "ready":
-            raise HTTPException(409, "Nguồn chưa xử lý xong, chưa bỏ file gốc được.")
+            raise HTTPException(409, tr("Nguồn chưa xử lý xong, chưa bỏ file gốc được."))
         from ..services import storage
 
         storage.free_source(db, source_id)
@@ -457,7 +472,7 @@ def delete_source(source_id: str, db: sqlite3.Connection = Depends(get_db)):
         "SELECT notebook_id, file_path FROM sources WHERE id = ?", (source_id,)
     ).fetchone()
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy nguồn")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy nguồn"))
     with db:
         db.execute("DELETE FROM sources WHERE id = ?", (source_id,))  # cascade chunks/FTS
         _touch_notebook(db, row["notebook_id"])
@@ -474,7 +489,7 @@ def get_chunk(chunk_id: int, db: sqlite3.Connection = Depends(get_db)):
         (chunk_id,),
     ).fetchone()
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy đoạn trích")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy đoạn trích"))
     labels = load_page_labels(db, [row["source_id"]]).get(row["source_id"])
     return ChunkDetail(**dict(row), page_label=page_range_label(row["page"], row["page_end"], labels))
 

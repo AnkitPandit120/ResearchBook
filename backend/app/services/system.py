@@ -33,6 +33,7 @@ from typing import Any
 
 from .. import __version__
 from ..config import BACKEND_DIR, ROOT_DIR
+from ..i18n import N_, tr
 
 log = logging.getLogger("researchbook.system")
 
@@ -172,15 +173,18 @@ def latest_version(fresh: bool = False) -> str | None:
     return _latest["version"]
 
 
-def update_reasons(fresh: bool = False) -> list[str]:
+def update_reasons(fresh: bool = False) -> list[tuple[str, dict[str, str]]]:
+    """[(câu tiếng Việt gốc, biến)]: được lưu đệm chung cho mọi người xem nên dịch lúc trả về (status())."""
     if mode() == "npm":
         latest = latest_version(fresh)
-        return [f"Có bản {_short(latest)} mới"] if is_newer(latest) else []  # type: ignore[arg-type]
-    reasons = []
+        if not is_newer(latest):
+            return []
+        return [(N_("Có bản {version} mới"), {"version": _short(latest)})]  # type: ignore[arg-type]
+    reasons: list[tuple[str, dict[str, str]]] = []
     if restart_needed():
-        reasons.append("Có bản ResearchBook mới")
+        reasons.append((N_("Có bản ResearchBook mới"), {}))
     if frontend_outdated() and not reasons:
-        reasons.append("Giao diện có bản mới")
+        reasons.append((N_("Giao diện có bản mới"), {}))
     return reasons
 
 
@@ -207,6 +211,7 @@ def status(fresh: bool = False) -> dict[str, Any]:
         "busy": _requested["action"],
         "update_kind": "npm" if mode() == "npm" else "restart",
         **_cache["value"],
+        "reasons": [tr(text, **args) for text, args in _cache["value"]["reasons"]],
     }
 
 
@@ -232,19 +237,19 @@ def request(action: str) -> str:
         raise ValueError(action)
     with _lock:
         if _requested["action"]:
-            raise ControlError("ResearchBook đang tắt / khởi động lại, hãy đợi vài giây.")
+            raise ControlError(tr("ResearchBook đang tắt / khởi động lại, hãy đợi vài giây."))
         control = os.environ.get(CONTROL_ENV, "").strip()
         if action == "update" and mode() != "npm":
-            raise ControlError("Bản này cập nhật bằng cách khởi động lại.")
+            raise ControlError(tr("Bản này cập nhật bằng cách khởi động lại."))
         if action in ("restart", "update") and not control:
-            raise ControlError(
+            raise ControlError(tr(
                 "ResearchBook đang chạy theo cách không tự khởi động lại được. Hãy tắt rồi mở lại ResearchBook "
-                "để dùng bản mới.")
+                "để dùng bản mới."))
         if control:
             try:
                 Path(control).write_text(action, encoding="utf-8")
             except OSError as exc:
-                raise ControlError("Không tắt / khởi động lại được ResearchBook. Hãy thử lại sau ít giây.") from exc
+                raise ControlError(tr("Không tắt / khởi động lại được ResearchBook. Hãy thử lại sau ít giây.")) from exc
         _requested["action"] = action
     log.warning("Nhận lệnh %s từ giao diện", {"shutdown": "tắt", "restart": "khởi động lại để cập nhật",
                                               "update": "tải bản mới"}[action])
@@ -252,10 +257,10 @@ def request(action: str) -> str:
     timer.daemon = True
     timer.start()
     if action == "restart":
-        return "Đang khởi động lại để cập nhật ResearchBook…"
+        return tr("Đang khởi động lại để cập nhật ResearchBook…")
     if action == "update":
-        return "Đang tải bản mới của ResearchBook…"
-    return "Đang tắt ResearchBook…"
+        return tr("Đang tải bản mới của ResearchBook…")
+    return tr("Đang tắt ResearchBook…")
 
 
 def _stop_server() -> None:

@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, Check, CircleCheck, ExternalLink, Eye, EyeOff, L
 import { api } from "../../api/client";
 import { keys } from "../../api/hooks";
 import type { AIConfig, ProviderSettings } from "../../api/types";
+import { N, t } from "../../i18n";
+import { LanguagePicker } from "../common/LanguagePicker";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { Spinner } from "../common/Status";
 import { Button, Dialog, toast } from "../common/ui";
@@ -18,14 +20,14 @@ import { AI_CONFIG_KEY } from "../settings/AIProvidersPanel";
 
 /** Hãng nên gợi ý trước cho người mới, kèm ghi chú ngắn. */
 const SUGGESTED: Record<string, string> = {
-  gemini: "Có gói miễn phí",
+  gemini: N("Có gói miễn phí"),
   openai: "",
   anthropic: "",
-  deepseek: "Rất rẻ",
-  openrouter: "Một key, nhiều hãng",
+  deepseek: N("Rất rẻ"),
+  openrouter: N("Một key, nhiều hãng"),
 };
 
-const STEPS = ["API key", "Model", "Bộ đọc hiểu"] as const;
+const STEPS = [N("API key"), N("Model"), N("Bộ đọc hiểu")] as const;
 
 export function WelcomeWizard({ open, onDone }: { open: boolean; onDone: (createNotebook: boolean) => void }) {
   const qc = useQueryClient();
@@ -67,50 +69,54 @@ export function WelcomeWizard({ open, onDone }: { open: boolean; onDone: (create
     <Dialog
       open={open}
       onClose={() => void finish(false)}
-      title="Chào mừng đến với ResearchBook"
+      title={t("Chào mừng đến với ResearchBook")}
       wide
       footer={
         <div className="flex w-full flex-wrap items-center gap-2">
           {step > 0 ? (
             <Button variant="ghost" onClick={() => setStep((s) => s - 1)}>
-              <ArrowLeft className="size-4" /> Quay lại
+              <ArrowLeft className="size-4" /> {t("Quay lại")}
             </Button>
           ) : (
             <Button variant="ghost" onClick={() => void finish(false)}>
-              Để sau
+              {t("Để sau")}
             </Button>
           )}
           <span className="flex-1" />
           {step < STEPS.length - 1 ? (
             <Button variant="primary" onClick={next} disabled={!canNext}>
-              Tiếp <ArrowRight className="size-4" />
+              {t("Tiếp")} <ArrowRight className="size-4" />
             </Button>
           ) : (
             <>
-              <Button onClick={() => void finish(false)}>Xong</Button>
+              <Button onClick={() => void finish(false)}>{t("Xong")}</Button>
               <Button variant="primary" onClick={() => void finish(true)}>
-                Tạo notebook đầu tiên
+                {t("Tạo notebook đầu tiên")}
               </Button>
             </>
           )}
         </div>
       }
     >
-      <ol className="mb-5 flex items-center gap-2 text-xs" aria-label="Các bước">
-        {STEPS.map((s, i) => (
-          <li key={s} className="flex items-center gap-2" aria-current={i === step ? "step" : undefined}>
-            {i > 0 && <span aria-hidden className="h-px w-5 bg-line sm:w-8" />}
-            <span
-              className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
-                i < step ? "bg-ok text-white" : i === step ? "bg-accent text-accent-fg" : "bg-subtle text-fg-3"
-              }`}
-            >
-              {i < step ? <Check className="size-3" strokeWidth={3} /> : i + 1}
-            </span>
-            <span className={i === step ? "font-medium text-fg" : "text-fg-3"}>{s}</span>
-          </li>
-        ))}
-      </ol>
+      {/* Hàng bước + nút chọn ngôn ngữ: nút cờ trên thanh đầu trang nằm sau hộp thoại, người nước ngoài đổi ngôn ngữ ở đây. */}
+      <div className="mb-5 flex items-center gap-3">
+        <ol className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs" aria-label={t("Các bước")}>
+          {STEPS.map((s, i) => (
+            <li key={s} className="flex items-center gap-2" aria-current={i === step ? "step" : undefined}>
+              {i > 0 && <span aria-hidden className="h-px w-5 bg-line sm:w-8" />}
+              <span
+                className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
+                  i < step ? "bg-ok text-white" : i === step ? "bg-accent text-accent-fg" : "bg-subtle text-fg-3"
+                }`}
+              >
+                {i < step ? <Check className="size-3" strokeWidth={3} /> : i + 1}
+              </span>
+              <span className={i === step ? "font-medium text-fg" : "text-fg-3"}>{t(s)}</span>
+            </li>
+          ))}
+        </ol>
+        <LanguagePicker />
+      </div>
 
       {config.isPending ? (
         <Spinner />
@@ -152,8 +158,9 @@ function KeyStep({
   return (
     <div>
       <p className="text-sm leading-relaxed text-fg-2">
-        ResearchBook dùng AI của các hãng để trả lời câu hỏi về tài liệu của bạn. Chọn một hãng rồi dán API key; key chỉ
-        lưu trên máy này. Có thể thêm hãng khác sau ở Cài đặt → AI &amp; API key.
+        {t(
+          "ResearchBook dùng AI của các hãng để trả lời câu hỏi về tài liệu của bạn. Chọn một hãng rồi dán API key; key chỉ lưu trên máy này. Có thể thêm hãng khác sau ở Cài đặt → AI & API key.",
+        )}
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {shown.map((p) => {
@@ -172,10 +179,14 @@ function KeyStep({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium text-fg">{p.label}</span>
                 <span className="block truncate text-[11px] text-fg-3">
-                  {p.available ? "Đã có key" : SUGGESTED[p.id] || `${p.models.length} model`}
+                  {p.available
+                    ? t("Đã có key")
+                    : SUGGESTED[p.id]
+                      ? t(SUGGESTED[p.id])
+                      : t("{n} model", { n: p.models.length })}
                 </span>
               </span>
-              {p.available && <CircleCheck className="size-4 shrink-0 text-ok" aria-label="Đã có key" />}
+              {p.available && <CircleCheck className="size-4 shrink-0 text-ok" aria-label={t("Đã có key")} />}
             </button>
           );
         })}
@@ -186,7 +197,7 @@ function KeyStep({
           onClick={() => setMore(true)}
           className="mt-2 cursor-pointer text-xs font-medium text-accent-text hover:underline"
         >
-          Xem thêm {ordered.length - shown.length} hãng khác
+          {t("Xem thêm {n} hãng khác", { n: ordered.length - shown.length })}
         </button>
       )}
       {chosen && <KeyForm key={chosen.id} p={chosen} apply={apply} onSaved={onSaved} />}
@@ -232,7 +243,7 @@ function KeyForm({
     <div className="mt-5 rounded-xl border border-line bg-surface p-4">
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <label htmlFor={`welcome-key-${p.id}`} className="text-xs font-medium text-fg-2">
-          API key của {p.label}
+          {t("API key của {name}", { name: p.label })}
         </label>
         {p.key_url && (
           <a
@@ -241,12 +252,14 @@ function KeyForm({
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline"
           >
-            Lấy key <ExternalLink className="size-3" />
+            {t("Lấy key")} <ExternalLink className="size-3" />
           </a>
         )}
       </div>
       {p.from_system ? (
-        <p className="text-xs leading-relaxed text-fg-2">Key của {p.label} đã được đặt sẵn trên máy này. Bấm Tiếp.</p>
+        <p className="text-xs leading-relaxed text-fg-2">
+          {t("Key của {name} đã được đặt sẵn trên máy này. Bấm Tiếp.", { name: p.label })}
+        </p>
       ) : (
         <form onSubmit={save} className="flex flex-col gap-2 sm:flex-row">
           <div className="relative min-w-0 flex-1">
@@ -258,14 +271,14 @@ function KeyForm({
               autoComplete="off"
               spellCheck={false}
               autoFocus
-              placeholder={p.has_key ? `Đã lưu ${p.key_hint ?? ""} · dán key mới để thay` : "Dán API key vào đây"}
+              placeholder={p.has_key ? t("Đã lưu {hint} · dán key mới để thay", { hint: p.key_hint ?? "" }) : t("Dán API key vào đây")}
               className="h-9 w-full rounded-xl border border-line-strong/80 bg-raised pl-3 pr-9 font-mono text-[12.5px] text-fg outline-none transition placeholder:font-sans placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
             />
             <button
               type="button"
               onClick={() => setShow((v) => !v)}
-              aria-label={show ? "Ẩn key" : "Hiện key"}
-              title={show ? "Ẩn key" : "Hiện key"}
+              aria-label={show ? t("Ẩn key") : t("Hiện key")}
+              title={show ? t("Ẩn key") : t("Hiện key")}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-fg-3 transition hover:bg-subtle hover:text-fg"
             >
               {show ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
@@ -273,7 +286,7 @@ function KeyForm({
           </div>
           <Button type="submit" variant="primary" disabled={!value.trim() || busy}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-            {busy ? "Đang kiểm tra…" : "Lưu key"}
+            {busy ? t("Đang kiểm tra…") : t("Lưu key")}
           </Button>
         </form>
       )}
@@ -284,7 +297,7 @@ function KeyForm({
         </p>
       )}
       <p className="mt-2.5 text-[11.5px] leading-relaxed text-fg-3">
-        Nên đặt giới hạn chi tiêu ngay trong trang quản lý của hãng. Chi phí hiện trong ResearchBook chỉ là ước tính.
+        {t("Nên đặt giới hạn chi tiêu ngay trong trang quản lý của hãng. Chi phí hiện trong ResearchBook chỉ là ước tính.")}
       </p>
     </div>
   );
@@ -294,13 +307,13 @@ function KeyForm({
 
 function ModelStep({ p, apply }: { p: ProviderSettings | null; apply: (p: ProviderSettings | null | undefined) => void }) {
   const [pending, setPending] = useState<string | null>(null);
-  if (!p) return <p className="text-sm text-fg-2">Hãy quay lại bước trước để thêm API key.</p>;
+  if (!p) return <p className="text-sm text-fg-2">{t("Hãy quay lại bước trước để thêm API key.")}</p>;
   const pickedIds = p.selected_models?.length ? p.selected_models : p.selected_model ? [p.selected_model] : [];
 
   const toggle = async (id: string) => {
     const on = pickedIds.includes(id);
     if (on && pickedIds.length === 1) {
-      toast("Cần giữ ít nhất một model.", "error");
+      toast(t("Cần giữ ít nhất một model."), "error");
       return;
     }
     setPending(id);
@@ -316,10 +329,12 @@ function ModelStep({ p, apply }: { p: ProviderSettings | null; apply: (p: Provid
   return (
     <div>
       <p className="text-sm leading-relaxed text-fg-2">
-        Tick các model của {p.label} muốn dùng khi hỏi đáp. Model đã tick hiện trong ô chọn model của mỗi notebook; đổi
-        sau ở Cài đặt → AI &amp; API key.
+        {t(
+          "Tick các model của {name} muốn dùng khi hỏi đáp. Model đã tick hiện trong ô chọn model của mỗi notebook; đổi sau ở Cài đặt → AI & API key.",
+          { name: p.label },
+        )}
       </p>
-      <div role="group" aria-label={`Model của ${p.label}`} className="mt-4 overflow-hidden rounded-xl border border-line">
+      <div role="group" aria-label={t("Model của {name}", { name: p.label })} className="mt-4 overflow-hidden rounded-xl border border-line">
         {p.models.map((m, i) => {
           const active = pickedIds.includes(m.id);
           return (
@@ -350,7 +365,7 @@ function ModelStep({ p, apply }: { p: ProviderSettings | null; apply: (p: Provid
                 <span className={`block truncate text-[13px] text-fg ${active ? "font-semibold" : "font-medium"}`}>{m.label}</span>
                 {m.price_note && <span className="block truncate text-[11px] text-fg-3">{m.price_note}</span>}
               </span>
-              {m.cheap && <span className="shrink-0 rounded-md bg-subtle px-1.5 py-px text-[11px] text-fg-2">Rẻ</span>}
+              {m.cheap && <span className="shrink-0 rounded-md bg-subtle px-1.5 py-px text-[11px] text-fg-2">{t("Rẻ")}</span>}
             </button>
           );
         })}
@@ -370,9 +385,9 @@ function ReaderStep() {
   return (
     <div>
       <p className="text-sm leading-relaxed text-fg-2">
-        Không bắt buộc. Bộ đọc hiểu giúp AI tìm đúng đoạn theo ý nghĩa, không chỉ theo từ khoá (hỏi “kinh đô” vẫn ra
-        đoạn viết “thủ đô”). Chạy ngay trên máy, miễn phí. Chỉ cần một trong hai bộ; tài liệu chỉ có tiếng Việt và tiếng
-        Anh thì chọn Việt–Anh cho nhẹ.
+        {t(
+          "Không bắt buộc. Bộ đọc hiểu giúp AI tìm đúng đoạn theo ý nghĩa, không chỉ theo từ khoá (hỏi “kinh đô” vẫn ra đoạn viết “thủ đô”). Chạy ngay trên máy, miễn phí. Chỉ cần một trong hai bộ; tài liệu chỉ có tiếng Việt, tiếng Anh và tiếng Pháp thì chọn bộ Cơ bản cho nhẹ.",
+        )}
       </p>
       <div className="mt-4 space-y-2.5">
         {list.isPending ? (
@@ -383,7 +398,7 @@ function ReaderStep() {
           list.data.map((a) => <AddonCard key={a.id} addon={a} />)
         )}
       </div>
-      <p className="mt-3 text-xs text-fg-3">Có thể cài hoặc gỡ sau ở Cài đặt → Bộ cài. Đang tải vẫn bấm Xong được.</p>
+      <p className="mt-3 text-xs text-fg-3">{t("Có thể cài hoặc gỡ sau ở Cài đặt → Bộ cài. Đang tải vẫn bấm Xong được.")}</p>
     </div>
   );
 }

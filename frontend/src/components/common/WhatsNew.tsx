@@ -4,6 +4,7 @@ import { Bell, Check, CheckCheck, Loader2, RotateCcw, Trash2 } from "lucide-reac
 import { api } from "../../api/client";
 import type { ReleaseNote, WhatsNew as WhatsNewData } from "../../api/types";
 import { Button, Dialog, toast } from "./ui";
+import { t } from "../../i18n";
 
 /**
  * Nút chuông "Có gì mới" ở đầu trang danh sách notebook: mỗi phiên bản là một thông báo, đánh dấu đã đọc hoặc
@@ -29,7 +30,7 @@ export function WhatsNewButton({ holdAutoOpen }: { holdAutoOpen: boolean }) {
 
   if (!data) return null;
   const unread = data.unread;
-  const label = unread ? `Có gì mới: ${unread} thông báo chưa đọc` : "Có gì mới";
+  const label = unread ? t("Có gì mới: {n} thông báo chưa đọc", { n: unread }) : t("Có gì mới");
   return (
     <>
       <button
@@ -73,28 +74,28 @@ function WhatsNewDialog({ open, onClose, data }: { open: boolean; onClose: () =>
     <Dialog
       open={open}
       onClose={onClose}
-      title="Có gì mới"
+      title={t("Có gì mới")}
       footer={
         <>
           {data.hidden > 0 && (
             <Button variant="ghost" onClick={() => void run("restore", api.restoreNotes)} disabled={busy !== null}>
               {busy === "restore" ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />}
-              Hiện lại {data.hidden} thông báo đã xoá
+              {t("Hiện lại {n} thông báo đã xoá", { n: data.hidden })}
             </Button>
           )}
           <Button variant="primary" onClick={onClose}>
-            Đóng
+            {t("Đóng")}
           </Button>
         </>
       }
     >
       {data.entries.length === 0 ? (
-        <p className="py-6 text-center text-sm text-fg-3">Không còn thông báo nào.</p>
+        <p className="py-6 text-center text-sm text-fg-3">{t("Không còn thông báo nào.")}</p>
       ) : (
         <>
           <div className="mb-3 flex items-center justify-between gap-2">
             <p className="text-xs text-fg-3">
-              {data.unread ? `${data.unread} thông báo chưa đọc` : "Đã đọc hết"}
+              {data.unread ? t("{n} thông báo chưa đọc", { n: data.unread }) : t("Đã đọc hết")}
             </p>
             {data.unread > 0 && (
               <button
@@ -104,7 +105,7 @@ function WhatsNewDialog({ open, onClose, data }: { open: boolean; onClose: () =>
                 className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-accent-text transition hover:bg-accent-soft disabled:opacity-60"
               >
                 {busy === "all" ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCheck className="size-3.5" />}
-                Đánh dấu tất cả đã đọc
+                {t("Đánh dấu tất cả đã đọc")}
               </button>
             )}
           </div>
@@ -139,11 +140,11 @@ function Entry({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            {!e.read && <span aria-label="Chưa đọc" className="size-2 shrink-0 rounded-full bg-accent" />}
+            {!e.read && <span aria-label={t("Chưa đọc")} className="size-2 shrink-0 rounded-full bg-accent" />}
             <span className="rounded-md bg-subtle px-1.5 py-px font-mono text-[11px] font-medium tabular-nums text-fg-2">
               v {e.version}
             </span>
-            {e.current && <span className="text-[11px] font-medium text-ok">Bản đang dùng</span>}
+            {e.current && <span className="text-[11px] font-medium text-ok">{t("Bản đang dùng")}</span>}
           </div>
           <h3 className={`mt-1.5 text-[14px] leading-snug text-fg ${e.read ? "font-medium" : "font-semibold"}`}>{e.title}</h3>
         </div>
@@ -153,20 +154,20 @@ function Entry({
               type="button"
               onClick={() => void run(readKey, () => api.readNotes([e.version]))}
               disabled={busy !== null}
-              title="Đánh dấu đã đọc"
-              aria-label={`Đánh dấu bản ${e.version} đã đọc`}
+              title={t("Đánh dấu đã đọc")}
+              aria-label={t("Đánh dấu bản {version} đã đọc", { version: e.version })}
               className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium text-accent-text transition hover:bg-accent-soft disabled:opacity-60"
             >
               {busy === readKey ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
-              <span className="max-sm:hidden">Đánh dấu đã đọc</span>
+              <span className="max-sm:hidden">{t("Đánh dấu đã đọc")}</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => void run(hideKey, () => api.hideNotes([e.version]))}
             disabled={busy !== null}
-            title="Xoá thông báo"
-            aria-label={`Xoá thông báo bản ${e.version}`}
+            title={t("Xoá thông báo")}
+            aria-label={t("Xoá thông báo bản {version}", { version: e.version })}
             className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-fg-3 transition hover:bg-danger-soft hover:text-danger disabled:opacity-60"
           >
             {busy === hideKey ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}

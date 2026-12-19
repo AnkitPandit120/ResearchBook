@@ -28,7 +28,7 @@ import {
 import { api } from "../../api/client";
 import { keys, useNotes, useSourceGate } from "../../api/hooks";
 import type { Citation, Note, NoteKind, StudioOptions, StudioTaskKey } from "../../api/types";
-import { vi } from "../../i18n/vi";
+import { N, fmtDate, t } from "../../i18n";
 import { ModelPicker } from "../ai/ModelPicker";
 import { useAISelection } from "../ai/useAISelection";
 import { AnswerMarkdown, CitationList } from "../chat/MessageView";
@@ -55,14 +55,14 @@ const ACTIONS: {
   task?: StudioTaskKey;
   dialog?: StudioDialogKind | "audio";
 }[] = [
-  { key: "summary", task: "summary", label: "Tóm tắt nguồn", hint: "Ý chính của các nguồn", icon: FileText },
-  { key: "review", dialog: "review", label: "Ôn tập & Câu hỏi", hint: "FAQ / hướng dẫn ôn theo chủ đề", icon: BookOpenCheck },
-  { key: "outline", task: "outline", label: "Mục lục chủ đề", hint: "Nhóm nội dung theo chủ đề", icon: ListTree },
-  { key: "timeline", task: "timeline", label: "Dòng thời gian", hint: "Sự kiện theo trình tự", icon: CalendarClock },
-  { key: "quiz", dialog: "quiz", label: "Bài kiểm tra", hint: "Trắc nghiệm A-B-C-D, 5-50 câu", icon: ClipboardCheck },
-  { key: "mindmap", dialog: "mindmap", label: "Sơ đồ tư duy", hint: "Vẽ nhánh ý theo chủ đề", icon: Network },
-  { key: "flashcards", dialog: "flashcards", label: "Thẻ ghi nhớ", hint: "Hỏi - đáp lật thẻ, 5-50 thẻ", icon: Layers },
-  { key: "audio", dialog: "audio", label: "Tóm tắt âm thanh", hint: "Nghe như podcast, 2-10 phút", icon: Headphones },
+  { key: "summary", task: "summary", label: N("Tóm tắt nguồn"), hint: N("Ý chính của các nguồn"), icon: FileText },
+  { key: "review", dialog: "review", label: N("Ôn tập & Câu hỏi"), hint: N("FAQ / hướng dẫn ôn theo chủ đề"), icon: BookOpenCheck },
+  { key: "outline", task: "outline", label: N("Mục lục chủ đề"), hint: N("Nhóm nội dung theo chủ đề"), icon: ListTree },
+  { key: "timeline", task: "timeline", label: N("Dòng thời gian"), hint: N("Sự kiện theo trình tự"), icon: CalendarClock },
+  { key: "quiz", dialog: "quiz", label: N("Bài kiểm tra"), hint: N("Trắc nghiệm A-B-C-D, 5-50 câu"), icon: ClipboardCheck },
+  { key: "mindmap", dialog: "mindmap", label: N("Sơ đồ tư duy"), hint: N("Vẽ nhánh ý theo chủ đề"), icon: Network },
+  { key: "flashcards", dialog: "flashcards", label: N("Thẻ ghi nhớ"), hint: N("Hỏi - đáp lật thẻ, 5-50 thẻ"), icon: Layers },
+  { key: "audio", dialog: "audio", label: N("Tóm tắt âm thanh"), hint: N("Nghe như podcast, 2-10 phút"), icon: Headphones },
 ];
 
 const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
@@ -78,7 +78,7 @@ const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   audio: Headphones,
 };
 
-const dateFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
+const DATE_OPTS: Intl.DateTimeFormatOptions = { dateStyle: "short", timeStyle: "short" };
 
 /** Tải ghi chú về máy dạng .md (server ghép kèm danh sách nguồn trích dẫn). */
 export function downloadNote(id: string) {
@@ -125,9 +125,9 @@ export default function StudioPanel({
 
   // Mức suy luận do Studio tự chọn theo tác vụ (Thấp / Vừa / Cao) nên chỉ gửi model.
   const runTask = (key: StudioTaskKey, label: string, modelId?: string, options: StudioOptions = {}) => {
-    if (!gate.ready) return toast(gate.reason ?? vi.sourceGate.noneEnabled, "error");
+    if (!gate.ready) return toast(gate.reason ?? t("Chưa bật nguồn nào. Tích chọn ít nhất 1 nguồn để bắt đầu."), "error");
     const target = (modelId && ai.models?.models.find((m) => m.id === modelId)) || ai.model;
-    if (!target) return toast(vi.models.noneHint, "error");
+    if (!target) return toast(t("Chưa có API key nào. Mở Cài đặt (biểu tượng bánh răng) → AI & API key và dán key của một hãng AI."), "error");
     if (target.id !== ai.model?.id) ai.selectModel(target);
     void studio.start(key, label, target.id, null, options);
   };
@@ -162,10 +162,10 @@ export default function StudioPanel({
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-10 items-center justify-between border-b border-line px-3.5 max-lg:hidden">
         <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg-2">
-          <Sparkles className="size-3.5 text-accent-text" /> {vi.workspace.studio}
+          <Sparkles className="size-3.5 text-accent-text" /> {t("Studio")}
         </h2>
         {onCollapse && (
-          <PanelToggleButton side="right" label="Thu gọn bảng điều khiển studio" onClick={onCollapse} />
+          <PanelToggleButton side="right" label={t("Thu gọn bảng điều khiển studio")} onClick={onCollapse} />
         )}
       </div>
 
@@ -194,16 +194,16 @@ export default function StudioPanel({
                 key={key}
                 type="button"
                 disabled={studio.busy || !ai.model || !gate.ready}
-                title={gate.ready ? hint : (gate.reason ?? undefined)}
-                onClick={() => (dlg ? setDialog(dlg) : task && runTask(task, label))}
+                title={gate.ready ? t(hint) : (gate.reason ?? undefined)}
+                onClick={() => (dlg ? setDialog(dlg) : task && runTask(task, t(label)))}
                 className="group flex min-w-0 cursor-pointer flex-col items-start gap-1.5 rounded-xl border border-line/85 bg-raised/60 p-2.5 text-left transition hover:border-accent/55 hover:bg-accent-soft/35 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line/85 disabled:hover:bg-raised/60"
               >
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent-soft/85 text-accent-text transition group-hover:bg-accent group-hover:text-accent-fg">
                   <Icon className="size-3.5" />
                 </span>
                 <span className="w-full min-w-0">
-                  <span className="block truncate text-[13px] font-medium text-fg">{label}</span>
-                  <span className="line-clamp-2 block text-[11px] leading-snug text-fg-3">{hint}</span>
+                  <span className="block truncate text-[13px] font-medium text-fg">{t(label)}</span>
+                  <span className="line-clamp-2 block text-[11px] leading-snug text-fg-3">{t(hint)}</span>
                 </span>
               </button>
             ))}
@@ -211,12 +211,14 @@ export default function StudioPanel({
 
           {dialog === "audio" && (
             <AudioDialog
+              notebookId={notebookId}
               onClose={() => setDialog(null)}
               onRun={(task, label, options) => runTask(task, label, undefined, options)}
             />
           )}
           {dialog && dialog !== "audio" && (
             <StudioTaskDialog
+              notebookId={notebookId}
               kind={dialog}
               onClose={() => setDialog(null)}
               onRun={(task, label, options) => runTask(task, label, undefined, options)}
@@ -240,14 +242,14 @@ export default function StudioPanel({
 
         <div className="border-t border-line p-3">
           <div className="mb-2 flex items-center justify-between px-0.5">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-fg-3">Ghi chú đã lưu</h3>
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-fg-3">{t("Ghi chú đã lưu")}</h3>
             <Button
               size="sm"
               variant="ghost"
               className="h-7 px-2 text-xs"
               onClick={async () => {
                 try {
-                  const n = await api.createNote(notebookId, { title: "Ghi chú mới", content: "" });
+                  const n = await api.createNote(notebookId, { title: t("Ghi chú mới"), content: "" });
                   await refresh();
                   setOpenId(n.id);
                 } catch (e) {
@@ -255,18 +257,18 @@ export default function StudioPanel({
                 }
               }}
             >
-              <Plus className="size-3.5 text-accent-text" /> Thêm ghi chú
+              <Plus className="size-3.5 text-accent-text" /> {t("Thêm ghi chú")}
             </Button>
           </div>
           {notes.isPending ? (
-            <div className="flex justify-center py-6 text-fg-3" role="status" aria-label="Đang tải ghi chú">
+            <div className="flex justify-center py-6 text-fg-3" role="status" aria-label={t("Đang tải ghi chú")}>
               <Loader2 className="size-4 animate-spin text-accent-text" />
             </div>
           ) : notes.isError ? (
-            <InlineError message={`Không tải được ghi chú. ${notes.error.message}`} onRetry={() => notes.refetch()} />
+            <InlineError message={t("Không tải được ghi chú. {error}", { error: notes.error.message })} onRetry={() => notes.refetch()} />
           ) : !notes.data?.length ? (
             <p className="rounded-xl border border-dashed border-line bg-subtle/25 px-3.5 py-7 text-center text-xs leading-relaxed text-fg-3">
-              Chưa có ghi chú. Bấm một tác vụ ở trên, "Lưu vào ghi chú" dưới câu trả lời, hoặc tự viết ghi chú.
+              {t('Chưa có ghi chú. Bấm một tác vụ ở trên, "Lưu vào ghi chú" dưới câu trả lời, hoặc tự viết ghi chú.')}
             </p>
           ) : (
             <ul className="space-y-1.5">
@@ -283,8 +285,8 @@ export default function StudioPanel({
                       <span className="truncate">{n.title}</span>
                     </span>
                     <span className="mt-1 block text-[10.5px] text-fg-3">
-                      {dateFmt.format(new Date(n.updated_at))}
-                      {!n.content.trim() && " · (trống)"}
+                      {fmtDate(n.updated_at, DATE_OPTS)}
+                      {!n.content.trim() && ` · ${t("(trống)")}`}
                     </span>
                   </button>
                 </li>
@@ -323,13 +325,13 @@ function NoteEditor({
   const dirty = title !== note.title || content !== note.content;
 
   const save = async () => {
-    if (!title.trim()) return toast("Tiêu đề không được để trống", "error");
+    if (!title.trim()) return toast(t("Tiêu đề không được để trống"), "error");
     setSaving(true);
     try {
       await api.updateNote(note.id, { title, content });
       onSaved();
       setEditing(false);
-      toast("Đã lưu ghi chú");
+      toast(t("Đã lưu ghi chú"));
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
@@ -341,13 +343,13 @@ function NoteEditor({
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 border-b border-line px-2.5 py-2">
         <IconButton
-          label="Quay lại"
+          label={t("Quay lại")}
           onClick={async () => {
             if (dirty) {
               const ok = await askConfirm({
-                title: "Bỏ thay đổi chưa lưu?",
-                message: "Nội dung bạn vừa chỉnh sửa trong ghi chú này chưa được lưu lại.",
-                confirmLabel: "Bỏ thay đổi",
+                title: t("Bỏ thay đổi chưa lưu?"),
+                message: t("Nội dung bạn vừa chỉnh sửa trong ghi chú này chưa được lưu lại."),
+                confirmLabel: t("Bỏ thay đổi"),
                 danger: true,
               });
               if (!ok) return;
@@ -361,13 +363,13 @@ function NoteEditor({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={200}
-          aria-label="Tiêu đề ghi chú"
+          aria-label={t("Tiêu đề ghi chú")}
           className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1 font-serif text-[15.5px] font-medium text-fg outline-none transition hover:bg-subtle focus:bg-subtle"
         />
         {onExpand && (
           <span className="max-lg:hidden">
             <IconButton
-              label={expanded ? "Thu gọn ghi chú" : "Mở rộng ghi chú (to ngang khung trò chuyện)"}
+              label={expanded ? t("Thu gọn ghi chú") : t("Mở rộng ghi chú (to ngang khung trò chuyện)")}
               onClick={() => onExpand(!expanded)}
               className={expanded ? "text-accent-text" : ""}
             >
@@ -375,16 +377,16 @@ function NoteEditor({
             </IconButton>
           </span>
         )}
-        <IconButton label="Tải về Markdown (.md)" onClick={() => downloadNote(note.id)}>
+        <IconButton label={t("Tải về Markdown (.md)")} onClick={() => downloadNote(note.id)}>
           <Download className="size-4" />
         </IconButton>
         <IconButton
-          label="Xoá ghi chú"
+          label={t("Xoá ghi chú")}
           onClick={async () => {
             const ok = await askConfirm({
-              title: "Xoá ghi chú?",
-              message: `Ghi chú "${note.title}" sẽ bị xoá vĩnh viễn.`,
-              confirmLabel: "Xoá ghi chú",
+              title: t("Xoá ghi chú?"),
+              message: t('Ghi chú "{title}" sẽ bị xoá vĩnh viễn.', { title: note.title }),
+              confirmLabel: t("Xoá ghi chú"),
               danger: true,
             });
             if (!ok) return;
@@ -396,15 +398,15 @@ function NoteEditor({
         </IconButton>
         {onCollapse && (
           <span className="max-lg:hidden">
-            <PanelToggleButton side="right" label="Thu gọn bảng điều khiển studio" onClick={onCollapse} />
+            <PanelToggleButton side="right" label={t("Thu gọn bảng điều khiển studio")} onClick={onCollapse} />
           </span>
         )}
       </div>
       <div className={`min-h-0 flex-1 overflow-y-auto p-4 ${expanded ? "sm:px-8" : ""}`}>
         {!editing && (
           <p className="mb-3 text-[11px] text-fg-3">
-            Cập nhật {dateFmt.format(new Date(note.updated_at))}
-            {note.meta?.topic ? <> · Chủ đề: {note.meta.topic}</> : null}
+            {t("Cập nhật {date}", { date: fmtDate(note.updated_at, DATE_OPTS) })}
+            {note.meta?.topic ? <> · {t("Chủ đề: {topic}", { topic: note.meta.topic })}</> : null}
           </p>
         )}
         {editing ? (
@@ -412,7 +414,7 @@ function NoteEditor({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             autoFocus
-            placeholder="Viết ghi chú (hỗ trợ Markdown)…"
+            placeholder={t("Viết ghi chú (hỗ trợ Markdown)…")}
             className="h-full min-h-64 w-full resize-none rounded-xl border border-line-strong/75 bg-raised p-3.5 text-sm leading-relaxed text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent-soft"
           />
         ) : content.trim() ? (
@@ -431,7 +433,7 @@ function NoteEditor({
             {note.citations && note.citations.length > 0 && <CitationList citations={note.citations} onCite={onCite} />}
           </div>
         ) : (
-          <p className="text-sm text-fg-3">(Ghi chú trống)</p>
+          <p className="text-sm text-fg-3">{t("(Ghi chú trống)")}</p>
         )}
       </div>
       <div className="flex justify-end gap-2 border-t border-line bg-subtle/25 px-3.5 py-2.5">
@@ -446,21 +448,21 @@ function NoteEditor({
                 setEditing(false);
               }}
             >
-              Huỷ
+              {t("Huỷ")}
             </Button>
             <Button size="sm" variant="primary" disabled={saving || !dirty} onClick={save}>
-              Lưu
+              {t("Lưu")}
             </Button>
           </>
         ) : (
           <>
             {dirty && (
               <Button size="sm" variant="primary" disabled={saving} onClick={save}>
-                Lưu tiêu đề
+                {t("Lưu tiêu đề")}
               </Button>
             )}
             <Button size="sm" onClick={() => setEditing(true)}>
-              Sửa nội dung
+              {t("Sửa nội dung")}
             </Button>
           </>
         )}
@@ -481,7 +483,7 @@ function runProgress(run: StudioRun): { pct: number | null; message: string } {
   // Nguồn dài: đọc từng phần chiếm 80% thanh, gộp + viết kết quả 20% còn lại.
   const readShare = multi ? 80 : 0;
   if (run.stage === "connecting" || !p) {
-    return { pct: null, message: multi ? `Đang chuẩn bị ${run.parts} phần nguồn…` : "Đang chuẩn bị nguồn…" };
+    return { pct: null, message: multi ? t("Đang chuẩn bị {n} phần nguồn…", { n: run.parts }) : t("Đang chuẩn bị nguồn…") };
   }
   if (run.stage === "map") {
     return { pct: Math.round((p.done / Math.max(1, p.total)) * readShare), message: p.message };
@@ -491,19 +493,26 @@ function runProgress(run: StudioRun): { pct: number | null; message: string } {
   if (run.task === "audio") {
     if (run.stage === "audio") return { pct: 40 + Math.round((p.done / Math.max(1, p.total)) * 55), message: p.message };
     if (run.stage === "encode") return { pct: 97, message: p.message };
-    return { pct: null, message: "Đang viết kịch bản…" };
+    return { pct: null, message: t("Đang viết kịch bản…") };
   }
   // Bước viết: bài kiểm tra / thẻ ghi nhớ đếm được số câu / thẻ đã soạn (chỉ đếm, không hiện nội dung).
   if ((run.task === "quiz" || run.task === "flashcards") && run.options.count) {
     const done = Math.min(run.options.count, run.quizDone);
     const share = 100 - readShare;
-    const unit = run.task === "quiz" ? "câu" : "thẻ";
+    const quiz = run.task === "quiz";
+    const vars = { done, total: run.options.count };
     return {
       pct: readShare + Math.round((done / run.options.count) * share),
-      message: done ? `Đang soạn ${unit} ${done}/${run.options.count}…` : `Đang soạn ${unit === "câu" ? "câu hỏi" : "thẻ"}…`,
+      message: done
+        ? quiz
+          ? t("Đang soạn câu {done}/{total}…", vars)
+          : t("Đang soạn thẻ {done}/{total}…", vars)
+        : quiz
+          ? t("Đang soạn câu hỏi…")
+          : t("Đang soạn thẻ…"),
     };
   }
-  return { pct: null, message: run.task === "mindmap" ? "Đang vẽ sơ đồ…" : "Đang viết kết quả…" };
+  return { pct: null, message: run.task === "mindmap" ? t("Đang vẽ sơ đồ…") : t("Đang viết kết quả…") };
 }
 
 function RunCard({
@@ -537,10 +546,10 @@ function RunCard({
         <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-fg">{run.title}</span>
         {running ? (
           <Button size="sm" variant="ghost" onClick={onStop}>
-            <Square className="size-3 fill-current" /> Dừng
+            <Square className="size-3 fill-current" /> {t("Dừng")}
           </Button>
         ) : (
-          <IconButton label="Đóng" onClick={onClose}>
+          <IconButton label={t("Đóng")} onClick={onClose}>
             <X className="size-4" />
           </IconButton>
         )}
@@ -572,7 +581,7 @@ function RunCard({
           {run.error.message}
           {run.error.retry && run.error.alternatives.length > 0 && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
-              <span>Thử lại bằng:</span>
+              <span>{t("Thử lại bằng:")}</span>
               {run.error.alternatives.map((a) => (
                 <button
                   key={a.id}
@@ -587,14 +596,14 @@ function RunCard({
           )}
         </div>
       )}
-      {run.status === "stopped" && <p className="mt-2 text-xs text-warn">Đã dừng. Kết quả chưa được lưu.</p>}
+      {run.status === "stopped" && <p className="mt-2 text-xs text-warn">{t("Đã dừng. Kết quả chưa được lưu.")}</p>}
 
       {run.status === "done" && (
         <div className="mt-2.5 flex items-center justify-between gap-2">
-          <span className="text-xs text-fg-2">Đã lưu vào danh sách ghi chú</span>
+          <span className="text-xs text-fg-2">{t("Đã lưu vào danh sách ghi chú")}</span>
           {run.noteId && (
             <Button size="sm" variant="primary" onClick={() => onOpenNote(run.noteId!)}>
-              Mở ghi chú
+              {t("Mở ghi chú")}
             </Button>
           )}
         </div>

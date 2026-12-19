@@ -15,6 +15,9 @@ Nút "Tắt" / "Cập nhật" trên giao diện: máy chủ ghi "shutdown" / "re
   shutdown -> thoát mã 0 (start.bat kết thúc, cửa sổ đóng);
   restart  -> thoát mã RESTART_CODE (75): start.bat chạy lại launcher, cài / build bản mới nếu cần.
   update   -> thoát mã UPDATE_CODE (76): (bản npm) rsbook cài bản mới từ npm rồi chạy lại.
+
+Ngôn ngữ thông báo: biến RESEARCHBOOK_LANG (vi, en, fr, zh, es; rsbook truyền ngôn ngữ đang chọn), không có thì đọc
+<thư mục dữ liệu>/.lang (bản npm), mặc định tiếng Việt (start.bat / dev.bat). Bản dịch: MESSAGES ở cuối tệp.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -51,14 +55,40 @@ VENV_PY = VENV / ("Scripts/python.exe" if IS_WIN else "bin/python")
 ENV_PATH = BACKEND / ".env"
 UV: str | None = None       # đường dẫn uv (cài thư viện nhanh hơn pip); rsbook truyền qua RESEARCHBOOK_UV
 
+LANGS = ("vi", "en", "fr", "zh", "es")
+# rsbook (màn hình tương tác) đặt RESEARCHBOOK_TAGS=1: các dòng nó cần nhận ra được gắn nhãn [ResearchBook:venv] /
+# [ResearchBook:error] / [ResearchBook:ready] để không phải so chữ (chữ đổi theo ngôn ngữ).
+TAGS = os.environ.get("RESEARCHBOOK_TAGS") == "1"
+
+
+def norm_lang(value: str | None) -> str | None:
+    """Chuẩn hoá mã ngôn ngữ (en, en_US.UTF-8, zh-CN...) -> mã có hỗ trợ; None nếu không."""
+    code = re.split(r"[-_.]", (value or "").strip().lower())[0]
+    return code if code in LANGS else None
+
+
+LANG = norm_lang(os.environ.get("RESEARCHBOOK_LANG")) or "vi"
+
+
+def tr(vi: str, **values: object) -> str:
+    """Dịch kiểu gettext như web / rsbook: câu tiếng Việt là khoá, thiếu bản dịch thì giữ tiếng Việt; thay {tên}."""
+    entry = MESSAGES.get(vi) if LANG != "vi" else None
+    text = (entry or {}).get(LANG) or vi.split("||")[0]
+    return re.sub(r"\{(\w+)\}", lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0), text)
+
 
 def configure(home: str | None) -> None:
-    global HOME, VENV, VENV_PY, ENV_PATH, UV
+    global HOME, VENV, VENV_PY, ENV_PATH, UV, LANG
     if home:
         HOME = Path(home).expanduser().resolve()
         HOME.mkdir(parents=True, exist_ok=True)
         VENV = HOME / "venv"
         ENV_PATH = HOME / ".env"
+        if not norm_lang(os.environ.get("RESEARCHBOOK_LANG")):
+            try:
+                LANG = norm_lang((HOME / ".lang").read_text(encoding="utf-8")) or LANG  # ngôn ngữ đã chọn ở rsbook
+            except OSError:
+                pass
     VENV_PY = VENV / ("Scripts/python.exe" if IS_WIN else "bin/python")
     uv = (os.environ.get("RESEARCHBOOK_UV") or "").strip()
     UV = uv if uv and Path(uv).is_file() else None
@@ -70,23 +100,24 @@ for stream in (sys.stdout, sys.stderr):
         pass
 
 
-def say(msg: str) -> None:
-    print(f"[ResearchBook] {msg}", flush=True)
+def say(msg: str, tag: str | None = None) -> None:
+    prefix = f"[ResearchBook:{tag}]" if tag and TAGS else "[ResearchBook]"
+    print(f"{prefix} {msg}", flush=True)
 
 
 def fail(msg: str) -> None:
-    say(f"LỖI: {msg}")
+    say(tr("LỖI: {msg}", msg=msg), "error")
     sys.exit(1)
 
 
-def run(cmd: list[str], cwd: Path, what: str) -> None:
-    say(f"{what}...")
+def run(cmd: list[str], cwd: Path, what: str, tag: str | None = None) -> None:
+    say(f"{what}...", tag)
     try:
         subprocess.run(cmd, cwd=cwd, check=True)
     except subprocess.CalledProcessError as exc:
-        fail(f"{what} thất bại (mã lỗi {exc.returncode}).")
+        fail(tr("{what} thất bại (mã lỗi {code}).", what=what, code=exc.returncode))
     except FileNotFoundError:
-        fail(f"Không tìm thấy lệnh: {cmd[0]}")
+        fail(tr("Không tìm thấy lệnh: {cmd}", cmd=cmd[0]))
 
 
 def sha256_of(*files: Path) -> str:
@@ -117,7 +148,7 @@ def ensure_env_file() -> None:
     if not env.exists() and example.exists():
         shutil.copyfile(example, env)
         if HOME is None:
-            say("Đã tạo backend/.env từ .env.example - hãy điền API key vào đó.")
+            say(tr("Đã tạo backend/.env từ .env.example - hãy điền API key vào đó."))
         return
     if env.exists() and example.exists():
         add_missing_env_keys(env, example)
@@ -146,7 +177,8 @@ def add_missing_env_keys(env: Path, example: Path) -> None:
     sep = "" if current.endswith("\n") else "\n"
     with env.open("a", encoding="utf-8") as f:
         f.write(sep + "\n# ===== Thêm tự động khi cập nhật ResearchBook =====\n" + "\n".join(blocks) + "\n")
-    say(f"Đã thêm cấu hình mới vào {'tệp cấu hình' if HOME else 'backend/.env'}: " + ", ".join(added))
+    say(tr("Đã thêm cấu hình mới vào {where}: {keys}", where=tr("tệp cấu hình") if HOME else "backend/.env",
+           keys=", ".join(added)))
 
 
 def ensure_venv() -> None:
@@ -154,9 +186,9 @@ def ensure_venv() -> None:
     ở Cài đặt → Bộ cài (backend/app/services/addons.py)."""
     if not VENV_PY.exists():
         if UV:
-            run([UV, "venv", str(VENV), "--python", sys.executable, "--quiet"], ROOT, "Tạo môi trường Python")
+            run([UV, "venv", str(VENV), "--python", sys.executable, "--quiet"], ROOT, tr("Tạo môi trường Python"), "venv")
         else:
-            run([sys.executable, "-m", "venv", str(VENV)], ROOT, "Tạo môi trường Python (.venv)")
+            run([sys.executable, "-m", "venv", str(VENV)], ROOT, tr("Tạo môi trường Python (.venv)"), "venv")
     req = BACKEND / "requirements.txt"
     marker = VENV / ".requirements.sha256"
     digest = sha256_of(req)
@@ -165,7 +197,7 @@ def ensure_venv() -> None:
             cmd = [UV, "pip", "install", "--python", str(VENV_PY), "-r", str(req)]
         else:
             cmd = [str(VENV_PY), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(req)]
-        run(cmd, BACKEND, "Cài thư viện Python")
+        run(cmd, BACKEND, tr("Cài thư viện Python"), "venv")
         marker.write_text(digest)
 
 
@@ -182,7 +214,7 @@ def ensure_node_modules(npm: str) -> None:
     digest = sha256_of(pkg, lock)
     if not marker.exists() or marker.read_text().strip() != digest:
         cmd = [npm, "ci" if lock.exists() else "install", "--no-audit", "--no-fund"]
-        run(cmd, FRONTEND, "Cài thư viện frontend (npm)")
+        run(cmd, FRONTEND, tr("Cài thư viện frontend (npm)"))
         marker.write_text(sha256_of(pkg, lock))
 
 
@@ -264,7 +296,7 @@ def open_when_ready(health_url: str, open_url: str, timeout: float = 60) -> None
             try:
                 with urllib.request.urlopen(health_url, timeout=2) as r:
                     if r.status == 200:
-                        say(f"Sẵn sàng: {open_url}")
+                        say(tr("Sẵn sàng: {url}", url=open_url))
                         webbrowser.open(open_url)
                         return
             except Exception:
@@ -274,20 +306,20 @@ def open_when_ready(health_url: str, open_url: str, timeout: float = 60) -> None
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Khởi động ResearchBook")
-    ap.add_argument("--dev", action="store_true", help="chế độ phát triển (hot reload)")
-    ap.add_argument("--no-browser", action="store_true", help="không tự mở trình duyệt")
-    ap.add_argument("--rebuild", action="store_true", help="luôn build lại frontend")
-    ap.add_argument("--setup-only", action="store_true", help="chỉ cài đặt/build rồi thoát")
-    ap.add_argument("--home", help="thư mục dữ liệu (bản cài bằng npm)")
+    ap = argparse.ArgumentParser(description=tr("Khởi động ResearchBook"))
+    ap.add_argument("--dev", action="store_true", help=tr("chế độ phát triển (hot reload)"))
+    ap.add_argument("--no-browser", action="store_true", help=tr("không tự mở trình duyệt"))
+    ap.add_argument("--rebuild", action="store_true", help=tr("luôn build lại frontend"))
+    ap.add_argument("--setup-only", action="store_true", help=tr("chỉ cài đặt/build rồi thoát"))
+    ap.add_argument("--home", help=tr("thư mục dữ liệu (bản cài bằng npm)"))
     ap.add_argument("--restarted", action="store_true", help=argparse.SUPPRESS)  # chạy lại sau "Cập nhật"
     args = ap.parse_args()
 
     if sys.version_info < (3, 10):
-        fail(f"Cần Python 3.10 trở lên (đang dùng {sys.version.split()[0]}).")
+        fail(tr("Cần Python 3.10 trở lên (đang dùng {version}).", version=sys.version.split()[0]))
     configure(args.home or os.environ.get("RESEARCHBOOK_HOME"))
     if HOME is not None and args.dev:
-        fail("Chế độ phát triển chỉ chạy từ thư mục mã nguồn (dev.bat).")
+        fail(tr("Chế độ phát triển chỉ chạy từ thư mục mã nguồn (dev.bat)."))
 
     ensure_env_file()
     ensure_venv()
@@ -296,18 +328,18 @@ def main() -> None:
     dist_ok = (FRONTEND / "dist" / "index.html").exists()
     if HOME is not None:
         if not dist_ok:
-            fail("Thiếu giao diện đã build (frontend/dist). Hãy cài lại: npm i -g researchbook")
+            fail(tr("Thiếu giao diện đã build (frontend/dist). Hãy cài lại: npm i -g researchbook"))
     elif npm:
         ensure_node_modules(npm)
         if not args.dev and (args.rebuild or frontend_needs_build()):
-            run([npm, "run", "build"], FRONTEND, "Build giao diện (frontend)")
+            run([npm, "run", "build"], FRONTEND, tr("Build giao diện (frontend)"))
     elif args.dev or not dist_ok:
-        fail("Không tìm thấy npm. Hãy cài Node.js (https://nodejs.org) rồi chạy lại.")
+        fail(tr("Không tìm thấy npm. Hãy cài Node.js (https://nodejs.org) rồi chạy lại."))
     else:
-        say("Không tìm thấy npm - dùng bản giao diện đã build sẵn.")
+        say(tr("Không tìm thấy npm - dùng bản giao diện đã build sẵn."))
 
     if args.setup_only:
-        say("Cài đặt xong.")
+        say(tr("Cài đặt xong."))
         return
 
     # Giống backend (python-dotenv không ghi đè): biến môi trường của hệ thống được ưu tiên hơn .env.
@@ -323,10 +355,11 @@ def main() -> None:
         # Bản npm: dùng cổng trống kế tiếp (rsbook đã kiểm tra trước rằng ResearchBook chưa chạy ở cửa sổ khác).
         port = next((p for p in range(port + 1, port + PORT_TRIES + 1) if port_free(host, p)), port)
     if not port_free(host, port):
-        fail(f"Cổng {port} đang được dùng (có thể ResearchBook đang chạy ở cửa sổ khác). "
-             f"Đóng chương trình đó hoặc đổi PORT trong {'tệp cấu hình' if HOME else 'backend/.env'}.")
+        fail(tr("Cổng {port} đang được dùng (có thể ResearchBook đang chạy ở cửa sổ khác). "
+                "Đóng chương trình đó hoặc đổi PORT trong {where}.",
+                port=port, where=tr("tệp cấu hình") if HOME else "backend/.env"))
     if args.dev and not port_free("127.0.0.1", DEV_PORT):
-        fail(f"Cổng {DEV_PORT} (Vite) đang được dùng.")
+        fail(tr("Cổng {port} (Vite) đang được dùng.", port=DEV_PORT))
 
     # Tệp lệnh cho nút "Tắt" / "Cập nhật" trên giao diện (xem backend/app/services/system.py).
     fd, control_name = tempfile.mkstemp(prefix="researchbook-control-", suffix=".txt")
@@ -347,7 +380,7 @@ def main() -> None:
     browse_host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
     api = f"http://{browse_host}:{port}"
     url = f"http://127.0.0.1:{DEV_PORT}" if args.dev else api
-    say(f"Đang khởi động tại {url}  (nhấn Ctrl+C để dừng)")
+    say(tr("Đang khởi động tại {url}  (nhấn Ctrl+C để dừng)", url=url), "ready")
     write_run_info(port, url, control)
     # Sau "Cập nhật", tab cũ của trình duyệt tự tải lại khi bản mới chạy: không mở thêm tab.
     if not args.no_browser and not args.restarted:
@@ -365,11 +398,11 @@ def main() -> None:
         pass
     finally:
         if action == "shutdown":
-            say("Đã nhận lệnh tắt từ giao diện. Đang dừng...")
+            say(tr("Đã nhận lệnh tắt từ giao diện. Đang dừng..."))
         elif action == "restart":
-            say("Đang tắt bản cũ để cập nhật...")
+            say(tr("Đang tắt bản cũ để cập nhật..."))
         else:
-            say("Đang dừng...")
+            say(tr("Đang dừng..."))
         if action:
             # Máy chủ đang tự tắt êm (đóng kết nối, dừng xử lý nền): cho nó vài giây.
             for p in procs:
@@ -395,17 +428,205 @@ def main() -> None:
         clear_run_info()
     codes = [p.returncode for p in procs]
     if action == "restart":
-        say("Đang khởi động bản mới...")
+        say(tr("Đang khởi động bản mới..."))
         sys.exit(RESTART_CODE)
     if action == "update":
-        say("Đang tải bản mới...")
+        say(tr("Đang tải bản mới..."))
         sys.exit(UPDATE_CODE)
     if action == "shutdown":
-        say("Đã tắt ResearchBook. Hẹn gặp lại!")
+        say(tr("Đã tắt ResearchBook. Hẹn gặp lại!"))
         return
     if any(c not in (0, None, 1, 3221225786, -2) for c in codes):
         # 3221225786 = 0xC000013A: tiến trình bị dừng bởi Ctrl+C trên Windows
-        say(f"Một tiến trình đã thoát với mã lỗi {codes}.")
+        say(tr("Một tiến trình đã thoát với mã lỗi {codes}.", codes=codes))
+
+
+# Bản dịch thông báo của launcher: { "câu tiếng Việt": { en, fr, zh, es } } - văn phong theo docs/i18n.md.
+# Thêm câu mới: viết tr("câu tiếng Việt") rồi thêm một mục ở đây (thiếu thì hiện tiếng Việt, không hỏng).
+MESSAGES: dict[str, dict[str, str]] = {
+    "LỖI: {msg}": {"en": "ERROR: {msg}", "fr": "ERREUR : {msg}", "zh": "错误：{msg}", "es": "ERROR: {msg}"},
+    "{what} thất bại (mã lỗi {code}).": {
+        "en": "{what} failed (exit code {code}).",
+        "fr": "Échec de l'étape « {what} » (code {code}).",
+        "zh": "{what}失败（错误码 {code}）。",
+        "es": "Error en el paso «{what}» (código {code}).",
+    },
+    "Không tìm thấy lệnh: {cmd}": {
+        "en": "Command not found: {cmd}",
+        "fr": "Commande introuvable : {cmd}",
+        "zh": "找不到命令：{cmd}",
+        "es": "No se encontró el comando: {cmd}",
+    },
+    "Đã tạo backend/.env từ .env.example - hãy điền API key vào đó.": {
+        "en": "Created backend/.env from .env.example - add your API keys there.",
+        "fr": "backend/.env a été créé à partir de .env.example : ajoutez-y vos clés API.",
+        "zh": "已根据 .env.example 创建 backend/.env，请在其中填写 API 密钥。",
+        "es": "Se creó backend/.env a partir de .env.example: añade ahí tus claves API.",
+    },
+    "Đã thêm cấu hình mới vào {where}: {keys}": {
+        "en": "Added new settings to {where}: {keys}",
+        "fr": "Nouveaux réglages ajoutés ({where}) : {keys}",
+        "zh": "已添加新配置（{where}）：{keys}",
+        "es": "Se añadieron ajustes nuevos ({where}): {keys}",
+    },
+    "tệp cấu hình": {"en": "the config file", "fr": "fichier de configuration", "zh": "配置文件",
+                     "es": "archivo de configuración"},
+    "Tạo môi trường Python": {
+        "en": "Creating the Python environment",
+        "fr": "Création de l'environnement Python",
+        "zh": "创建 Python 环境",
+        "es": "Creando el entorno de Python",
+    },
+    "Tạo môi trường Python (.venv)": {
+        "en": "Creating the Python environment (.venv)",
+        "fr": "Création de l'environnement Python (.venv)",
+        "zh": "创建 Python 环境（.venv）",
+        "es": "Creando el entorno de Python (.venv)",
+    },
+    "Cài thư viện Python": {
+        "en": "Installing Python libraries",
+        "fr": "Installation des bibliothèques Python",
+        "zh": "安装 Python 依赖库",
+        "es": "Instalando las bibliotecas de Python",
+    },
+    "Cài thư viện frontend (npm)": {
+        "en": "Installing frontend libraries (npm)",
+        "fr": "Installation des bibliothèques du frontend (npm)",
+        "zh": "安装前端依赖库（npm）",
+        "es": "Instalando las bibliotecas del frontend (npm)",
+    },
+    "Build giao diện (frontend)": {
+        "en": "Building the interface (frontend)",
+        "fr": "Compilation de l'interface (frontend)",
+        "zh": "构建界面（frontend）",
+        "es": "Compilando la interfaz (frontend)",
+    },
+    "Sẵn sàng: {url}": {"en": "Ready: {url}", "fr": "Prêt : {url}", "zh": "已就绪：{url}", "es": "Listo: {url}"},
+    "Khởi động ResearchBook": {
+        "en": "Start ResearchBook", "fr": "Lancer ResearchBook", "zh": "启动 ResearchBook", "es": "Iniciar ResearchBook",
+    },
+    "chế độ phát triển (hot reload)": {
+        "en": "development mode (hot reload)",
+        "fr": "mode développement (rechargement à chaud)",
+        "zh": "开发模式（热重载）",
+        "es": "modo de desarrollo (recarga en caliente)",
+    },
+    "không tự mở trình duyệt": {
+        "en": "don't open the browser",
+        "fr": "ne pas ouvrir le navigateur",
+        "zh": "不自动打开浏览器",
+        "es": "no abrir el navegador",
+    },
+    "luôn build lại frontend": {
+        "en": "always rebuild the frontend",
+        "fr": "toujours recompiler le frontend",
+        "zh": "始终重新构建前端",
+        "es": "recompilar siempre el frontend",
+    },
+    "chỉ cài đặt/build rồi thoát": {
+        "en": "only install/build, then exit",
+        "fr": "installer/compiler uniquement, puis quitter",
+        "zh": "只安装/构建，然后退出",
+        "es": "solo instalar/compilar y salir",
+    },
+    "thư mục dữ liệu (bản cài bằng npm)": {
+        "en": "data folder (npm install)",
+        "fr": "dossier de données (installation npm)",
+        "zh": "数据文件夹（npm 安装版）",
+        "es": "carpeta de datos (instalación con npm)",
+    },
+    "Cần Python 3.10 trở lên (đang dùng {version}).": {
+        "en": "Python 3.10 or later is required (you have {version}).",
+        "fr": "Python 3.10 ou une version plus récente est requis (version actuelle : {version}).",
+        "zh": "需要 Python 3.10 或更高版本（当前为 {version}）。",
+        "es": "Se necesita Python 3.10 o posterior (tienes {version}).",
+    },
+    "Chế độ phát triển chỉ chạy từ thư mục mã nguồn (dev.bat).": {
+        "en": "Development mode only runs from the source folder (dev.bat).",
+        "fr": "Le mode développement ne fonctionne que depuis le dossier source (dev.bat).",
+        "zh": "开发模式只能在源代码文件夹中运行（dev.bat）。",
+        "es": "El modo de desarrollo solo funciona desde la carpeta del código fuente (dev.bat).",
+    },
+    "Thiếu giao diện đã build (frontend/dist). Hãy cài lại: npm i -g researchbook": {
+        "en": "The built interface is missing (frontend/dist). Please reinstall: npm i -g researchbook",
+        "fr": "L'interface compilée est introuvable (frontend/dist). Réinstallez : npm i -g researchbook",
+        "zh": "缺少已构建的界面（frontend/dist）。请重新安装：npm i -g researchbook",
+        "es": "Falta la interfaz compilada (frontend/dist). Vuelve a instalar: npm i -g researchbook",
+    },
+    "Không tìm thấy npm. Hãy cài Node.js (https://nodejs.org) rồi chạy lại.": {
+        "en": "npm wasn't found. Install Node.js (https://nodejs.org), then run this again.",
+        "fr": "npm est introuvable. Installez Node.js (https://nodejs.org), puis relancez.",
+        "zh": "找不到 npm。请安装 Node.js（https://nodejs.org）后重新运行。",
+        "es": "No se encontró npm. Instala Node.js (https://nodejs.org) y vuelve a ejecutarlo.",
+    },
+    "Không tìm thấy npm - dùng bản giao diện đã build sẵn.": {
+        "en": "npm wasn't found - using the prebuilt interface.",
+        "fr": "npm est introuvable : utilisation de l'interface déjà compilée.",
+        "zh": "找不到 npm，将使用预先构建好的界面。",
+        "es": "No se encontró npm: se usará la interfaz ya compilada.",
+    },
+    "Cài đặt xong.": {"en": "Setup complete.", "fr": "Installation terminée.", "zh": "安装完成。",
+                      "es": "Instalación completada."},
+    "Cổng {port} đang được dùng (có thể ResearchBook đang chạy ở cửa sổ khác). "
+    "Đóng chương trình đó hoặc đổi PORT trong {where}.": {
+        "en": "Port {port} is in use (ResearchBook may be running in another window). "
+              "Close that program or change PORT in {where}.",
+        "fr": "Le port {port} est déjà utilisé (ResearchBook est peut-être ouvert dans une autre fenêtre). "
+              "Fermez ce programme ou changez PORT ({where}).",
+        "zh": "端口 {port} 已被占用（ResearchBook 可能正在另一个窗口中运行）。请关闭该程序，或修改 PORT（{where}）。",
+        "es": "El puerto {port} está en uso (puede que ResearchBook se esté ejecutando en otra ventana). "
+              "Cierra ese programa o cambia PORT ({where}).",
+    },
+    "Cổng {port} (Vite) đang được dùng.": {
+        "en": "Port {port} (Vite) is in use.",
+        "fr": "Le port {port} (Vite) est déjà utilisé.",
+        "zh": "端口 {port}（Vite）已被占用。",
+        "es": "El puerto {port} (Vite) está en uso.",
+    },
+    "Đang khởi động tại {url}  (nhấn Ctrl+C để dừng)": {
+        "en": "Starting at {url}  (press Ctrl+C to stop)",
+        "fr": "Démarrage sur {url}  (Ctrl+C pour arrêter)",
+        "zh": "正在启动：{url}  （按 Ctrl+C 停止）",
+        "es": "Iniciando en {url}  (pulsa Ctrl+C para detener)",
+    },
+    "Đã nhận lệnh tắt từ giao diện. Đang dừng...": {
+        "en": "Shutdown requested from the interface. Stopping...",
+        "fr": "Arrêt demandé depuis l'interface. Arrêt en cours...",
+        "zh": "已收到界面发出的关闭指令。正在停止...",
+        "es": "Se ha pedido el apagado desde la interfaz. Deteniendo...",
+    },
+    "Đang tắt bản cũ để cập nhật...": {
+        "en": "Shutting down the old version to update...",
+        "fr": "Arrêt de l'ancienne version pour la mise à jour...",
+        "zh": "正在关闭旧版本以便更新...",
+        "es": "Cerrando la versión anterior para actualizar...",
+    },
+    "Đang dừng...": {"en": "Stopping...", "fr": "Arrêt en cours...", "zh": "正在停止...", "es": "Deteniendo..."},
+    "Đang khởi động bản mới...": {
+        "en": "Starting the new version...",
+        "fr": "Démarrage de la nouvelle version...",
+        "zh": "正在启动新版本...",
+        "es": "Iniciando la nueva versión...",
+    },
+    "Đang tải bản mới...": {
+        "en": "Downloading the new version...",
+        "fr": "Téléchargement de la nouvelle version...",
+        "zh": "正在下载新版本...",
+        "es": "Descargando la nueva versión...",
+    },
+    "Đã tắt ResearchBook. Hẹn gặp lại!": {
+        "en": "ResearchBook is off. See you soon!",
+        "fr": "ResearchBook est arrêté. À bientôt !",
+        "zh": "ResearchBook 已关闭。再见！",
+        "es": "ResearchBook se ha apagado. ¡Hasta pronto!",
+    },
+    "Một tiến trình đã thoát với mã lỗi {codes}.": {
+        "en": "A process exited with error code {codes}.",
+        "fr": "Un processus s'est terminé avec le code d'erreur {codes}.",
+        "zh": "有进程以错误码 {codes} 退出。",
+        "es": "Un proceso terminó con el código de error {codes}.",
+    },
+}
 
 
 def _stop_on_sigterm() -> None:

@@ -1,5 +1,6 @@
 import type {
   AddonAction,
+  AnswerLang,
   AddonStatus,
   AIConfig,
   AISettings,
@@ -22,6 +23,7 @@ import type {
   UploadResult,
   BackupInfo,
   AudioOptions,
+  StudioLang,
   SourceFolder,
   Onboarding,
   RemoteSession,
@@ -51,6 +53,7 @@ import type {
   RetrievalMode,
 } from "./types";
 import { LOCKED_EVENT, UNLOCK_HEADER, unlockHeaderValue, withUnlock } from "../lib/unlock";
+import { LANG_HEADER, N, getLang, t } from "../i18n";
 
 /** Mở từ điện thoại mà phiên đăng nhập hết hạn / bị thu hồi: hiện lại màn hình đăng nhập (RemoteLoginGate). */
 export const REMOTE_LOGIN_EVENT = "rb-remote-login";
@@ -63,8 +66,10 @@ export class ApiError extends Error {
   }
 }
 
-export const STALE_SERVER_MESSAGE =
-  "ResearchBook đang chạy bản cũ nên chưa có tính năng này. Hãy tắt rồi mở lại ResearchBook, sau đó tải lại trang.";
+/** Câu gốc (chưa dịch): hiển thị bằng t(STALE_SERVER_MESSAGE). */
+export const STALE_SERVER_MESSAGE = N(
+  "ResearchBook đang chạy bản cũ nên chưa có tính năng này. Hãy tắt rồi mở lại ResearchBook, sau đó tải lại trang.",
+);
 
 /**
  * Giao diện mới gọi API mà máy chủ cũ (chưa khởi động lại sau khi cập nhật) chưa có: FastAPI trả lỗi
@@ -82,6 +87,11 @@ export function unlockHeaders(): Record<string, string> {
   return v ? { [UNLOCK_HEADER]: v } : {};
 }
 
+/** Header chung của mọi request: vé mở khoá (nếu có) + ngôn ngữ giao diện (máy chủ trả thông báo đúng ngôn ngữ). */
+export function apiHeaders(): Record<string, string> {
+  return { ...unlockHeaders(), [LANG_HEADER]: getLang() };
+}
+
 /** Máy chủ trả 423: notebook đang khoá (vé hết hạn / máy chủ vừa khởi động lại) -> hiện màn hình khoá. */
 export function reportLocked(status: number, data: unknown): void {
   if (status === 423 && (data as { locked?: boolean } | null)?.locked) {
@@ -97,15 +107,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: {
         ...(init?.body && !isForm ? { "Content-Type": "application/json" } : {}),
-        ...unlockHeaders(),
+        ...apiHeaders(),
         ...init?.headers,
       },
     });
   } catch {
-    throw new ApiError(0, "Không kết nối được tới ResearchBook. Hãy kiểm tra ResearchBook còn đang mở không.");
+    throw new ApiError(0, t("Không kết nối được tới ResearchBook. Hãy kiểm tra ResearchBook còn đang mở không."));
   }
   if (!res.ok) {
-    let message = `Lỗi ${res.status}`;
+    let message = t("Lỗi {status}", { status: res.status });
     try {
       const data = await res.json();
       if (typeof data?.detail === "string") message = data.detail;
@@ -114,7 +124,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* phản hồi không phải JSON */
     }
-    if (isStaleServerError(res.status, message)) message = STALE_SERVER_MESSAGE;
+    if (isStaleServerError(res.status, message)) message = t(STALE_SERVER_MESSAGE);
     throw new ApiError(res.status, message);
   }
   if (res.status === 204) return undefined as T;
@@ -155,6 +165,11 @@ export const api = {
   getNotebook: (id: string) => request<Notebook>(`/notebooks/${encodeURIComponent(id)}`),
   createNotebook: (body: NotebookCreate) =>
     request<NotebookCreated>("/notebooks", { method: "POST", body: JSON.stringify(body) }),
+  setAnswerLang: (id: string, answer_lang: AnswerLang) =>
+    request<Notebook>(`/notebooks/${encodeURIComponent(id)}/answer-lang`, {
+      method: "PUT",
+      body: JSON.stringify({ answer_lang }),
+    }),
   pinNotebook: (id: string, pinned: boolean) =>
     request<Notebook>(`/notebooks/${encodeURIComponent(id)}/pin`, { method: "PUT", body: JSON.stringify({ pinned }) }),
   updateNotebook: (id: string, body: NotebookUpdate) =>
@@ -385,6 +400,7 @@ export const api = {
     request<Note>(`/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteNote: (id: string) => request<void>(`/notes/${encodeURIComponent(id)}`, { method: "DELETE" }),
   audioOptions: () => request<AudioOptions>("/studio/audio"),
+  studioLang: (notebookId: string) => request<StudioLang>(`/notebooks/${encodeURIComponent(notebookId)}/studio/lang`),
   // <audio> / tải về không gửi được header: vé mở khoá notebook (nếu có) đi theo tham số ?unlock=.
   noteAudioUrl: (id: string, download = false) =>
     withUnlock(`/api/notes/${encodeURIComponent(id)}/audio${download ? "?download=true" : ""}`),

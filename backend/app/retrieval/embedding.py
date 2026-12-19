@@ -42,6 +42,8 @@ import httpx
 
 from ..config import settings
 from ..db import connect
+from ..i18n import N_, tr
+from ..providers.errors import Msg, render
 from . import local_embed
 from .base import Hit, Scope
 from .catalog import (CATALOG, DEFAULT_DIM, DEFAULT_MODELS, LOCAL, PROVIDERS, QUERY_INSTRUCTIONS, find_model,
@@ -86,7 +88,8 @@ KEY_ENV = {p.id: p.key_env for p in PROVIDERS.values()}
 
 
 class EmbeddingError(Exception):
-    """Lỗi khi gọi API embedding. message = câu tiếng Việt hiện được lên giao diện (không chứa key)."""
+    """Lỗi khi gọi API embedding. message = câu hiện được lên giao diện (không chứa key); là Msg để lỗi tạo trong
+    luồng nền (tiếng Việt) được dịch lại lúc trả API (last_error)."""
 
     def __init__(self, message: str, status: int | None = None, retry_after: float | None = None):
         super().__init__(message)
@@ -149,13 +152,14 @@ class Embedder:
         call = {"gemini": self._gemini, "openai": self._openai, "openrouter": self._openrouter,
                 "voyage": self._voyage, "cohere": self._cohere, "jina": self._jina}.get(self.provider)
         if call is None:
-            raise EmbeddingError(f"Chưa hỗ trợ đọc hiểu bằng {self.who}.")
+            raise EmbeddingError(Msg(N_("Chưa hỗ trợ đọc hiểu bằng {who}."), who=self.who))
         own = client is None
         client = client or httpx.Client(timeout=60)
         try:
             vectors, tokens = call(client, texts, query, titles)
         except httpx.HTTPError as exc:
-            raise EmbeddingError(f"Không kết nối được {self.who} ({type(exc).__name__}).") from exc
+            raise EmbeddingError(Msg(N_("Không kết nối được {who} ({error})."), who=self.who,
+                                     error=type(exc).__name__)) from exc
         finally:
             if own:
                 client.close()
@@ -170,28 +174,32 @@ class Embedder:
         groups = [[t[:MAX_CHARS] or " " for t in g] for g in groups]
         call = {"voyage": self._voyage_context, "openrouter": self._openrouter_context}.get(self.provider)
         if call is None or not self.contextual:
-            raise EmbeddingError(f"{self.who} không hỗ trợ đọc theo ngữ cảnh với model này.")
+            raise EmbeddingError(Msg(N_("{who} không hỗ trợ đọc theo ngữ cảnh với model này."), who=self.who))
         own = client is None
         client = client or httpx.Client(timeout=120)
         try:
             out, tokens = call(client, groups)
         except httpx.HTTPError as exc:
-            raise EmbeddingError(f"Không kết nối được {self.who} ({type(exc).__name__}).") from exc
+            raise EmbeddingError(Msg(N_("Không kết nối được {who} ({error})."), who=self.who,
+                                     error=type(exc).__name__)) from exc
         finally:
             if own:
                 client.close()
         if len(out) != len(groups):
-            raise EmbeddingError(f"{self.who} trả về {len(out)} nhóm vector cho {len(groups)} nhóm đoạn.")
+            raise EmbeddingError(Msg(N_("{who} trả về {got} nhóm vector cho {expected} nhóm đoạn."), who=self.who,
+                                     got=len(out), expected=len(groups)))
         if not tokens:
             tokens = sum(len(t) // 4 + 1 for g in groups for t in g)
         return [self._check(vs, len(g)) for vs, g in zip(out, groups)], tokens
 
     def _check(self, vectors: list[list[float]], expected: int) -> list[list[float]]:
         if len(vectors) != expected:
-            raise EmbeddingError(f"{self.who} trả về {len(vectors)} vector cho {expected} đoạn.")
+            raise EmbeddingError(Msg(N_("{who} trả về {got} vector cho {expected} đoạn."), who=self.who,
+                                     got=len(vectors), expected=expected))
         for v in vectors:  # sai số chiều thì không lưu (tìm kiếm sẽ hỏng âm thầm)
             if len(v) != self.dim and not (self.truncate and len(v) > self.dim):
-                raise EmbeddingError(f"{self.who} trả về vector {len(v)} chiều, cần {self.dim} chiều.")
+                raise EmbeddingError(Msg(N_("{who} trả về vector {got} chiều, cần {dim} chiều."), who=self.who,
+                                         got=len(v), dim=self.dim))
         return [_normalize(v, self.dim) for v in vectors]
 
     def _bearer(self) -> dict[str, str]:
@@ -209,7 +217,7 @@ class Embedder:
         try:
             return resp.json()
         except ValueError as exc:
-            raise EmbeddingError(f"{self.who} trả về dữ liệu không đọc được.") from exc
+            raise EmbeddingError(Msg(N_("{who} trả về dữ liệu không đọc được."), who=self.who)) from exc
 
     def _gemini(self, client, texts, query, titles):
         name = f"models/{self.model}"
@@ -281,7 +289,7 @@ class Embedder:
             for d in items:
                 k = d.get("document_index")
                 if not isinstance(k, int) or not 0 <= k < len(groups):
-                    raise EmbeddingError(f"{self.who} trả về vector của nhóm không tồn tại.")
+                    raise EmbeddingError(Msg(N_("{who} trả về vector của nhóm không tồn tại."), who=self.who))
                 out[k].append(d.get("embedding") or [])
         else:
             flat = [d.get("embedding") or [] for d in items]
@@ -319,12 +327,12 @@ def _usage(data: dict, *names: str) -> int:
 
 
 _STATUS_TEXT = {
-    400: "không nhận yêu cầu (HTTP 400) - có thể model đã đổi tên hoặc ngừng",
-    401: "từ chối API key (key sai hoặc đã bị thu hồi)",
-    402: "báo tài khoản hết tiền hoặc cần thêm phương thức thanh toán",
-    403: "không cho key này dùng model đọc hiểu (HTTP 403)",
-    404: "không tìm thấy model đọc hiểu này (HTTP 404)",
-    429: "báo vượt giới hạn tốc độ hoặc hạn mức (HTTP 429)",
+    400: N_("{who} không nhận yêu cầu (HTTP 400) - có thể model đã đổi tên hoặc ngừng."),
+    401: N_("{who} từ chối API key (key sai hoặc đã bị thu hồi)."),
+    402: N_("{who} báo tài khoản hết tiền hoặc cần thêm phương thức thanh toán."),
+    403: N_("{who} không cho key này dùng model đọc hiểu (HTTP 403)."),
+    404: N_("{who} không tìm thấy model đọc hiểu này (HTTP 404)."),
+    429: N_("{who} báo vượt giới hạn tốc độ hoặc hạn mức (HTTP 429)."),
 }
 
 
@@ -333,7 +341,8 @@ def _raise(resp: httpx.Response, who: str) -> None:
         return
     # Không đưa nội dung lỗi gốc (có thể lộ một phần key) lên giao diện; chỉ mã HTTP.
     code = resp.status_code
-    text = _STATUS_TEXT.get(code) or (f"đang lỗi máy chủ (HTTP {code})" if code >= 500 else f"báo lỗi HTTP {code}")
+    text = _STATUS_TEXT.get(code) or (N_("{who} đang lỗi máy chủ (HTTP {code}).") if code >= 500
+                                      else N_("{who} báo lỗi HTTP {code}."))
     retry_after = None
     raw = resp.headers.get("retry-after")
     if raw:
@@ -341,7 +350,7 @@ def _raise(resp: httpx.Response, who: str) -> None:
             retry_after = max(0.0, float(raw))
         except ValueError:
             retry_after = None
-    raise EmbeddingError(f"{who} {text}.", status=code, retry_after=retry_after)
+    raise EmbeddingError(Msg(text, who=who, code=code), status=code, retry_after=retry_after)
 
 
 def _normalize(v: Sequence[float], dim: int = DIM) -> list[float]:
@@ -456,9 +465,10 @@ _sleep = time.sleep   # test thay bằng hàm không chờ
 
 
 def last_error(notebook_id: str) -> str | None:
+    """Lỗi gần nhất của lượt đọc nền (tạo trong luồng nền), dịch theo ngôn ngữ của request đang hỏi."""
     with _lock:
         item = _failures.get(notebook_id)
-    return item[1] if item else None
+    return render(item[1]) if item else None
 
 
 def clear_errors(notebook_id: str | None = None) -> None:
@@ -622,7 +632,7 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                     tokencal.record("embed", embedder.provider,
                                     sum(r["token_estimate"] or 0 for r in rows), tokens)
                 if len(blobs) != len(rows) or not all(blobs):
-                    raise EmbeddingError("số vector trả về không khớp")
+                    raise EmbeddingError(Msg(N_("số vector trả về không khớp")))
                 from ..services.storage import compact_vectors
 
                 half = compact_vectors(conn)
@@ -864,16 +874,16 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
         out["search_label"] = choice.embedder_label(nb.searcher)
     if embedder is None:
         if nb.unavailable:
-            out["message"] = f"{nb.unavailable} AI đang tìm theo từ khoá."
+            out["message"] = tr("{reason} AI đang tìm theo từ khoá.", reason=nb.unavailable)
         elif settings.embedding_provider in ("auto", "local") and not local_embed.packages_available():
-            out["message"] = ("AI đang tìm theo từ khoá vì chưa cài bộ đọc hiểu chạy trên máy. Hãy tắt rồi mở lại "
-                              "ResearchBook để tự cài.")
+            out["message"] = tr("AI đang tìm theo từ khoá vì chưa cài bộ đọc hiểu chạy trên máy. Hãy tắt rồi mở lại "
+                                "ResearchBook để tự cài.")
         return out
     local = isinstance(embedder, LocalEmbedder)
     out["provider"] = embedder.provider
     out["label"] = choice.embedder_label(embedder)
     if nb.unavailable:
-        out["message"] = f"{nb.unavailable} Sổ tay đang dùng {out['label']} thay."
+        out["message"] = tr("{reason} Sổ tay đang dùng {label} thay.", reason=nb.unavailable, label=out["label"])
     if local and not local_embed.model_ready():
         st = local_embed.state()
         out.update(phase="error" if st["phase"] == "error" else "downloading", downloaded=st["downloaded"],
@@ -883,7 +893,7 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     out["phase"] = "ready" if out["embedded"] >= total else "indexing"
     err = last_error(notebook_id) if out["phase"] == "indexing" else None
     if err:
-        out["message"] = f"Chưa đọc tiếp được: {err} Sẽ tự thử lại sau."
+        out["message"] = tr("Chưa đọc tiếp được: {error} Sẽ tự thử lại sau.", error=err)
     return out
 
 

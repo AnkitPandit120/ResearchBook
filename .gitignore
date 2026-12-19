@@ -49,3 +49,6 @@ packages/researchbook-e5-vien/*.tgz
 packages/researchbook-e5-multi/*.onnx
 packages/researchbook-e5-multi/tokenizer.json
 packages/researchbook-e5-multi/*.tgz
+
+# Bản dịch tạm của từng phần (gộp vào locales bằng scripts/i18n_check.py merge)
+i18n-parts/

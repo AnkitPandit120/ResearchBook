@@ -1,6 +1,6 @@
 import { Loader2, Lock } from "lucide-react";
 import type { SourceGate } from "../../api/hooks";
-import { vi } from "../../i18n/vi";
+import { t } from "../../i18n";
 
 /** Thông báo khoá chat/Studio khi chưa có nguồn đang bật nào dùng được. */
 export function SourceGateNotice({
@@ -23,7 +23,7 @@ export function SourceGateNotice({
       className={`flex items-center gap-2 rounded-xl border border-line bg-subtle/60 px-3 py-2 text-xs leading-snug text-fg-2 ${className}`}
     >
       <Icon className={`size-3.5 shrink-0 text-fg-3 ${gate.processing ? "animate-spin" : ""}`} aria-hidden />
-      <span className="min-w-0 flex-1">{gate.reason}</span>
+      <span className="min-w-0 flex-1">{t(gate.reason)}</span>
       {onOpenSources && (
         <button
           type="button"
@@ -32,7 +32,7 @@ export function SourceGateNotice({
             sourcesOpen ? "lg:hidden" : ""
           }`}
         >
-          {vi.sourceGate.open}
+          {t("Mở cột Nguồn")}
         </button>
       )}
     </div>

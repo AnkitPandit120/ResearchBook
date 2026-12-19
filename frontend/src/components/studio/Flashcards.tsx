@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, LayoutList, RotateCcw, Shuffle, SquareStack } from "lucide-react";
 import type { Citation } from "../../api/types";
+import { t } from "../../i18n";
 import { AnswerMarkdown } from "../chat/MessageView";
 import { Button } from "../common/ui";
+import { CARD_SIDES, CARD_SPLIT } from "./markers";
 
 /**
- * Thẻ ghi nhớ (Studio → Thẻ ghi nhớ). Ghi chú có dạng:
+ * Thẻ ghi nhớ (Studio → Thẻ ghi nhớ). Ghi chú có dạng (nhãn theo ngôn ngữ đầu ra - "### Card 1" / "**Question:**" /
+ * "**Answer:**", "### Fiche 1" / "**Réponse :**"...: xem markers.ts):
  *   ### Thẻ 1
  *   **Hỏi:** <mặt trước>
  *   **Đáp:** <mặt sau [số]>
@@ -20,11 +23,11 @@ export interface Flashcard {
 }
 
 export function parseFlashcards(content: string): Flashcard[] {
-  const blocks = content.split(/^#{2,4}\s*Thẻ\s*(\d+)[^\n]*$/im);
+  const blocks = content.replace(/\r\n/g, "\n").split(CARD_SPLIT);
   const cards: Flashcard[] = [];
   for (let i = 1; i < blocks.length; i += 2) {
     const body = blocks[i + 1] ?? "";
-    const m = body.match(/\*\*\s*Hỏi\s*:?\s*\*\*\s*:?\s*([\s\S]*?)\*\*\s*Đáp\s*:?\s*\*\*\s*:?\s*([\s\S]*)/i);
+    const m = body.match(CARD_SIDES);
     if (m && m[1].trim() && m[2].trim()) cards.push({ n: Number(blocks[i]), front: m[1].trim(), back: m[2].trim() });
   }
   return cards;
@@ -72,15 +75,15 @@ export function FlashcardsView({
     return (
       <div>
         <div className="mb-3 flex items-center justify-between">
-          <span className="text-xs text-fg-3">{cards.length} thẻ</span>
+          <span className="text-xs text-fg-3">{t("{n} thẻ", { n: cards.length })}</span>
           <Button size="sm" variant="ghost" onClick={() => setList(false)}>
-            <SquareStack className="size-3.5" /> Học từng thẻ
+            <SquareStack className="size-3.5" /> {t("Học từng thẻ")}
           </Button>
         </div>
         <ol className="space-y-2.5">
           {cards.map((c) => (
             <li key={c.n} className="rounded-xl border border-line bg-surface px-3.5 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-3">Thẻ {c.n}</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-3">{t("Thẻ {num}", { num: c.n })}</div>
               <div className="mt-1 font-medium text-fg">
                 <AnswerMarkdown content={c.front} citations={citations} onCite={onCite} />
               </div>
@@ -107,18 +110,18 @@ export function FlashcardsView({
           setFlipped((f) => !f);
         } else return;
       }}
-      aria-label="Thẻ ghi nhớ: phím cách để lật, mũi tên trái / phải để chuyển thẻ"
+      aria-label={t("Thẻ ghi nhớ: phím cách để lật, mũi tên trái / phải để chuyển thẻ")}
     >
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <span className="text-xs tabular-nums text-fg-3">
-          Thẻ {pos + 1}/{cards.length}
+          {t("Thẻ {num}/{total}", { num: pos + 1, total: cards.length })}
         </span>
         <div className="flex gap-1">
-          <Button size="sm" variant="ghost" onClick={shuffle} title="Trộn thứ tự thẻ">
-            <Shuffle className="size-3.5" /> Trộn
+          <Button size="sm" variant="ghost" onClick={shuffle} title={t("Trộn thứ tự thẻ")}>
+            <Shuffle className="size-3.5" /> {t("Trộn")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setList(true)} title="Xem mọi thẻ dạng danh sách">
-            <LayoutList className="size-3.5" /> Xem tất cả
+          <Button size="sm" variant="ghost" onClick={() => setList(true)} title={t("Xem mọi thẻ dạng danh sách")}>
+            <LayoutList className="size-3.5" /> {t("Xem tất cả")}
           </Button>
         </div>
       </div>
@@ -130,28 +133,28 @@ export function FlashcardsView({
           if ((e.target as HTMLElement).closest("button")) return;
           setFlipped((f) => !f);
         }}
-        aria-label={flipped ? "Mặt sau (bấm để xem mặt trước)" : "Mặt trước (bấm để lật)"}
+        aria-label={flipped ? t("Mặt sau (bấm để xem mặt trước)") : t("Mặt trước (bấm để lật)")}
         className={`flex min-h-56 w-full cursor-pointer select-none flex-col justify-center rounded-2xl border px-5 py-6 text-left transition ${
           flipped ? "border-accent/40 bg-accent-soft/40" : "border-line-strong/70 bg-surface hover:border-accent/50"
         }`}
       >
         <span className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-3">
-          {flipped ? "Đáp" : "Hỏi"}
+          {flipped ? t("Đáp") : t("Hỏi")}
         </span>
         <div className={flipped ? "text-fg" : "font-serif text-[18px] leading-snug text-fg"}>
           <AnswerMarkdown content={flipped ? card.back : card.front} citations={citations} onCite={onCite} />
         </div>
-        {!flipped && <span className="mt-4 text-xs text-fg-3">Bấm thẻ hoặc phím cách để lật</span>}
+        {!flipped && <span className="mt-4 text-xs text-fg-3">{t("Bấm thẻ hoặc phím cách để lật")}</span>}
       </div>
       <div className="mt-3 flex items-center justify-between">
-        <Button size="sm" onClick={() => go(-1)} aria-label="Thẻ trước">
-          <ChevronLeft className="size-4" /> Trước
+        <Button size="sm" onClick={() => go(-1)} aria-label={t("Thẻ trước")}>
+          <ChevronLeft className="size-4" /> {t("Trước")}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setFlipped((f) => !f)}>
-          <RotateCcw className="size-3.5" /> Lật thẻ
+          <RotateCcw className="size-3.5" /> {t("Lật thẻ")}
         </Button>
-        <Button size="sm" variant="primary" onClick={() => go(1)} aria-label="Thẻ sau">
-          Sau <ChevronRight className="size-4" />
+        <Button size="sm" variant="primary" onClick={() => go(1)} aria-label={t("Thẻ sau")}>
+          {t("Sau")} <ChevronRight className="size-4" />
         </Button>
       </div>
     </div>

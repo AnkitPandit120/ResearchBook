@@ -138,7 +138,7 @@ class AnthropicProvider(HTTPProvider):
                 raise self.abort(code, model, detail=f"stream error: {err}")
 
         if not finished:
-            raise self.abort("interrupted", model, detail="luồng kết thúc khi chưa có message_stop")
+            raise self.abort("interrupted", model, detail="luồng kết thúc khi chưa có message_stop")  # i18n-ignore
         if stop_reason == "refusal":
             raise self.abort("refused", model, detail="stop_reason=refusal")
         finish = "length" if stop_reason in ("max_tokens", "model_context_window_exceeded") else "stop"

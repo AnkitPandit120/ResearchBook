@@ -11,6 +11,7 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ..i18n import N_, tr
 from ..providers.base import ChatMessage, _Abort
 from ..providers.model_info import LEVELS
 from ..providers.registry import ModelRegistry, get_registry
@@ -54,27 +55,27 @@ KEY_URLS = {
     "perplexity": "https://www.perplexity.ai/account/api/keys",
     "mistral": "https://console.mistral.ai/api-keys",
 }
-# Lưu ý hiện dưới tên hãng (vùng / loại key dễ nhầm).
+# Lưu ý hiện dưới tên hãng (vùng / loại key dễ nhầm). Dịch lúc trả về (_provider_out).
 PROVIDER_NOTES = {
-    "kimi": "Dùng key tạo ở platform.kimi.ai (bản quốc tế). Key của bản Trung Quốc (platform.kimi.com) không "
-            "dùng được ở đây. Dòng Kimi K3 cần nạp tối thiểu 1 USD.",
-    "qwen": "Dùng key của vùng Singapore (Alibaba Cloud Model Studio quốc tế). Key vùng Bắc Kinh (Trung Quốc) "
-            "không dùng được ở đây.",
-    "zai": "Dùng \"Standard API Key\" của z.ai. Key gói GLM Coding Plan chỉ dành cho công cụ lập trình, không "
-           "dùng được ở đây.",
-    "minimax": "Dùng key trả theo lượng dùng (pay-as-you-go) của platform.minimax.io. Key gói M Plan và key bản "
-               "Trung Quốc không dùng được ở đây.",
-    "meta": "Meta Model API (dev.meta.ai) cần thêm phương thức thanh toán và chưa mở ở một số nước. Muse luôn "
-            "suy luận nhưng Meta không gửi nội dung phần suy luận về.",
-    "commandcode": "Cổng API của Command Code: một key gọi model của nhiều hãng (GPT, Gemini, DeepSeek, Kimi...). "
-                   "Cần gói Provider, Pro, GOAT trở lên hoặc nạp tín dụng; gói Go không dùng API được. Model Claude "
-                   "của Command Code chỉ có ở API kiểu Anthropic nên không có trong danh sách này.",
-    "mai": "Model MAI chạy trên Microsoft Foundry (cần tài khoản Azure): deploy model trong Foundry rồi dán API key "
-           "và endpoint của resource. Tên model phải trùng tên deployment bạn đặt (mặc định là tên model, vd. "
-           "MAI-Code-2-Flash); đặt tên khác thì thêm bằng \"Thêm model tuỳ chỉnh\".",
-    "perplexity": "Dùng Orchestrator API của Perplexity: một key gọi model của nhiều hãng, KHÔNG tìm web (AI chỉ "
-                  "trả lời từ nguồn của bạn). Model OpenAI và Claude cần hạng Tier 1 (nạp tích luỹ từ 50 USD).",
-    "mistral": "Mistral 5 Flash và Nano đang ở bản xem trước, luôn suy luận.",
+    "kimi": N_("Dùng key tạo ở platform.kimi.ai (bản quốc tế). Key của bản Trung Quốc (platform.kimi.com) không "
+               "dùng được ở đây. Dòng Kimi K3 cần nạp tối thiểu 1 USD."),
+    "qwen": N_("Dùng key của vùng Singapore (Alibaba Cloud Model Studio quốc tế). Key vùng Bắc Kinh (Trung Quốc) "
+               "không dùng được ở đây."),
+    "zai": N_("Dùng \"Standard API Key\" của z.ai. Key gói GLM Coding Plan chỉ dành cho công cụ lập trình, không "
+              "dùng được ở đây."),
+    "minimax": N_("Dùng key trả theo lượng dùng (pay-as-you-go) của platform.minimax.io. Key gói M Plan và key bản "
+                  "Trung Quốc không dùng được ở đây."),
+    "meta": N_("Meta Model API (dev.meta.ai) cần thêm phương thức thanh toán và chưa mở ở một số nước. Muse luôn "
+               "suy luận nhưng Meta không gửi nội dung phần suy luận về."),
+    "commandcode": N_("Cổng API của Command Code: một key gọi model của nhiều hãng (GPT, Gemini, DeepSeek, Kimi...). "
+                      "Cần gói Provider, Pro, GOAT trở lên hoặc nạp tín dụng; gói Go không dùng API được. Model "
+                      "Claude của Command Code chỉ có ở API kiểu Anthropic nên không có trong danh sách này."),
+    "mai": N_("Model MAI chạy trên Microsoft Foundry (cần tài khoản Azure): deploy model trong Foundry rồi dán API "
+              "key và endpoint của resource. Tên model phải trùng tên deployment bạn đặt (mặc định là tên model, vd. "
+              "MAI-Code-2-Flash); đặt tên khác thì thêm bằng \"Thêm model tuỳ chỉnh\"."),
+    "perplexity": N_("Dùng Orchestrator API của Perplexity: một key gọi model của nhiều hãng, KHÔNG tìm web (AI chỉ "
+                     "trả lời từ nguồn của bạn). Model OpenAI và Claude cần hạng Tier 1 (nạp tích luỹ từ 50 USD)."),
+    "mistral": N_("Mistral 5 Flash và Nano đang ở bản xem trước, luôn suy luận."),
 }
 VERIFY_TIMEOUT = 20
 
@@ -101,7 +102,7 @@ def _provider_out(registry: ModelRegistry, pid: str) -> ProviderSettingsOut:
         endpoint=(getattr(p, "endpoint", "") or None) if endpoint_env else None,
         endpoint_from_system=bool(endpoint_env) and keystore.is_system(endpoint_env),
         enabled=registry.is_enabled(pid),
-        note=note,
+        note=tr(note) if note else None,
         key_url=KEY_URLS.get(pid),
         selected_model=rep.id if rep else None,
         selected_models=[m.id for m in registry.picked(pid, models)],
@@ -117,7 +118,7 @@ def _all_provider_ids(registry: ModelRegistry) -> list[str]:
 def _provider_or_404(registry: ModelRegistry, pid: str):
     registry.all_models()  # có thể là nhà cung cấp tuỳ chỉnh vừa thêm
     if pid not in registry.providers:
-        raise HTTPException(404, "Không có nhà cung cấp này")
+        raise HTTPException(404, tr("Không có nhà cung cấp này"))
     return registry.provider(pid)
 
 
@@ -142,8 +143,8 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
     except keystore.KeyError_ as exc:
         raise HTTPException(422, str(exc)) from exc
     if keystore.is_system(provider.key_env):
-        raise HTTPException(409, f"Key của {provider.label} được đặt sẵn trong cài đặt của Windows nên không sửa "
-                                 "ở đây được.")
+        raise HTTPException(409, tr("Key của {provider} được đặt sẵn trong cài đặt của Windows nên không sửa "
+                                    "ở đây được.", provider=provider.label))
 
     verified = False
     check = getattr(provider, "key_check_request", None)
@@ -160,10 +161,10 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
         except _Abort as exc:
             if exc.err.code in ("auth", "permission"):
                 return KeyResult(ok=False, verified=True,
-                                 message=f"{provider.label} từ chối key này (key sai, đã bị thu hồi hoặc bị khoá). "
-                                         "Key chưa được lưu.")
+                                 message=tr("{provider} từ chối key này (key sai, đã bị thu hồi hoặc bị khoá). "
+                                            "Key chưa được lưu.", provider=provider.label))
             if exc.err.code not in ("connection", "timeout", "server", "overloaded", "rate_limit", "quota"):
-                return KeyResult(ok=False, verified=True, message=f"{exc.err.message} Key chưa được lưu.")
+                return KeyResult(ok=False, verified=True, message=exc.err.message + " " + tr("Key chưa được lưu."))
             # Mất mạng / hãng quá tải / hết tiền: key có thể vẫn đúng -> vẫn lưu, báo rõ.
         except asyncio.TimeoutError:
             pass
@@ -171,19 +172,20 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
     try:
         keystore.write(provider.key_env, key)
     except (keystore.KeyError_, OSError) as exc:
-        raise HTTPException(500, "Không lưu được key trên máy này. Hãy thử lại.") from exc
+        raise HTTPException(500, tr("Không lưu được key trên máy này. Hãy thử lại.")) from exc
     await registry.set_key(provider_id, key)
     if provider_id in _EMBED_SHARED:
         _restart_embedding()
     if verified:
-        message = f"Đã lưu key của {provider.label} (đã kiểm tra: key hợp lệ)."
+        message = tr("Đã lưu key của {provider} (đã kiểm tra: key hợp lệ).", provider=provider.label)
     elif getattr(provider, "endpoint_env", None) and not provider.available:
-        message = f"Đã lưu key của {provider.label}. Hãy dán thêm endpoint bên dưới để dùng được model."
+        message = tr("Đã lưu key của {provider}. Hãy dán thêm endpoint bên dưới để dùng được model.",
+                     provider=provider.label)
     elif not body.verify or not checkable:
-        message = f"Đã lưu key của {provider.label} (chưa kiểm tra). Bấm \"Chạy thử\" để kiểm tra."
+        message = tr('Đã lưu key của {provider} (chưa kiểm tra). Bấm "Chạy thử" để kiểm tra.', provider=provider.label)
     else:
-        message = (f"Đã lưu key của {provider.label}, nhưng chưa kiểm tra được với {provider.label} "
-                   "(mất mạng hoặc hãng đang bận). Bấm \"Chạy thử\" để thử lại.")
+        message = tr('Đã lưu key của {provider}, nhưng chưa kiểm tra được với {provider} '
+                     '(mất mạng hoặc hãng đang bận). Bấm "Chạy thử" để thử lại.', provider=provider.label)
     return KeyResult(ok=True, verified=verified, message=message, provider=_provider_out(registry, provider_id))
 
 
@@ -191,14 +193,14 @@ async def set_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = D
 async def delete_key(provider_id: str, registry: ModelRegistry = Depends(get_registry)):
     provider = _provider_or_404(registry, provider_id)
     if keystore.is_system(provider.key_env):
-        raise HTTPException(409, f"Key của {provider.label} được đặt sẵn trong cài đặt của Windows nên không xoá "
-                                 "ở đây được.")
+        raise HTTPException(409, tr("Key của {provider} được đặt sẵn trong cài đặt của Windows nên không xoá "
+                                    "ở đây được.", provider=provider.label))
     try:
         keystore.write(provider.key_env, None)
     except (keystore.KeyError_, OSError) as exc:
-        raise HTTPException(500, "Không lưu được key trên máy này. Hãy thử lại.") from exc
+        raise HTTPException(500, tr("Không lưu được key trên máy này. Hãy thử lại.")) from exc
     await registry.set_key(provider_id, None)
-    return KeyResult(ok=True, verified=False, message=f"Đã xoá key của {provider.label}.",
+    return KeyResult(ok=True, verified=False, message=tr("Đã xoá key của {provider}.", provider=provider.label),
                      provider=_provider_out(registry, provider_id))
 
 
@@ -213,28 +215,29 @@ async def set_endpoint(provider_id: str, body: EndpointUpdate, registry: ModelRe
     provider = _provider_or_404(registry, provider_id)
     env = getattr(provider, "endpoint_env", None)
     if not env:
-        raise HTTPException(404, f"{provider.label} không cần endpoint riêng.")
+        raise HTTPException(404, tr("{provider} không cần endpoint riêng.", provider=provider.label))
     if keystore.is_system(env):
-        raise HTTPException(409, f"Endpoint của {provider.label} được đặt sẵn trong cài đặt của Windows nên không "
-                                 "sửa ở đây được.")
+        raise HTTPException(409, tr("Endpoint của {provider} được đặt sẵn trong cài đặt của Windows nên không "
+                                    "sửa ở đây được.", provider=provider.label))
     from ..providers.openai_compat import mai_endpoint
 
     raw = body.endpoint.strip()
     clean = mai_endpoint(raw) if raw else ""
     if raw and not clean:
-        raise HTTPException(422, "Endpoint phải là địa chỉ https, ví dụ https://ten-resource.services.ai.azure.com")
+        raise HTTPException(422, tr("Endpoint phải là địa chỉ https, ví dụ https://ten-resource.services.ai.azure.com"))
     try:
         keystore.write(env, clean or None)
     except (keystore.KeyError_, OSError) as exc:
-        raise HTTPException(500, "Không lưu được endpoint trên máy này. Hãy thử lại.") from exc
+        raise HTTPException(500, tr("Không lưu được endpoint trên máy này. Hãy thử lại.")) from exc
     await provider.aclose()
     provider.set_endpoint(clean)  # type: ignore[attr-defined]
     if not clean:
-        message = f"Đã xoá endpoint của {provider.label}."
+        message = tr("Đã xoá endpoint của {provider}.", provider=provider.label)
     elif provider.api_key:
-        message = f"Đã lưu endpoint của {provider.label}. Bấm \"Chạy thử\" cạnh một model để kiểm tra key và tên deployment."
+        message = tr('Đã lưu endpoint của {provider}. Bấm "Chạy thử" cạnh một model để kiểm tra key và tên '
+                     'deployment.', provider=provider.label)
     else:
-        message = f"Đã lưu endpoint của {provider.label}. Hãy dán thêm API key ở trên."
+        message = tr("Đã lưu endpoint của {provider}. Hãy dán thêm API key ở trên.", provider=provider.label)
     return KeyResult(ok=True, verified=False, message=message, provider=_provider_out(registry, provider_id))
 
 
@@ -272,7 +275,7 @@ def set_provider_enabled(provider_id: str, body: ProviderEnabledUpdate, registry
 def select_model(provider_id: str, body: SelectedModelUpdate, registry: ModelRegistry = Depends(get_registry)):
     _provider_or_404(registry, provider_id)
     if body.model_id and not any(m.id == body.model_id for m in registry.provider_models(provider_id)):
-        raise HTTPException(404, "Không có model này trong danh sách của nhà cung cấp.")
+        raise HTTPException(404, tr("Không có model này trong danh sách của nhà cung cấp."))
     ai_config.set_selected(provider_id, body.model_id)
     return _provider_out(registry, provider_id)
 
@@ -283,14 +286,14 @@ def pick_model(provider_id: str, body: PickedModelUpdate, registry: ModelRegistr
     _provider_or_404(registry, provider_id)
     models = registry.provider_models(provider_id)
     if not any(m.id == body.model_id for m in models):
-        raise HTTPException(404, "Không có model này trong danh sách của nhà cung cấp.")
+        raise HTTPException(404, tr("Không có model này trong danh sách của nhà cung cấp."))
     current = [m.id for m in registry.picked(provider_id, models)]
     if body.picked:
         new = current + [body.model_id]
     else:
         new = [x for x in current if x != body.model_id]
         if not new:
-            raise HTTPException(409, "Cần giữ ít nhất một model cho nhà cung cấp này.")
+            raise HTTPException(409, tr("Cần giữ ít nhất một model cho nhà cung cấp này."))
     ai_config.set_picked(provider_id, new)
     return _provider_out(registry, provider_id)
 
@@ -304,14 +307,16 @@ async def add_custom_model(provider_id: str, body: CustomModelCreate, registry: 
     provider = _provider_or_404(registry, provider_id)
     name = body.model.strip()
     if not name or any(c.isspace() for c in name):
-        raise HTTPException(422, "Tên model không được có dấu cách.")
+        raise HTTPException(422, tr("Tên model không được có dấu cách."))
     if any(m.model == name for m in registry.provider_models(provider_id)):
-        raise HTTPException(409, f'Model "{name}" đã có trong danh sách của {provider.label}.')
+        raise HTTPException(409, tr('Model "{model}" đã có trong danh sách của {provider}.', model=name,
+                                    provider=provider.label))
     if body.reasoning_levels is not None and any(lv not in LEVELS for lv in body.reasoning_levels):
-        raise HTTPException(422, "Mức suy luận chỉ gồm off, low, medium, high.")
+        raise HTTPException(422, tr("Mức suy luận chỉ gồm off, low, medium, high."))
     custom_gateway = registry.is_custom_provider(provider_id)
     if not provider.available and custom_gateway:
-        raise HTTPException(409, f"Hãy nhập API key của {provider.label} trước để chạy thử model.")
+        raise HTTPException(409, tr("Hãy nhập API key của {provider} trước để chạy thử model.",
+                                    provider=provider.label))
 
     unchecked = False
     if not provider.available:
@@ -323,20 +328,23 @@ async def add_custom_model(provider_id: str, body: CustomModelCreate, registry: 
         # Cổng bên thứ 3: không phải cổng nào cũng liệt kê model -> chạy thử thật một câu ngắn.
         ok, message = await _try_model(provider, name)
         if not ok:
-            raise HTTPException(422, f'Chạy thử model "{name}" không được: {message}')
+            raise HTTPException(422, tr('Chạy thử model "{model}" không được: {error}', model=name, error=message))
         info = {"model": name, "label": name, "supports_reasoning": False}
     else:
         try:
             info = await asyncio.wait_for(provider.lookup_model(name), 30)
         except _Abort as exc:
-            raise HTTPException(502, f"Không kiểm tra được tên model: {exc.err.message}") from exc
+            raise HTTPException(502, tr("Không kiểm tra được tên model: {error}", error=exc.err.message)) from exc
         except asyncio.TimeoutError as exc:
-            raise HTTPException(504, f"{provider.label} phản hồi quá lâu, chưa kiểm tra được tên model.") from exc
+            raise HTTPException(504, tr("{provider} phản hồi quá lâu, chưa kiểm tra được tên model.",
+                                       provider=provider.label)) from exc
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(502, f"Không lấy được danh sách model từ {provider.label}. Hãy thử lại sau.") from exc
+            raise HTTPException(502, tr("Không lấy được danh sách model từ {provider}. Hãy thử lại sau.",
+                                       provider=provider.label)) from exc
         if info is None:
-            raise HTTPException(404, f'{provider.label} không có model "{name}". Hãy kiểm tra lại đúng tên '
-                                     "(phân biệt chữ hoa/thường, gạch nối, dấu chấm).")
+            raise HTTPException(404, tr('{provider} không có model "{model}". Hãy kiểm tra lại đúng tên '
+                                        "(phân biệt chữ hoa/thường, gạch nối, dấu chấm).",
+                                        provider=provider.label, model=name))
 
     item = _custom_item(provider_id, name, body, info)
     if unchecked:
@@ -396,7 +404,7 @@ def _custom_item(provider_id: str, name: str, body: CustomModelCreate, info: dic
 def delete_custom_model(provider_id: str, model_name: str, registry: ModelRegistry = Depends(get_registry)):
     _provider_or_404(registry, provider_id)
     if not ai_config.remove_custom(provider_id, model_name):
-        raise HTTPException(404, "Không có model tuỳ chỉnh này.")
+        raise HTTPException(404, tr("Không có model tuỳ chỉnh này."))
     return _provider_out(registry, provider_id)
 
 
@@ -406,7 +414,7 @@ def delete_model(provider_id: str, model_id: str, registry: ModelRegistry = Depe
     _provider_or_404(registry, provider_id)
     model = next((m for m in registry.provider_models(provider_id) if m.id == model_id), None)
     if model is None:
-        raise HTTPException(404, "Không có model này trong danh sách của nhà cung cấp.")
+        raise HTTPException(404, tr("Không có model này trong danh sách của nhà cung cấp."))
     if model.custom:
         ai_config.remove_custom(provider_id, model.model)
     else:
@@ -433,7 +441,8 @@ def _check_base_url(url: str, kind: str) -> str:
     clean = normalize_base_url(url, kind)
     parts = urlsplit(clean)
     if parts.scheme not in ("http", "https") or not parts.netloc:
-        raise HTTPException(422, "Base URL phải bắt đầu bằng http:// hoặc https://, ví dụ https://api.example.com/v1")
+        raise HTTPException(422, tr("Base URL phải bắt đầu bằng http:// hoặc https://, ví dụ "
+                                    "https://api.example.com/v1"))
     return clean
 
 
@@ -443,7 +452,7 @@ async def _try_model(provider, model_name: str) -> tuple[bool, str]:
 
     info = ModelInfo(id=f"{provider.id}:{model_name}", provider=provider.id, model=model_name, label=model_name)
     reply: list[str] = []
-    stream = provider.stream_chat([ChatMessage("user", "Trả lời đúng một từ: OK")],
+    stream = provider.stream_chat([ChatMessage("user", "Trả lời đúng một từ: OK")],  # i18n-ignore (prompt gửi AI)
                                   "Chỉ trả lời 'OK'.", info, None, max_output_tokens=256)
     try:
         async with asyncio.timeout(60):
@@ -453,7 +462,7 @@ async def _try_model(provider, model_name: str) -> tuple[bool, str]:
                 elif ev.type == "error" and ev.error:
                     return False, ev.error.message
     except TimeoutError:
-        return False, "cổng API phản hồi quá lâu (hơn 60 giây)."
+        return False, tr("cổng API phản hồi quá lâu (hơn 60 giây).")
     finally:
         aclose = getattr(stream, "aclose", None)
         if aclose:
@@ -471,23 +480,26 @@ async def _probe(provider, test_model: str | None) -> CustomProviderTestResult:
     except _Abort as exc:
         list_error = exc.err.message
         if exc.err.code in ("auth", "permission"):
-            return CustomProviderTestResult(ok=False, message="Cổng API từ chối key này: key sai, đã hết hạn hoặc bị thu hồi. Hãy kiểm tra lại API key.")
+            return CustomProviderTestResult(ok=False, message=tr("Cổng API từ chối key này: key sai, đã hết hạn hoặc "
+                                                                 "bị thu hồi. Hãy kiểm tra lại API key."))
     except Exception:  # noqa: BLE001 - cổng không có /models: vẫn thử gọi model
-        list_error = "Cổng không cung cấp danh sách model."
+        list_error = tr("Cổng không cung cấp danh sách model.")
     target = (test_model or "").strip() or (models[0] if models else "")
     if not target:
         return CustomProviderTestResult(
             ok=False, models=models,
             message=(f"{list_error} " if list_error else "")
-            + "Hãy nhập tên một model của cổng này (vd. gpt-4o-mini, claude-sonnet-5-5) vào ô \"Model để thử\".",
+            + tr('Hãy nhập tên một model của cổng này (vd. gpt-4o-mini, claude-sonnet-5-5) vào ô "Model để thử".'),
         )
     ok, detail = await _try_model(provider, target)
     if not ok:
         return CustomProviderTestResult(ok=False, models=models, tested_model=target,
-                                        message=f'Gọi model "{target}" không được: {detail}')
-    found = f" Cổng có {len(models)} model." if models else ""
+                                        message=tr('Gọi model "{model}" không được: {error}', model=target,
+                                                   error=detail))
+    found = " " + tr("Cổng có {n} model.", n=len(models)) if models else ""
     return CustomProviderTestResult(ok=True, models=models, tested_model=target,
-                                    message=f'Kết nối được! Model "{target}" trả lời bình thường.{found}')
+                                    message=tr('Kết nối được! Model "{model}" trả lời bình thường.', model=target)
+                                    + found)
 
 
 def _temp_provider(body, registry: ModelRegistry):
@@ -500,9 +512,9 @@ def _temp_provider(body, registry: ModelRegistry):
     if not key and pid in registry.providers:
         key = registry.provider(pid).api_key
     if not key:
-        raise HTTPException(422, "Hãy nhập API key của cổng.")
+        raise HTTPException(422, tr("Hãy nhập API key của cổng."))
     cls = CustomAnthropicProvider if body.kind == "anthropic" else CustomOpenAIProvider
-    p = cls(pid, "Cổng API", key, base, timeout=VERIFY_TIMEOUT + 40)
+    p = cls(pid, tr("Cổng API"), key, base, timeout=VERIFY_TIMEOUT + 40)
     transport = getattr(registry.providers.get(pid), "transport", None) or _TEST_TRANSPORT.get("value")
     if transport is not None:
         p.transport = transport
@@ -527,7 +539,7 @@ async def create_custom_provider(body: CustomProviderIn, registry: ModelRegistry
     from ..providers.custom import key_env_for
 
     if not body.api_key.strip():
-        raise HTTPException(422, "Hãy nhập API key của cổng.")
+        raise HTTPException(422, tr("Hãy nhập API key của cổng."))
     try:
         keystore.validate(body.api_key)
     except keystore.KeyError_ as exc:
@@ -560,7 +572,7 @@ async def update_custom_provider(provider_id: str, body: CustomProviderIn,
     from ..providers.custom import key_env_for
 
     if not registry.is_custom_provider(provider_id):
-        raise HTTPException(404, "Không có nhà cung cấp tuỳ chỉnh này.")
+        raise HTTPException(404, tr("Không có nhà cung cấp tuỳ chỉnh này."))
     if body.api_key.strip():
         try:
             keystore.validate(body.api_key)
@@ -585,7 +597,7 @@ def delete_custom_provider(provider_id: str, registry: ModelRegistry = Depends(g
     from ..providers.custom import key_env_for
 
     if not registry.is_custom_provider(provider_id):
-        raise HTTPException(404, "Không có nhà cung cấp tuỳ chỉnh này.")
+        raise HTTPException(404, tr("Không có nhà cung cấp tuỳ chỉnh này."))
     ai_config.delete_provider(provider_id)
     try:
         keystore.write(key_env_for(provider_id), None)
@@ -598,13 +610,13 @@ async def import_models(provider_id: str, body: ImportModelsIn, registry: ModelR
     """Nhập model từ danh sách của cổng: các model được chọn, hoặc tự chọn tối đa 10 model."""
     provider = _provider_or_404(registry, provider_id)
     if not registry.is_custom_provider(provider_id):
-        raise HTTPException(400, "Chỉ nhập model tự động cho nhà cung cấp tuỳ chỉnh.")
+        raise HTTPException(400, tr("Chỉ nhập model tự động cho nhà cung cấp tuỳ chỉnh."))
     try:
         items = await asyncio.wait_for(provider.list_remote_models(), 30)
     except _Abort as exc:
-        raise HTTPException(502, f"Không lấy được danh sách model: {exc.err.message}") from exc
+        raise HTTPException(502, tr("Không lấy được danh sách model: {error}", error=exc.err.message)) from exc
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(502, "Cổng này không cung cấp danh sách model. Hãy thêm model bằng tên.") from exc
+        raise HTTPException(502, tr("Cổng này không cung cấp danh sách model. Hãy thêm model bằng tên.")) from exc
     remote = {str(m["model"]): m for m in items if m.get("model")}
     have = {m.model for m in registry.provider_models(provider_id)}
     room = ai_config.MAX_CUSTOM_PER_PROVIDER - len(have)
@@ -670,9 +682,9 @@ async def test_model(provider_id: str, body: SelectedModelUpdate, registry: Mode
     model = next((m for m in models if m.id == body.model_id), None) if body.model_id else \
         registry.representative(provider_id, models)
     if model is None:
-        raise HTTPException(404, "Không có model này.")
+        raise HTTPException(404, tr("Không có model này."))
     if not provider.available:
-        raise HTTPException(409, f"Chưa có API key của {provider.label}.")
+        raise HTTPException(409, tr("Chưa có API key của {provider}.", provider=provider.label))
     st = budget.status()
     if st.blocked_for(provider.id):
         raise HTTPException(402, st.message_for(provider.id))
@@ -681,7 +693,7 @@ async def test_model(provider_id: str, body: SelectedModelUpdate, registry: Mode
     reply: list[str] = []
     usage: dict | None = None
     level = model.reasoning_levels[0] if model.reasoning_levels else None
-    stream = provider.stream_chat([ChatMessage("user", "Trả lời đúng một từ: OK")],
+    stream = provider.stream_chat([ChatMessage("user", "Trả lời đúng một từ: OK")],  # i18n-ignore (prompt gửi AI)
                                   "Bạn là trợ lý kiểm tra kết nối. Chỉ trả lời 'OK'.", model, level,  # type: ignore[arg-type]
                                   max_output_tokens=2048)
     try:
@@ -695,7 +707,8 @@ async def test_model(provider_id: str, body: SelectedModelUpdate, registry: Mode
                     return ModelTestResult(ok=False, message=ev.error.message,
                                            elapsed_ms=int((time.monotonic() - started) * 1000))
     except TimeoutError:
-        return ModelTestResult(ok=False, message=f"{provider.label} phản hồi quá lâu (hơn 90 giây).",
+        return ModelTestResult(ok=False, message=tr("{provider} phản hồi quá lâu (hơn 90 giây).",
+                                                    provider=provider.label),
                                elapsed_ms=int((time.monotonic() - started) * 1000))
     finally:
         aclose = getattr(stream, "aclose", None)
@@ -712,5 +725,6 @@ async def test_model(provider_id: str, body: SelectedModelUpdate, registry: Mode
         except Exception:  # noqa: BLE001
             pass
     text = "".join(reply).strip()
-    return ModelTestResult(ok=True, message=f"{model.label} trả lời bình thường.", reply=text[:200] or None,
+    return ModelTestResult(ok=True, message=tr("{model} trả lời bình thường.", model=tr(model.label)),
+                           reply=text[:200] or None,
                            elapsed_ms=int((time.monotonic() - started) * 1000), usage=usage)

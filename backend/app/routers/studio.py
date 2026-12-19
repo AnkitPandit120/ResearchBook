@@ -9,12 +9,14 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import get_db
+from ..i18n import tr
 from ..providers.registry import ModelError, ModelRegistry, get_registry
 from ..services import budget
+from ..services.langdetect import detect, notebook_answer_lang, notebook_doc_lang
 from ..providers.model_info import LEVELS, ModelInfo
 from ..studio import audio as audio_mod
-from ..studio.prompts import (FLASH_DEFAULT, FLASH_MAX, FLASH_MIN, QUIZ_DEFAULT, QUIZ_MAX, QUIZ_MIN, TASKS,
-                              TOPIC_MAX_CHARS, auto_reasoning)
+from ..studio.prompts import (DEFAULT_LANG, FLASH_DEFAULT, FLASH_MAX, FLASH_MIN, QUIZ_DEFAULT, QUIZ_MAX, QUIZ_MIN,
+                              TASKS, TOPIC_MAX_CHARS, auto_reasoning, out_lang)
 from ..studio.service import StudioRequest, run_studio
 
 router = APIRouter(tags=["studio"])
@@ -50,9 +52,9 @@ def gemini_tts(registry: ModelRegistry):
     """Provider Gemini nếu đọc giọng được (có key, đang bật); None + lý do nếu không."""
     provider = registry.providers.get("gemini")
     if provider is None or not provider.available:
-        return None, "Cần API key Google Gemini để đọc thành giọng nói. Thêm key ở Cài đặt → AI & API key."
+        return None, tr("Cần API key Google Gemini để đọc thành giọng nói. Thêm key ở Cài đặt → AI & API key.")
     if not registry.is_enabled("gemini"):
-        return None, "Google Gemini đang tắt tạm. Bật lại ở Cài đặt → AI & API key để đọc thành giọng nói."
+        return None, tr("Google Gemini đang tắt tạm. Bật lại ở Cài đặt → AI & API key để đọc thành giọng nói.")
     return provider, None
 
 
@@ -73,20 +75,43 @@ def audio_options(registry: ModelRegistry = Depends(get_registry)):
         "available": provider is not None,
         "reason": reason,
         "lengths": list(audio_mod.LENGTHS),
-        "models": [{"id": m.id, "label": m.label, "hint": m.hint,
+        "models": [{"id": m.id, "label": tr(m.label), "hint": tr(m.hint) if m.hint else m.hint,
                     "estimates": {str(n): audio_mod.estimate(m.id, n) for n in audio_mod.LENGTHS}}
                    for m in audio_mod.TTS_MODELS.values()],
         "default_model": audio_mod.DEFAULT_MODEL,
-        "voices": [{"id": k, "label": v} for k, v in audio_mod.VOICES.items()],
+        "voices": [{"id": k, "label": tr(v)} for k, v in audio_mod.VOICES.items()],
         "default_voices": audio_mod.DEFAULT_VOICES,
-        "price_note": "Giá đọc giọng của Google tới hết 31/12/2026; từ 1/1/2027 gấp đôi. Gói miễn phí của Gemini: "
-                      "không mất tiền.",
+        "price_note": tr("Giá đọc giọng của Google tới hết 31/12/2026; từ 1/1/2027 gấp đôi. Gói miễn phí của "
+                         "Gemini: không mất tiền."),
     }
 
 
+def output_lang(db: sqlite3.Connection, notebook_id: str, topic: str | None = None) -> tuple[str, str, str | None]:
+    """Ngôn ngữ kết quả Studio cho một lần chạy -> (ngôn ngữ, thiết lập của notebook, ngôn ngữ chính của tài liệu).
+
+    Thiết lập "Ngôn ngữ trả lời" cố định (vi / en / fr) -> ngôn ngữ đó. "Mặc định" (auto) -> ngôn ngữ của phần mô tả
+    người dùng nhập (nếu có và đoán được), rồi ngôn ngữ chính của các nguồn đang bật, cuối cùng tiếng Việt."""
+    setting = notebook_answer_lang(db, notebook_id)
+    if setting != "auto":
+        return out_lang(setting), setting, None
+    asked = detect(topic) if topic else None
+    doc = None if asked else notebook_doc_lang(db, notebook_id)
+    return out_lang(asked or doc or DEFAULT_LANG), setting, doc
+
+@router.get("/notebooks/{notebook_id}/studio/lang")
+def studio_lang(notebook_id: str, db: sqlite3.Connection = Depends(get_db)):
+    """Ngôn ngữ kết quả Studio khi KHÔNG nhập mô tả (hộp thoại Studio hiện cho người dùng biết) + tên hai người dẫn
+    podcast theo ngôn ngữ đó. setting = "auto": nhập mô tả bằng tiếng khác thì kết quả theo tiếng đó."""
+    if db.execute("SELECT 1 FROM notebooks WHERE id = ?", (notebook_id,)).fetchone() is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
+    lang, setting, doc = output_lang(db, notebook_id)
+    lead, expert = audio_mod.HOST_NAMES[lang]
+    return {"lang": lang, "setting": setting, "doc_lang": doc,
+            "hosts": {audio_mod.HOSTS[0]: lead, audio_mod.HOSTS[1]: expert}}
+
 @router.get("/studio/tasks", response_model=list[StudioTaskOut])
 def list_tasks():
-    return [StudioTaskOut(key=t.key, title=t.title, reasoning=auto_reasoning(t), topic_required=t.topic_required)
+    return [StudioTaskOut(key=t.key, title=tr(t.title), reasoning=auto_reasoning(t), topic_required=t.topic_required)
             for t in TASKS.values()]
 
 
@@ -104,7 +129,7 @@ def _fit_level(model: ModelInfo, wanted: str) -> str | None:
 @router.post(
     "/notebooks/{notebook_id}/studio/{task_key}",
     response_class=StreamingResponse,
-    responses={200: {"content": {"text/event-stream": {}}, "description": "Luồng SSE"}},
+    responses={200: {"content": {"text/event-stream": {}}, "description": "Luồng SSE"}},  # i18n-ignore (OpenAPI)
 )
 def run_task(
     notebook_id: str,
@@ -119,18 +144,19 @@ def run_task(
     Mức suy luận do Studio TỰ CHỌN theo tác vụ (Thấp / Vừa / Cao, không có Tức thì): tóm tắt, dòng thời gian
     Thấp; câu hỏi thường gặp, mục lục, hướng dẫn ôn tập, bài kiểm tra Vừa; bài kiểm tra từ 25 câu và sơ đồ
     tư duy Cao. Nguồn dài: bước đọc từng phần luôn ở mức Thấp, chỉ bước viết kết quả dùng mức của tác vụ.
+    Ngôn ngữ kết quả theo "Ngôn ngữ trả lời" của notebook: xem output_lang().
     """
     nb = db.execute(
         "SELECT studio_model FROM notebooks WHERE id = ?", (notebook_id,)
     ).fetchone()
     if nb is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy notebook")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
     task = TASKS.get(task_key)
     if task is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không có tác vụ Studio này")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không có tác vụ Studio này"))
     topic = " ".join((body.topic or "").split()) or None
     if task.topic_required and not topic:
-        raise HTTPException(422, "Hãy mô tả chủ đề để AI biết cần vẽ sơ đồ tư duy về điều gì.")
+        raise HTTPException(422, tr("Hãy mô tả chủ đề để AI biết cần vẽ sơ đồ tư duy về điều gì."))
     try:
         if body.model:
             info, provider = registry.resolve(body.model)
@@ -171,9 +197,12 @@ def run_task(
         count = body.count or FLASH_DEFAULT
     else:
         count = None
+    lang, setting, _ = output_lang(db, notebook_id, topic)
     req = StudioRequest(
         notebook_id=notebook_id,
         task=task,
+        lang=lang,
+        lang_auto=setting == "auto",
         model=info,
         provider=provider,
         reasoning_level=_fit_level(info, auto_reasoning(task, count)),

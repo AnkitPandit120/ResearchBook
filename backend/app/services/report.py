@@ -9,6 +9,8 @@ Nhật ký: RecentLogs giữ ~3.000 dòng gần nhất trong bộ nhớ (mọi c
 đuôi tệp nhật ký của rsbook (~/.researchbook/logs) nếu có.
 """
 
+# i18n-ignore-file: tệp báo lỗi tải về để gửi cho người phát triển (đọc tiếng Việt), không hiện trên giao diện.
+
 from __future__ import annotations
 
 import collections

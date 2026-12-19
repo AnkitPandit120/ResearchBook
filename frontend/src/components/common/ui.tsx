@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, CheckCircle2, PanelLeft, PanelRight, X } from "lucide-react";
+import { t } from "../../i18n";
 
 // ------------------------------------------------------------------ nút
 
@@ -185,7 +186,7 @@ export function Dialog({
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h2 className="font-serif text-[18px] font-medium tracking-tight text-fg">{title}</h2>
-          <IconButton label="Đóng" onClick={onClose}>
+          <IconButton label={t("Đóng")} onClick={onClose}>
             <X className="size-4" />
           </IconButton>
         </div>
@@ -276,14 +277,14 @@ export function ConfirmHost() {
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <Button ref={cancelBtnRef} variant="secondary" onClick={() => finish(false)}>
-            {req.cancelLabel ?? "Huỷ"}
+            {req.cancelLabel ?? t("Huỷ")}
           </Button>
           <Button
             ref={confirmBtnRef}
             variant={req.danger ? "danger" : "primary"}
             onClick={() => finish(true)}
           >
-            {req.confirmLabel ?? "Xác nhận"}
+            {req.confirmLabel ?? t("Xác nhận")}
           </Button>
         </div>
       </div>
@@ -303,7 +304,7 @@ export function Toaster() {
     pushToast = (message, kind = "ok") => {
       const id = Math.random().toString(36).slice(2);
       setItems((cur) => [...cur.slice(-2), { id, message, kind }]);
-      window.setTimeout(() => setItems((cur) => cur.filter((t) => t.id !== id)), 3200);
+      window.setTimeout(() => setItems((cur) => cur.filter((x) => x.id !== id)), 3200);
     };
     return () => {
       pushToast = () => {};
@@ -314,21 +315,21 @@ export function Toaster() {
       className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-28"
       aria-live="polite"
     >
-      {items.map((t) => (
+      {items.map((item) => (
         <div
-          key={t.id}
+          key={item.id}
           className={`rb-float rb-pop pointer-events-auto flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium ${
-            t.kind === "error"
+            item.kind === "error"
               ? "border-danger-line bg-danger-soft text-danger"
               : "border-line-strong/80 bg-raised text-fg"
           }`}
         >
-          {t.kind === "error" ? (
+          {item.kind === "error" ? (
             <AlertCircle className="size-4 shrink-0 text-danger" />
           ) : (
             <CheckCircle2 className="size-4 shrink-0 text-ok" />
           )}
-          <span>{t.message}</span>
+          <span>{item.message}</span>
         </div>
       ))}
     </div>

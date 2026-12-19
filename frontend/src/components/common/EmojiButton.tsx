@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { EmojiPicker } from "./EmojiPicker";
 import { Popover } from "./Popover";
+import { t } from "../../i18n";
 
 /**
  * Ô emoji của notebook: bấm để mở bộ chọn emoji đầy đủ (trang danh sách và trong notebook).
@@ -10,7 +11,7 @@ export function EmojiButton({
   value,
   onChange,
   className,
-  title = "Đổi biểu tượng",
+  title = t("Đổi biểu tượng"),
   side = "bottom",
   align = "left",
 }: {
@@ -34,7 +35,7 @@ export function EmojiButton({
             onClick={toggle}
             aria-haspopup="dialog"
             aria-expanded={open}
-            aria-label={`${title} (hiện tại: ${value || "📒"})`}
+            aria-label={t("{title} (hiện tại: {emoji})", { title, emoji: value || "📒" })}
             title={title}
             className={`font-emoji cursor-pointer transition hover:border-line-strong hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent ${
               open ? "ring-2 ring-accent/40" : ""

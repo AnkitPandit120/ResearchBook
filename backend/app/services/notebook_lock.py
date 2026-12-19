@@ -31,6 +31,7 @@ import anyio
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ..db import connect
+from ..i18n import N_, tr
 
 ALGO = "pbkdf2_sha256"
 ITERATIONS = 600_000
@@ -43,7 +44,7 @@ FAIL_COOLDOWN = 30              # giây tạm khoá sau MAX_FAILS lần sai
 CACHE_SECONDS = 5
 HEADER = "x-notebook-key"
 QUERY = "unlock"
-LOCKED_MESSAGE = "Notebook này đang khoá. Hãy nhập mật khẩu để mở."
+LOCKED_MESSAGE = N_("Notebook này đang khoá. Hãy nhập mật khẩu để mở.")
 
 _HASH_RE = re.compile(r"^pbkdf2_sha256\$(\d{3,7})\$([A-Za-z0-9+/]{16,88}={0,2})\$([A-Za-z0-9+/]{40,88}={0,2})$")
 
@@ -250,7 +251,7 @@ class NotebookLockMiddleware:
         if scope["type"] == "http" and _may_guard(scope.get("path", "")):
             nb_id = await anyio.to_thread.run_sync(guarded_notebook, scope.get("method", "GET"), scope["path"])
             if nb_id is not None and not check(nb_id, token_from_scope(scope)):
-                body = json.dumps({"detail": LOCKED_MESSAGE, "locked": True}, ensure_ascii=False).encode("utf-8")
+                body = json.dumps({"detail": tr(LOCKED_MESSAGE), "locked": True}, ensure_ascii=False).encode("utf-8")
                 await send({
                     "type": "http.response.start",
                     "status": 423,

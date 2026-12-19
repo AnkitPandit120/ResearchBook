@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { api } from "../../api/client";
 import type { EmbeddingProviderSettings, EmbeddingSettings, EmbeddingStorageItem } from "../../api/types";
+import { fmtNum, t, tr } from "../../i18n";
 import { formatPrice } from "../../lib/models";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { ErrorState, InlineError, Spinner } from "../common/Status";
@@ -55,30 +56,32 @@ export function EmbeddingPanel() {
     <div className="space-y-6">
       <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
         <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-          <BrainCircuit className="size-5 text-accent-text" /> Đọc hiểu nguồn
+          <BrainCircuit className="size-5 text-accent-text" /> {t("Đọc hiểu nguồn")}
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
-          Bộ đọc hiểu giúp AI tìm đúng đoạn liên quan theo <strong className="font-medium text-fg">ý nghĩa</strong>, kể cả khi
-          bạn hỏi bằng lời của mình. Bộ chạy ngay trên máy miễn phí, tài liệu không rời khỏi máy (tải ở tab Bộ cài). Bộ của các
-          hãng AI hiểu nghĩa tốt hơn với tài liệu dài, chỉ tốn một ít phí khi đọc lần đầu.
+          {tr(
+            "Bộ đọc hiểu giúp AI tìm đúng đoạn liên quan theo <b>ý nghĩa</b>, kể cả khi bạn hỏi bằng lời của mình. Bộ chạy ngay trên máy miễn phí, tài liệu không rời khỏi máy (tải ở tab Bộ cài). Bộ của các hãng AI hiểu nghĩa tốt hơn với tài liệu dài, chỉ tốn một ít phí khi đọc lần đầu.",
+            { b: (c) => <strong className="font-medium text-fg">{c}</strong> },
+          )}
         </p>
         <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-fg-2">
           <li className="flex items-start gap-2">
             <Sparkles className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
             <span>
-              Mỗi sổ tay tự chọn bộ của mình: bấm dòng <strong className="font-medium text-fg">AI đã đọc hiểu…</strong> ở cuối
-              khung Nguồn.
+              {tr("Mỗi sổ tay tự chọn bộ của mình: bấm dòng <b>AI đã đọc hiểu…</b> ở cuối khung Nguồn.", {
+                b: (c) => <strong className="font-medium text-fg">{c}</strong>,
+              })}
             </span>
           </li>
           <li className="flex items-start gap-2">
             <Repeat className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
             <span>
-              Đổi qua lại không phải đọc lại: mỗi bộ giữ phần đã đọc, chỉ nguồn mới thêm (hoặc tải lên lại) mới phải đọc.
+              {t("Đổi qua lại không phải đọc lại: mỗi bộ giữ phần đã đọc, chỉ nguồn mới thêm (hoặc tải lên lại) mới phải đọc.")}
             </span>
           </li>
           <li className="flex items-start gap-2">
             <Lock className="mt-0.5 size-3.5 shrink-0 text-fg-3" aria-hidden />
-            <span>Key chỉ lưu trên máy tính này; sau khi lưu, ứng dụng chỉ hiện 4 ký tự cuối.</span>
+            <span>{t("Key chỉ lưu trên máy tính này; sau khi lưu, ứng dụng chỉ hiện 4 ký tự cuối.")}</span>
           </li>
         </ul>
       </section>
@@ -87,13 +90,13 @@ export function EmbeddingPanel() {
       <RerankChoice data={data} />
 
       <ProviderGroup
-        title="Chỉ dùng để đọc hiểu"
-        hint="Dán key của hãng vào đây để dùng bộ đọc hiểu của hãng đó."
+        title={t("Chỉ dùng để đọc hiểu")}
+        hint={t("Dán key của hãng vào đây để dùng bộ đọc hiểu của hãng đó.")}
         providers={own}
       />
       <ProviderGroup
-        title="Dùng chung key với phần trò chuyện"
-        hint="Có key ở tab AI & API key là dùng được ngay, không cần nhập lại."
+        title={t("Dùng chung key với phần trò chuyện")}
+        hint={t("Có key ở tab AI & API key là dùng được ngay, không cần nhập lại.")}
         providers={shared}
       />
 
@@ -119,9 +122,9 @@ function NewNotebookChoice({ data }: { data: EmbeddingSettings }) {
     : undefined;
 
   const rows: { id: string | null; label: string; meta: string; provider: string; disabled?: string | null }[] = [
-    { id: null, label: "Bộ mặc định", meta: `${defaultLabel}${data.default === "local" ? " · miễn phí" : ""}`, provider: data.default?.split(":")[0] ?? "local" },
+    { id: null, label: t("Bộ mặc định"), meta: `${defaultLabel}${data.default === "local" ? ` · ${t("miễn phí")}` : ""}`, provider: data.default?.split(":")[0] ?? "local" },
     ...(data.local_available && data.default !== "local"
-      ? [{ id: "local", label: data.local.label, meta: "Miễn phí · tài liệu không rời khỏi máy", provider: "local" }]
+      ? [{ id: "local", label: data.local.label, meta: t("Miễn phí · tài liệu không rời khỏi máy"), provider: "local" }]
       : []),
     ...available.map((c) => ({ id: c.id, label: c.label, meta: priceText(c.price_per_m), provider: c.provider })),
     ...(stale ? [{ id: stale.id, label: stale.label, meta: priceText(stale.price_per_m), provider: stale.provider, disabled: stale.reason }] : []),
@@ -132,7 +135,7 @@ function NewNotebookChoice({ data }: { data: EmbeddingSettings }) {
     setPending(id ?? "default");
     try {
       qc.setQueryData(EMBEDDING_SETTINGS_KEY, await api.setNewNotebookEmbedding(id));
-      toast("Đã lưu. Sổ tay tạo sau này sẽ dùng bộ đọc hiểu này.");
+      toast(t("Đã lưu. Sổ tay tạo sau này sẽ dùng bộ đọc hiểu này."));
     } catch (err) {
       toast((err as Error).message, "error");
     } finally {
@@ -143,12 +146,12 @@ function NewNotebookChoice({ data }: { data: EmbeddingSettings }) {
   return (
     <section>
       <div className="mb-2.5 px-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">Bộ đọc hiểu cho sổ tay mới</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Bộ đọc hiểu cho sổ tay mới")}</h3>
         <p className="mt-0.5 text-[12px] text-fg-3">
-          Chỉ áp dụng cho sổ tay tạo sau này; sổ tay đã có giữ nguyên bộ của nó (không tự đọc lại, không phát sinh phí).
+          {t("Chỉ áp dụng cho sổ tay tạo sau này; sổ tay đã có giữ nguyên bộ của nó (không tự đọc lại, không phát sinh phí).")}
         </p>
       </div>
-      <div role="radiogroup" aria-label="Bộ đọc hiểu cho sổ tay mới" className="rb-card overflow-hidden rounded-2xl border border-line bg-surface">
+      <div role="radiogroup" aria-label={t("Bộ đọc hiểu cho sổ tay mới")} className="rb-card overflow-hidden rounded-2xl border border-line bg-surface">
         {rows.map((r, i) => {
           const active = r.id === current;
           const busy = pending === (r.id ?? "default");
@@ -189,16 +192,16 @@ function NewNotebookChoice({ data }: { data: EmbeddingSettings }) {
         })}
       </div>
       {available.length === 0 && (
-        <p className="mt-2 px-1 text-xs text-fg-3">Thêm key của một hãng bên dưới để có thêm lựa chọn.</p>
+        <p className="mt-2 px-1 text-xs text-fg-3">{t("Thêm key của một hãng bên dưới để có thêm lựa chọn.")}</p>
       )}
     </section>
   );
 }
 
 function priceText(price: number | null): string {
-  if (price == null) return "Miễn phí";
-  if (price === 0) return "Miễn phí";
-  return `${formatPrice(price)} / 1 triệu token`;
+  if (price == null) return t("Miễn phí");
+  if (price === 0) return t("Miễn phí");
+  return t("{price} / 1 triệu token", { price: formatPrice(price) });
 }
 
 // ------------------------------------------------------------------ xếp hạng lại
@@ -216,7 +219,7 @@ function RerankChoice({ data }: { data: EmbeddingSettings }) {
     : undefined;
 
   const rows: { id: string | null; label: string; meta: string; provider: string; disabled?: string | null }[] = [
-    { id: null, label: "Tắt", meta: "Dùng thứ tự tìm được, không tốn thêm phí", provider: "local" },
+    { id: null, label: t("Tắt||không dùng"), meta: t("Dùng thứ tự tìm được, không tốn thêm phí"), provider: "local" },
     ...available.map((c) => ({ id: c.id, label: c.label, meta: rerankMeta(c.price_per_m, c.note), provider: c.provider })),
     ...(stale ? [{ id: stale.id, label: stale.label, meta: "", provider: stale.provider, disabled: stale.reason }] : []),
   ];
@@ -238,12 +241,12 @@ function RerankChoice({ data }: { data: EmbeddingSettings }) {
   return (
     <section>
       <div className="mb-2.5 px-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">Xếp hạng lại kết quả tìm</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Xếp hạng lại kết quả tìm")}</h3>
         <p className="mt-0.5 text-[12px] text-fg-3">
-          Với tài liệu dài, AI đọc lại các đoạn tìm được cùng câu hỏi và đưa đoạn sát ý nhất lên đầu. Áp dụng cho mọi sổ tay.
+          {t("Với tài liệu dài, AI đọc lại các đoạn tìm được cùng câu hỏi và đưa đoạn sát ý nhất lên đầu. Áp dụng cho mọi sổ tay.")}
         </p>
       </div>
-      <div role="radiogroup" aria-label="Xếp hạng lại kết quả tìm" className="rb-card overflow-hidden rounded-2xl border border-line bg-surface">
+      <div role="radiogroup" aria-label={t("Xếp hạng lại kết quả tìm")} className="rb-card overflow-hidden rounded-2xl border border-line bg-surface">
         {rows.map((r, i) => {
           const active = r.id === current;
           const busy = pending === (r.id ?? "off");
@@ -288,7 +291,7 @@ function RerankChoice({ data }: { data: EmbeddingSettings }) {
         })}
       </div>
       {available.length === 0 && (
-        <p className="mt-2 px-1 text-xs text-fg-3">Thêm key Voyage AI, Cohere hoặc Jina AI bên dưới để bật.</p>
+        <p className="mt-2 px-1 text-xs text-fg-3">{t("Thêm key Voyage AI, Cohere hoặc Jina AI bên dưới để bật.")}</p>
       )}
     </section>
   );
@@ -296,7 +299,7 @@ function RerankChoice({ data }: { data: EmbeddingSettings }) {
 
 function rerankMeta(price: number | null, note: string): string {
   const each = price ? (price * RERANK_TOKENS_PER_QUESTION) / 1e6 : 0;
-  const cost = each ? ` · ~$${each < 0.01 ? each.toFixed(4) : each.toFixed(3)} mỗi câu hỏi` : "";
+  const cost = each ? ` · ${t("~{cost} mỗi câu hỏi", { cost: `$${each < 0.01 ? each.toFixed(4) : each.toFixed(3)}` })}` : "";
   return `${priceText(price)}${cost}${note ? ` · ${note}` : ""}`;
 }
 
@@ -322,17 +325,21 @@ function ProviderGroup({ title, hint, providers }: { title: string; hint: string
 function ProviderCard({ p }: { p: EmbeddingProviderSettings }) {
   const [open, setOpen] = useState(false);
   const status = p.shared && p.has_key && !p.enabled
-    ? { icon: CirclePause, text: "Đang tắt", cls: "text-fg-3" }
+    ? { icon: CirclePause, text: t("Đang tắt"), cls: "text-fg-3" }
     : p.from_system && p.has_key
-      ? { icon: Lock, text: "Đặt từ Windows", cls: "text-fg-2" }
+      ? { icon: Lock, text: t("Đặt từ Windows"), cls: "text-fg-2" }
       : p.has_key
-        ? { icon: CircleCheck, text: "Đã có key", cls: "text-ok" }
-        : { icon: CircleDashed, text: "Chưa có key", cls: "text-fg-3" };
+        ? { icon: CircleCheck, text: t("Đã có key"), cls: "text-ok" }
+        : { icon: CircleDashed, text: t("Chưa có key"), cls: "text-fg-3" };
   const StatusIcon = status.icon;
   const prices = p.models.map((m) => m.price_per_m).filter((v): v is number => v != null);
   const cheapest = prices.length ? Math.min(...prices) : null;
-  const summary = `${p.models.length} model${
-    cheapest == null ? "" : cheapest === 0 ? " · có model miễn phí" : ` · từ ${formatPrice(cheapest)} / 1 triệu token`
+  const summary = `${t("{n} model", { n: p.models.length })}${
+    cheapest == null
+      ? ""
+      : cheapest === 0
+        ? ` · ${t("có model miễn phí")}`
+        : ` · ${t("từ {price} / 1 triệu token", { price: formatPrice(cheapest) })}`
   }`;
 
   return (
@@ -377,10 +384,12 @@ function SharedKeyInfo({ p }: { p: EmbeddingProviderSettings }) {
   const [, setParams] = useSearchParams();
   const location = useLocation();
   const text = !p.has_key
-    ? `Chưa có key của ${p.label}. Nhập ở tab AI & API key là dùng được cho cả trò chuyện lẫn đọc hiểu.`
+    ? t("Chưa có key của {name}. Nhập ở tab AI & API key là dùng được cho cả trò chuyện lẫn đọc hiểu.", { name: p.label })
     : !p.enabled
-      ? `${p.label} đang được tắt tạm ở tab AI & API key nên chưa dùng để đọc hiểu được. Bật lại ở đó là dùng được.`
-      : `Đang dùng key ${p.key_hint ?? ""} của ${p.label} ở tab AI & API key.`;
+      ? t("{name} đang được tắt tạm ở tab AI & API key nên chưa dùng để đọc hiểu được. Bật lại ở đó là dùng được.", {
+          name: p.label,
+        })
+      : t("Đang dùng key {hint} của {name} ở tab AI & API key.", { hint: p.key_hint ?? "", name: p.label });
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-subtle/50 px-3.5 py-3 sm:flex-row sm:items-center">
       <p className="min-w-0 flex-1 text-xs leading-relaxed text-fg-2">{text}</p>
@@ -389,7 +398,7 @@ function SharedKeyInfo({ p }: { p: EmbeddingProviderSettings }) {
         className="shrink-0"
         onClick={() => setParams({}, { replace: true, state: location.state })}
       >
-        Mở AI & API key <ArrowRight className="size-3.5" />
+        {t("Mở AI & API key")} <ArrowRight className="size-3.5" />
       </Button>
     </div>
   );
@@ -432,9 +441,11 @@ function KeySection({ p }: { p: EmbeddingProviderSettings }) {
 
   const remove = async () => {
     const ok = await askConfirm({
-      title: `Xoá key của ${p.label}?`,
-      message: `Sổ tay đang dùng ${p.label} sẽ tạm dùng bộ mặc định cho tới khi bạn nhập key mới. Phần đã đọc vẫn được giữ.`,
-      confirmLabel: "Xoá key",
+      title: t("Xoá key của {name}?", { name: p.label }),
+      message: t("Sổ tay đang dùng {name} sẽ tạm dùng bộ mặc định cho tới khi bạn nhập key mới. Phần đã đọc vẫn được giữ.", {
+        name: p.label,
+      }),
+      confirmLabel: t("Xoá key"),
       danger: true,
     });
     if (!ok) return;
@@ -454,7 +465,7 @@ function KeySection({ p }: { p: EmbeddingProviderSettings }) {
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <label htmlFor={`embed-key-${p.id}`} className="text-xs font-medium text-fg-2">
-          API key
+          {t("API key")}
         </label>
         {p.key_url && (
           <a
@@ -463,15 +474,18 @@ function KeySection({ p }: { p: EmbeddingProviderSettings }) {
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline"
           >
-            Lấy key <ExternalLink className="size-3" />
+            {t("Lấy key")} <ExternalLink className="size-3" />
           </a>
         )}
       </div>
 
       {p.from_system ? (
         <p className="rounded-xl border border-line bg-subtle/50 px-3 py-2.5 text-xs leading-relaxed text-fg-2">
-          Key{p.key_hint ? ` ${p.key_hint}` : ""} được đặt sẵn trong cài đặt của Windows trên máy này nên không sửa
-          hay xoá ở đây được.
+          {p.key_hint
+            ? t("Key {hint} được đặt sẵn trong cài đặt của Windows trên máy này nên không sửa hay xoá ở đây được.", {
+                hint: p.key_hint,
+              })
+            : t("Key được đặt sẵn trong cài đặt của Windows trên máy này nên không sửa hay xoá ở đây được.")}
         </p>
       ) : (
         <form onSubmit={save} className="flex flex-col gap-2 sm:flex-row">
@@ -483,14 +497,14 @@ function KeySection({ p }: { p: EmbeddingProviderSettings }) {
               onChange={(e) => setValue(e.target.value)}
               autoComplete="off"
               spellCheck={false}
-              placeholder={p.has_key ? `Đã lưu ${p.key_hint ?? ""} · dán key mới để thay` : "Dán API key vào đây"}
+              placeholder={p.has_key ? t("Đã lưu {hint} · dán key mới để thay", { hint: p.key_hint ?? "" }) : t("Dán API key vào đây")}
               className="h-9 w-full rounded-xl border border-line-strong/80 bg-raised pl-3 pr-9 font-mono text-[12.5px] text-fg outline-none transition placeholder:font-sans placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
             />
             <button
               type="button"
               onClick={() => setShow((v) => !v)}
-              aria-label={show ? "Ẩn key" : "Hiện key"}
-              title={show ? "Ẩn key" : "Hiện key"}
+              aria-label={show ? t("Ẩn key") : t("Hiện key")}
+              title={show ? t("Ẩn key") : t("Hiện key")}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-fg-3 transition hover:bg-subtle hover:text-fg"
             >
               {show ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
@@ -499,10 +513,10 @@ function KeySection({ p }: { p: EmbeddingProviderSettings }) {
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={!value.trim() || busy !== null} className="flex-1 sm:flex-none">
               {busy === "save" && <Loader2 className="size-4 animate-spin" />}
-              {busy === "save" ? "Đang kiểm tra…" : "Lưu key"}
+              {busy === "save" ? t("Đang kiểm tra…") : t("Lưu key")}
             </Button>
             {p.has_key && (
-              <Button variant="ghost" onClick={remove} disabled={busy !== null} aria-label="Xoá key" title="Xoá key">
+              <Button variant="ghost" onClick={remove} disabled={busy !== null} aria-label={t("Xoá key")} title={t("Xoá key")}>
                 {busy === "delete" ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
               </Button>
             )}
@@ -526,13 +540,13 @@ function KeySection({ p }: { p: EmbeddingProviderSettings }) {
 function ModelList({ p }: { p: EmbeddingProviderSettings }) {
   return (
     <div>
-      <span className="mb-1.5 block text-xs font-medium text-fg-2">Model đọc hiểu</span>
+      <span className="mb-1.5 block text-xs font-medium text-fg-2">{t("Model đọc hiểu")}</span>
       <ul className="overflow-hidden rounded-xl border border-line">
         {p.models.map((m, i) => (
           <li key={m.id} className={`px-3 py-2 ${i > 0 ? "border-t border-line" : ""}`}>
             <span className="block truncate text-[13px] font-medium text-fg">{m.label}</span>
             <span className="block text-[11px] tabular-nums text-fg-3">
-              {[priceText(m.price_per_m), m.max_tokens ? `đọc tối đa ${contextText(m.max_tokens)} token mỗi đoạn` : ""]
+              {[priceText(m.price_per_m), m.max_tokens ? t("đọc tối đa {size} token mỗi đoạn", { size: contextText(m.max_tokens) }) : ""]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
@@ -553,11 +567,16 @@ function StorageSection() {
 
   const remove = async (item: EmbeddingStorageItem) => {
     const ok = await askConfirm({
-      title: `Xoá dữ liệu đọc hiểu của ${item.label}?`,
-      message: `Giải phóng ${formatBytes(item.bytes)} trên máy. Sau này chọn lại bộ này thì AI phải đọc lại các nguồn từ đầu${
-        item.provider === "local" ? "" : " (tốn phí lại)"
-      }.`,
-      confirmLabel: "Xoá dữ liệu",
+      title: t("Xoá dữ liệu đọc hiểu của {name}?", { name: item.label }),
+      message:
+        item.provider === "local"
+          ? t("Giải phóng {size} trên máy. Sau này chọn lại bộ này thì AI phải đọc lại các nguồn từ đầu.", {
+              size: formatBytes(item.bytes),
+            })
+          : t("Giải phóng {size} trên máy. Sau này chọn lại bộ này thì AI phải đọc lại các nguồn từ đầu (tốn phí lại).", {
+              size: formatBytes(item.bytes),
+            }),
+      confirmLabel: t("Xoá dữ liệu"),
       danger: true,
     });
     if (!ok) return;
@@ -565,7 +584,7 @@ function StorageSection() {
     try {
       qc.setQueryData(STORAGE_KEY, await api.deleteEmbeddingStorage(item.key));
       refreshEmbedding(qc);
-      toast(`Đã xoá dữ liệu đọc hiểu của ${item.label}`);
+      toast(t("Đã xoá dữ liệu đọc hiểu của {name}", { name: item.label }));
     } catch (err) {
       toast((err as Error).message, "error");
     } finally {
@@ -576,10 +595,9 @@ function StorageSection() {
   return (
     <section>
       <div className="mb-2.5 px-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">Dữ liệu đọc hiểu đã lưu</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Dữ liệu đọc hiểu đã lưu")}</h3>
         <p className="mt-0.5 text-[12px] leading-relaxed text-fg-3">
-          Mỗi bộ giữ phần đã đọc để đổi qua lại không phải đọc lại. Bộ không còn sổ tay nào dùng thì xoá được để
-          giải phóng chỗ.
+          {t("Mỗi bộ giữ phần đã đọc để đổi qua lại không phải đọc lại. Bộ không còn sổ tay nào dùng thì xoá được để giải phóng chỗ.")}
         </p>
       </div>
       {storage.isPending ? (
@@ -589,7 +607,7 @@ function StorageSection() {
       ) : storage.data.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line bg-subtle/25 px-4 py-6 text-center text-xs text-fg-3">
           <Database className="mx-auto mb-2 size-5 text-fg-3/70" />
-          Chưa có dữ liệu. Thêm nguồn vào một sổ tay, AI sẽ tự đọc hiểu.
+          {t("Chưa có dữ liệu. Thêm nguồn vào một sổ tay, AI sẽ tự đọc hiểu.")}
         </div>
       ) : (
         <ul className="rb-card overflow-hidden rounded-2xl border border-line bg-surface">
@@ -601,12 +619,12 @@ function StorageSection() {
                   <span className="truncate text-[13px] font-medium text-fg">{item.label}</span>
                   {item.in_use > 0 && (
                     <span className="shrink-0 rounded bg-ok-soft px-1 py-px text-[9.5px] font-semibold uppercase tracking-wide text-ok">
-                      Đang dùng
+                      {t("Đang dùng")}
                     </span>
                   )}
                 </span>
                 <span className="block truncate text-[11px] tabular-nums text-fg-3">
-                  {item.chunks.toLocaleString("vi-VN")} đoạn · {formatBytes(item.bytes)} · {item.notebooks} sổ tay
+                  {t("{n} đoạn", { n: fmtNum(item.chunks) })} · {formatBytes(item.bytes)} · {t("{n} sổ tay", { n: item.notebooks })}
                 </span>
               </span>
               {/* Bộ sổ tay đang dùng không có nút xoá (xoá rồi phải đọc lại từ đầu, có thể tốn phí). */}
@@ -616,8 +634,8 @@ function StorageSection() {
                   size="sm"
                   onClick={() => void remove(item)}
                   disabled={deleting !== null}
-                  aria-label={`Xoá dữ liệu đọc hiểu của ${item.label}`}
-                  title="Xoá dữ liệu đọc hiểu của bộ này"
+                  aria-label={t("Xoá dữ liệu đọc hiểu của {name}", { name: item.label })}
+                  title={t("Xoá dữ liệu đọc hiểu của bộ này")}
                 >
                   {deleting === item.key ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
                 </Button>
@@ -637,5 +655,5 @@ function contextText(n: number): string {
 
 function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  return `${fmtNum(n / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 }

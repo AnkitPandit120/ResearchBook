@@ -2,6 +2,7 @@ import { Fragment, memo, useEffect, useMemo, useRef, type ReactNode } from "reac
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useSourceContent } from "../../api/hooks";
 import type { PageStart } from "../../api/types";
+import { t } from "../../i18n";
 import { IconButton } from "../common/ui";
 import { SourceIcon } from "./SourceIcon";
 import { parseBlocks, wrapMarks, type Block, type Piece } from "./sourceFormat";
@@ -74,14 +75,18 @@ export default function SourceViewer({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b border-line px-2.5 py-2">
-        <IconButton label="Quay lại danh sách nguồn" onClick={onBack}>
+        <IconButton label={t("Quay lại danh sách nguồn")} onClick={onBack}>
           <ArrowLeft className="size-4" />
         </IconButton>
         {src && <SourceIcon type={src.type} />}
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium text-fg">{src?.title ?? "…"}</div>
           <div className="truncate text-[11px] text-fg-3">
-            {hlPage ? `Đoạn trích dẫn: tr. ${hlPage}` : src?.page_count ? `${src.page_count} trang` : ""}
+            {hlPage
+              ? t("Đoạn trích dẫn: tr. {page}", { page: hlPage })
+              : src?.page_count
+                ? t("{n} trang", { n: src.page_count })
+                : ""}
           </div>
         </div>
       </div>
@@ -208,11 +213,13 @@ function PageMarker({ page, first }: { page: PageStart; first: boolean }) {
       className={`flex select-none items-center gap-2 font-sans text-[10px] font-medium uppercase tracking-wider text-fg-3 ${
         first ? "mb-3" : "my-5"
       }`}
-      aria-label={`Trang ${page.label}`}
+      aria-label={t("Trang {label}", { label: page.label })}
     >
       <span className="h-px flex-1 bg-line" />
-      Trang {page.label}
-      {page.label !== String(page.page) && <span className="normal-case tracking-normal opacity-70">(tờ {page.page})</span>}
+      {t("Trang {label}", { label: page.label })}
+      {page.label !== String(page.page) && (
+        <span className="normal-case tracking-normal opacity-70">{t("(tờ {page})", { page: page.page })}</span>
+      )}
       <span className="h-px flex-1 bg-line" />
     </div>
   );

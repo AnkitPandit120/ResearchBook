@@ -34,8 +34,8 @@ import type {
   ReasoningLevel,
   RemoteModelsResponse,
 } from "../../api/types";
-import { vi } from "../../i18n/vi";
-import { formatPrice, formatTokens } from "../../lib/models";
+import { N, fmtNum, t, tr } from "../../i18n";
+import { formatPrice, formatTokens, LEVEL_LABEL } from "../../lib/models";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { ErrorState, Spinner } from "../common/Status";
 import { Button, Dialog, askConfirm, toast } from "../common/ui";
@@ -60,29 +60,31 @@ export function AIProvidersPanel() {
     <div className="space-y-6">
       <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
         <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-          <KeyRound className="size-5 text-accent-text" /> Nhà cung cấp AI
+          <KeyRound className="size-5 text-accent-text" /> {t("Nhà cung cấp AI")}
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
-          Kết nối ResearchBook với dịch vụ AI bạn đang dùng. Mở một nhà cung cấp bên dưới, bấm{" "}
-          <strong className="font-medium text-fg">Lấy key</strong> để tạo API key trên trang của hãng rồi dán vào đây. Chỉ
-          cần một nhà cung cấp là đủ để bắt đầu.
+          {tr(
+            "Kết nối ResearchBook với dịch vụ AI bạn đang dùng. Mở một nhà cung cấp bên dưới, bấm <b>Lấy key</b> để tạo API key trên trang của hãng rồi dán vào đây. Chỉ cần một nhà cung cấp là đủ để bắt đầu.",
+            { b: (c) => <strong className="font-medium text-fg">{c}</strong> },
+          )}
         </p>
         <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-fg-2">
           <li className="flex items-start gap-2">
             <Sparkles className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
             <span>
-              Tick <strong className="font-medium text-fg">một hoặc nhiều model</strong> của mỗi nhà cung cấp để hiện trong ô
-              chọn model của notebook.
+              {tr("Tick <b>một hoặc nhiều model</b> của mỗi nhà cung cấp để hiện trong ô chọn model của notebook.", {
+                b: (c) => <strong className="font-medium text-fg">{c}</strong>,
+              })}
             </span>
           </li>
           <li className="flex items-start gap-2">
             <Lock className="mt-0.5 size-3.5 shrink-0 text-fg-3" aria-hidden />
-            <span>Key chỉ lưu trên máy tính này; sau khi lưu, ứng dụng chỉ hiện 4 ký tự cuối.</span>
+            <span>{t("Key chỉ lưu trên máy tính này; sau khi lưu, ứng dụng chỉ hiện 4 ký tự cuối.")}</span>
           </li>
         </ul>
         {errors.length > 0 && (
           <div className="mt-3 rounded-xl border border-warn-line bg-warn-soft px-3.5 py-2.5 text-xs leading-relaxed text-warn" role="alert">
-            <div className="mb-0.5 font-medium">{vi.models.configErrors}</div>
+            <div className="mb-0.5 font-medium">{t("Danh sách model có lỗi:")}</div>
             {errors.map((e) => (
               <div key={e}>• {e}</div>
             ))}
@@ -90,33 +92,33 @@ export function AIProvidersPanel() {
         )}
         <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[12.5px] leading-relaxed text-fg-3">
-            Dùng cổng API bên thứ 3 (gọi được GPT, Claude, Gemini… qua một key)? Thêm nhà cung cấp tuỳ chỉnh:
+            {t("Dùng cổng API bên thứ 3 (gọi được GPT, Claude, Gemini… qua một key)? Thêm nhà cung cấp tuỳ chỉnh:")}
           </p>
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button variant="primary" size="sm" onClick={() => setAdding("anthropic")}>
-              <Plus className="size-3.5" /> Add Anthropic Compatible
+              <Plus className="size-3.5" /> {t("Add {name}", { name: "Anthropic Compatible" })}
             </Button>
             <Button size="sm" onClick={() => setAdding("openai")}>
-              <Plus className="size-3.5" /> Add OpenAI Compatible
+              <Plus className="size-3.5" /> {t("Add {name}", { name: "OpenAI Compatible" })}
             </Button>
           </div>
         </div>
       </section>
 
       <ProviderGroup
-        title={`Đang dùng · Chính chủ (${official.length})`}
-        hint="Kết nối thẳng tới hãng AI bằng API key của hãng."
+        title={t("Đang dùng · Chính chủ ({count})", { count: official.length })}
+        hint={t("Kết nối thẳng tới hãng AI bằng API key của hãng.")}
         providers={official}
         max={config.data.max_custom}
       />
       <ProviderGroup
-        title={`Đang dùng · Custom Provider (${custom.length})`}
-        hint="Cổng API bên thứ 3 bạn tự thêm (Anthropic / OpenAI Compatible)."
+        title={t("Đang dùng · Custom Provider ({count})", { count: custom.length })}
+        hint={t("Cổng API bên thứ 3 bạn tự thêm (Anthropic / OpenAI Compatible).")}
         providers={custom}
         max={config.data.max_custom}
       />
       <ProviderGroup
-        title={official.length || custom.length ? "Thêm nhà cung cấp khác" : "Chọn nhà cung cấp để bắt đầu"}
+        title={official.length || custom.length ? t("Thêm nhà cung cấp khác") : t("Chọn nhà cung cấp để bắt đầu")}
         providers={others}
         max={config.data.max_custom}
       />
@@ -177,16 +179,16 @@ function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number
   const picked = p.models.filter((m) => pickedIds.includes(m.id));
   const enabled = p.enabled !== false;
   const status = !enabled && p.has_key
-    ? { icon: CirclePause, text: "Đang tắt", cls: "text-fg-3" }
+    ? { icon: CirclePause, text: t("Đang tắt"), cls: "text-fg-3" }
     : p.from_system
-      ? { icon: Lock, text: "Đặt từ Windows", cls: "text-fg-2" }
+      ? { icon: Lock, text: t("Đặt từ Windows"), cls: "text-fg-2" }
       : p.available
-        ? { icon: CircleCheck, text: "Đã có key", cls: "text-ok" }
+        ? { icon: CircleCheck, text: t("Đã có key"), cls: "text-ok" }
         : p.has_key && p.needs_endpoint && !p.endpoint
-          ? { icon: TriangleAlert, text: "Thiếu endpoint", cls: "text-warn" }
+          ? { icon: TriangleAlert, text: t("Thiếu endpoint"), cls: "text-warn" }
           : p.has_key
-          ? { icon: TriangleAlert, text: "Chưa dùng được", cls: "text-warn" }
-          : { icon: CircleDashed, text: "Chưa có key", cls: "text-fg-3" };
+          ? { icon: TriangleAlert, text: t("Chưa dùng được"), cls: "text-warn" }
+          : { icon: CircleDashed, text: t("Chưa có key"), cls: "text-fg-3" };
   const StatusIcon = status.icon;
 
   return (
@@ -208,12 +210,15 @@ function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number
           </span>
           <span className="mt-0.5 block truncate text-xs text-fg-3">
             {p.has_key && picked.length
-              ? `Trong notebook: ${picked.slice(0, 2).map((m) => m.label).join(", ")}${
-                  picked.length > 2 ? ` và ${picked.length - 2} model khác` : ""
-                }`
+              ? picked.length > 2
+                ? t("Trong notebook: {names} và {n} model khác", {
+                    names: picked.slice(0, 2).map((m) => m.label).join(", "),
+                    n: picked.length - 2,
+                  })
+                : t("Trong notebook: {names}", { names: picked.map((m) => m.label).join(", ") })
               : p.custom_kind
-                ? "Chưa có model - mở ra để nhập model"
-                : `${p.models.length} model sẵn có`}
+                ? t("Chưa có model - mở ra để nhập model")
+                : t("{n} model sẵn có", { n: p.models.length })}
           </span>
         </span>
         <span className={`hidden shrink-0 items-center gap-1.5 text-xs font-medium sm:inline-flex ${status.cls}`}>
@@ -237,8 +242,10 @@ function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number
             <p className="flex items-start gap-2 rounded-xl border border-line bg-subtle/60 px-3 py-2 text-xs text-fg-2">
               <CirclePause className="mt-px size-3.5 shrink-0 text-fg-3" />
               <span>
-                {p.label} đang <b className="font-medium text-fg">tắt tạm</b>: key vẫn được giữ, nhưng model của hãng không hiện
-                trong notebook và không được gọi. Gạt công tắc ở trên để bật lại.
+                {tr(
+                  "{name} đang <b>tắt tạm</b>: key vẫn được giữ, nhưng model của hãng không hiện trong notebook và không được gọi. Gạt công tắc ở trên để bật lại.",
+                  { name: p.label, b: (c) => <b className="font-medium text-fg">{c}</b> },
+                )}
               </span>
             </p>
           )}
@@ -263,14 +270,14 @@ function EnableSwitch({ p }: { p: ProviderSettings }) {
     setBusy(true);
     try {
       apply(await api.setProviderEnabled(p.id, !enabled));
-      toast(enabled ? `Đã tắt tạm ${p.label} (key vẫn được giữ)` : `Đã bật lại ${p.label}`);
+      toast(enabled ? t("Đã tắt tạm {name} (key vẫn được giữ)", { name: p.label }) : t("Đã bật lại {name}", { name: p.label }));
     } catch (err) {
       toast((err as Error).message, "error");
     } finally {
       setBusy(false);
     }
   };
-  const label = enabled ? `Tắt tạm ${p.label} (giữ key)` : `Bật lại ${p.label}`;
+  const label = enabled ? t("Tắt tạm {name} (giữ key)", { name: p.label }) : t("Bật lại {name}", { name: p.label });
   return (
     <div className="flex shrink-0 items-center self-stretch border-l border-line pl-3 pr-4 sm:pr-5">
       <button
@@ -326,9 +333,9 @@ function KeySection({ p }: { p: ProviderSettings }) {
 
   const remove = async () => {
     const ok = await askConfirm({
-      title: `Xoá key của ${p.label}?`,
-      message: `Model của ${p.label} sẽ không dùng được nữa cho tới khi bạn nhập key mới.`,
-      confirmLabel: "Xoá key",
+      title: t("Xoá key của {name}?", { name: p.label }),
+      message: t("Model của {name} sẽ không dùng được nữa cho tới khi bạn nhập key mới.", { name: p.label }),
+      confirmLabel: t("Xoá key"),
       danger: true,
     });
     if (!ok) return;
@@ -348,7 +355,7 @@ function KeySection({ p }: { p: ProviderSettings }) {
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <label htmlFor={`key-${p.id}`} className="text-xs font-medium text-fg-2">
-          API key
+          {t("API key")}
         </label>
         {p.key_url && (
           <a
@@ -357,15 +364,16 @@ function KeySection({ p }: { p: ProviderSettings }) {
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline"
           >
-            Lấy key <ExternalLink className="size-3" />
+            {t("Lấy key")} <ExternalLink className="size-3" />
           </a>
         )}
       </div>
 
       {p.from_system ? (
         <p className="rounded-xl border border-line bg-subtle/50 px-3 py-2.5 text-xs leading-relaxed text-fg-2">
-          Key{p.key_hint ? ` ${p.key_hint}` : ""} được đặt sẵn trong cài đặt của Windows trên máy này nên không sửa
-          hay xoá ở đây được.
+          {t("Key{hint} được đặt sẵn trong cài đặt của Windows trên máy này nên không sửa hay xoá ở đây được.", {
+            hint: p.key_hint ? ` ${p.key_hint}` : "",
+          })}
         </p>
       ) : (
         <form onSubmit={save} className="flex flex-col gap-2 sm:flex-row">
@@ -377,14 +385,14 @@ function KeySection({ p }: { p: ProviderSettings }) {
               onChange={(e) => setValue(e.target.value)}
               autoComplete="off"
               spellCheck={false}
-              placeholder={p.has_key ? `Đã lưu ${p.key_hint ?? ""} · dán key mới để thay` : "Dán API key vào đây"}
+              placeholder={p.has_key ? t("Đã lưu {hint} · dán key mới để thay", { hint: p.key_hint ?? "" }) : t("Dán API key vào đây")}
               className="h-9 w-full rounded-xl border border-line-strong/80 bg-raised pl-3 pr-9 font-mono text-[12.5px] text-fg outline-none transition placeholder:font-sans placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
             />
             <button
               type="button"
               onClick={() => setShow((v) => !v)}
-              aria-label={show ? "Ẩn key" : "Hiện key"}
-              title={show ? "Ẩn key" : "Hiện key"}
+              aria-label={show ? t("Ẩn key") : t("Hiện key")}
+              title={show ? t("Ẩn key") : t("Hiện key")}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-fg-3 transition hover:bg-subtle hover:text-fg"
             >
               {show ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
@@ -393,10 +401,10 @@ function KeySection({ p }: { p: ProviderSettings }) {
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={!value.trim() || busy !== null} className="flex-1 sm:flex-none">
               {busy === "save" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-              {busy === "save" ? "Đang kiểm tra…" : "Lưu key"}
+              {busy === "save" ? t("Đang kiểm tra…") : t("Lưu key")}
             </Button>
             {p.has_key && (
-              <Button variant="ghost" onClick={remove} disabled={busy !== null} aria-label="Xoá key" title="Xoá key">
+              <Button variant="ghost" onClick={remove} disabled={busy !== null} aria-label={t("Xoá key")} title={t("Xoá key")}>
                 {busy === "delete" ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
               </Button>
             )}
@@ -454,8 +462,9 @@ function EndpointSection({ p }: { p: ProviderSettings }) {
       </label>
       {p.endpoint_from_system ? (
         <p className="rounded-xl border border-line bg-subtle/50 px-3 py-2.5 text-xs leading-relaxed text-fg-2">
-          Endpoint <span className="font-mono">{p.endpoint}</span> được đặt sẵn trong cài đặt của Windows trên máy này
-          nên không sửa ở đây được.
+          {tr("Endpoint {endpoint} được đặt sẵn trong cài đặt của Windows trên máy này nên không sửa ở đây được.", {
+            endpoint: <span className="font-mono">{p.endpoint}</span>,
+          })}
         </p>
       ) : (
         <form onSubmit={save} className="flex flex-col gap-2 sm:flex-row">
@@ -467,21 +476,25 @@ function EndpointSection({ p }: { p: ProviderSettings }) {
             onChange={(e) => setValue(e.target.value)}
             autoComplete="off"
             spellCheck={false}
-            placeholder={p.endpoint ? `${p.endpoint} · dán endpoint mới để thay` : "https://ten-resource.services.ai.azure.com"}
+            placeholder={
+              p.endpoint
+                ? t("{endpoint} · dán endpoint mới để thay", { endpoint: p.endpoint })
+                : t("https://ten-resource.services.ai.azure.com")
+            }
             className="h-9 min-w-0 flex-1 rounded-xl border border-line-strong/80 bg-raised px-3 font-mono text-[12.5px] text-fg outline-none transition placeholder:font-sans placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
           />
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={!value.trim() || busy !== null} className="flex-1 sm:flex-none">
               {busy === "save" && <Loader2 className="size-4 animate-spin" />}
-              Lưu endpoint
+              {t("Lưu endpoint")}
             </Button>
             {p.endpoint && (
               <Button
                 variant="ghost"
                 onClick={() => void send("", "delete")}
                 disabled={busy !== null}
-                aria-label="Xoá endpoint"
-                title="Xoá endpoint"
+                aria-label={t("Xoá endpoint")}
+                title={t("Xoá endpoint")}
               >
                 {busy === "delete" ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
               </Button>
@@ -490,8 +503,10 @@ function EndpointSection({ p }: { p: ProviderSettings }) {
         </form>
       )}
       <p className="mt-1.5 text-[11.5px] leading-relaxed text-fg-3">
-        Lấy ở Microsoft Foundry → resource của bạn → <span className="font-medium text-fg-2">Keys and Endpoint</span>{" "}
-        (dạng https://ten-resource.services.ai.azure.com). Dán cả đường dẫn có /mai/v1 cũng được.
+        {tr(
+          "Lấy ở Microsoft Foundry → resource của bạn → <b>Keys and Endpoint</b> (dạng https://ten-resource.services.ai.azure.com). Dán cả đường dẫn có /mai/v1 cũng được.",
+          { b: (c) => <span className="font-medium text-fg-2">{c}</span> },
+        )}
       </p>
       {result && (
         <p
@@ -517,7 +532,7 @@ function ModelSection({ p }: { p: ProviderSettings }) {
   const toggle = async (m: ModelOption) => {
     const on = pickedIds.includes(m.id);
     if (on && pickedIds.length === 1) {
-      toast("Cần giữ ít nhất một model. Tick model khác trước rồi bỏ model này.", "error");
+      toast(t("Cần giữ ít nhất một model. Tick model khác trước rồi bỏ model này."), "error");
       return;
     }
     setPending(m.id);
@@ -535,8 +550,8 @@ function ModelSection({ p }: { p: ProviderSettings }) {
     setTest({ running: true });
     try {
       const r = await api.testModel(p.id, p.selected_model);
-      const secs = (r.elapsed_ms / 1000).toFixed(1).replace(".", ",");
-      setTest({ running: false, ok: r.ok, text: r.ok ? `${r.message} (${secs} giây)` : r.message });
+      const secs = fmtNum(r.elapsed_ms / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      setTest({ running: false, ok: r.ok, text: r.ok ? t("{message} ({secs} giây)", { message: r.message, secs }) : r.message });
     } catch (err) {
       setTest({ running: false, ok: false, text: (err as Error).message });
     }
@@ -546,22 +561,24 @@ function ModelSection({ p }: { p: ProviderSettings }) {
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-fg-2">
-          Model hiện trong notebook <span className="font-normal text-fg-3">· tick được nhiều model</span>
+          {tr("Model hiện trong notebook <hint>· tick được nhiều model</hint>", {
+            hint: (c) => <span className="font-normal text-fg-3">{c}</span>,
+          })}
         </span>
         {p.available && (
           <button
             type="button"
             onClick={runTest}
             disabled={test.running}
-            title="Gửi một câu rất ngắn tới model đầu tiên đã tick để chắc chắn key và model chạy được (tốn vài chục token)"
+            title={t("Gửi một câu rất ngắn tới model đầu tiên đã tick để chắc chắn key và model chạy được (tốn vài chục token)")}
             className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-accent-text transition hover:bg-accent-soft disabled:opacity-60"
           >
-            {test.running ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />} Chạy thử
+            {test.running ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />} {t("Chạy thử")}
           </button>
         )}
       </div>
 
-      <div role="group" aria-label={`Model của ${p.label} hiện trong notebook`} className="overflow-hidden rounded-xl border border-line">
+      <div role="group" aria-label={t("Model của {name} hiện trong notebook", { name: p.label })} className="overflow-hidden rounded-xl border border-line">
         {p.models.map((m, i) => {
           const active = pickedIds.includes(m.id);
           return (
@@ -594,13 +611,13 @@ function ModelSection({ p }: { p: ProviderSettings }) {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className={`truncate text-[13px] text-fg ${active ? "font-semibold" : "font-medium"}`}>{m.label}</span>
-                    {m.custom && <Tag>Tuỳ chỉnh</Tag>}
+                    {m.custom && <Tag>{t("Tuỳ chỉnh")}</Tag>}
                     {m.unchecked && (
-                      <span title="Thêm khi chưa có key nên chưa kiểm tra tên với hãng. Có key rồi hãy bấm Chạy thử.">
-                        <Tag>Chưa kiểm tra</Tag>
+                      <span title={t("Thêm khi chưa có key nên chưa kiểm tra tên với hãng. Có key rồi hãy bấm Chạy thử.")}>
+                        <Tag>{t("Chưa kiểm tra")}</Tag>
                       </span>
                     )}
-                    {m.cheap && !m.custom && <Tag>Rẻ</Tag>}
+                    {m.cheap && !m.custom && <Tag>{t("Rẻ")}</Tag>}
                   </span>
                   <span className="block truncate text-[11px] tabular-nums text-fg-3" title={m.price_note ?? undefined}>
                     {modelMeta(m)}
@@ -621,8 +638,7 @@ function ModelSection({ p }: { p: ProviderSettings }) {
       )}
       {!p.has_key && (
         <p className="mt-2 text-xs text-fg-3">
-          Thêm key ở trên để dùng các model này. Model tuỳ chỉnh thêm trước khi có key sẽ được kiểm tra khi bạn bấm
-          Chạy thử.
+          {t("Thêm key ở trên để dùng các model này. Model tuỳ chỉnh thêm trước khi có key sẽ được kiểm tra khi bạn bấm Chạy thử.")}
         </p>
       )}
     </div>
@@ -639,11 +655,15 @@ function Tag({ children }: { children: string }) {
 
 function modelMeta(m: ModelOption): string {
   const levels = m.reasoning_levels.length
-    ? `${vi.reasoning[m.reasoning_levels[0]]} → ${vi.reasoning[m.reasoning_levels[m.reasoning_levels.length - 1]]}`
-    : "Không suy luận";
+    ? `${t(LEVEL_LABEL[m.reasoning_levels[0]])} → ${t(LEVEL_LABEL[m.reasoning_levels[m.reasoning_levels.length - 1]])}`
+    : t("Không suy luận");
   return [
-    m.price ? (m.price.input === 0 && m.price.output === 0 ? "Miễn phí" : `${formatPrice(m.price.input)} / ${formatPrice(m.price.output)} mỗi 1M`) : "",
-    m.context_window ? `${formatTokens(m.context_window)} token` : "",
+    m.price
+      ? m.price.input === 0 && m.price.output === 0
+        ? t("Miễn phí")
+        : t("{input} / {output} mỗi 1M", { input: formatPrice(m.price.input), output: formatPrice(m.price.output) })
+      : "",
+    m.context_window ? t("{size} token", { size: formatTokens(m.context_window) }) : "",
     levels,
   ]
     .filter(Boolean)
@@ -660,11 +680,14 @@ function DeleteModel({ p, m }: { p: ProviderSettings; m: ModelOption }) {
       disabled={busy}
       onClick={async () => {
         const ok = await askConfirm({
-          title: "Xoá model này?",
+          title: t("Xoá model này?"),
           message: m.custom
-            ? `"${m.label}" sẽ bị xoá khỏi danh sách của ${p.label}.`
-            : `"${m.label}" sẽ bị ẩn khỏi danh sách của ${p.label}. Bạn có thể khôi phục lại bất cứ lúc nào.`,
-          confirmLabel: "Xoá model",
+            ? t("\"{model}\" sẽ bị xoá khỏi danh sách của {provider}.", { model: m.label, provider: p.label })
+            : t("\"{model}\" sẽ bị ẩn khỏi danh sách của {provider}. Bạn có thể khôi phục lại bất cứ lúc nào.", {
+                model: m.label,
+                provider: p.label,
+              }),
+          confirmLabel: t("Xoá model"),
           danger: true,
         });
         if (!ok) return;
@@ -677,8 +700,8 @@ function DeleteModel({ p, m }: { p: ProviderSettings; m: ModelOption }) {
           setBusy(false);
         }
       }}
-      aria-label={`Xoá model ${m.label}`}
-      title="Xoá model"
+      aria-label={t("Xoá model {name}", { name: m.label })}
+      title={t("Xoá model")}
       className="mr-2 shrink-0 cursor-pointer rounded-md p-1.5 text-fg-3 opacity-60 transition hover:bg-danger-soft hover:text-danger hover:opacity-100 focus-visible:opacity-100"
     >
       {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
@@ -691,7 +714,7 @@ function RestoreHidden({ p }: { p: ProviderSettings }) {
   const [busy, setBusy] = useState(false);
   return (
     <div className="flex items-center justify-between gap-2 rounded-lg bg-subtle/50 px-3 py-2 text-xs text-fg-3">
-      <span>Đã xoá {p.hidden_models} model có sẵn của {p.label}.</span>
+      <span>{t("Đã xoá {n} model có sẵn của {name}.", { n: p.hidden_models, name: p.label })}</span>
       <button
         type="button"
         disabled={busy}
@@ -707,7 +730,7 @@ function RestoreHidden({ p }: { p: ProviderSettings }) {
         }}
         className="inline-flex shrink-0 cursor-pointer items-center gap-1 font-medium text-accent-text hover:underline disabled:opacity-60"
       >
-        {busy ? <Loader2 className="size-3 animate-spin" /> : <RotateCcw className="size-3" />} Khôi phục
+        {busy ? <Loader2 className="size-3 animate-spin" /> : <RotateCcw className="size-3" />} {t("Khôi phục")}
       </button>
     </div>
   );
@@ -718,13 +741,13 @@ function RestoreHidden({ p }: { p: ProviderSettings }) {
 const KIND_INFO: Record<CustomKind, { title: string; hint: string; urlExample: string; modelExample: string }> = {
   anthropic: {
     title: "Anthropic Compatible",
-    hint: "Cổng dùng chuẩn API của Claude (Anthropic).",
+    hint: N("Cổng dùng chuẩn API của Claude (Anthropic)."),
     urlExample: "https://api.example.com/anthropic",
     modelExample: "claude-sonnet-5-5",
   },
   openai: {
     title: "OpenAI Compatible",
-    hint: "Cổng dùng chuẩn API của OpenAI. Phần lớn cổng bên thứ 3 dùng chuẩn này.",
+    hint: N("Cổng dùng chuẩn API của OpenAI. Phần lớn cổng bên thứ 3 dùng chuẩn này."),
     urlExample: "https://api.example.com/v1",
     modelExample: "gpt-4o-mini",
   },
@@ -778,7 +801,11 @@ function CustomProviderDialog({
         ? await api.updateCustomProvider(existing.id, input)
         : await api.createCustomProvider(input);
       apply(p);
-      toast(existing ? `Đã cập nhật "${p.label}"` : `Đã thêm "${p.label}". Mở thẻ để nhập thêm model.`);
+      toast(
+        existing
+          ? t("Đã cập nhật \"{name}\"", { name: p.label })
+          : t("Đã thêm \"{name}\". Mở thẻ để nhập thêm model.", { name: p.label }),
+      );
       onClose();
     } catch (err) {
       setResult({ ok: false, message: (err as Error).message, models: [], tested_model: null });
@@ -793,47 +820,47 @@ function CustomProviderDialog({
     <Dialog
       open
       onClose={onClose}
-      title={existing ? `Sửa ${existing.label}` : `Thêm ${info.title}`}
+      title={existing ? t("Sửa {name}", { name: existing.label }) : t("Thêm {name}", { name: info.title })}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy !== null}>
-            Huỷ
+            {t("Huỷ")}
           </Button>
           <Button onClick={runTest} disabled={!canTest || busy !== null}>
-            {busy === "test" ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} Kiểm tra kết nối
+            {busy === "test" ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} {t("Kiểm tra kết nối")}
           </Button>
           <Button variant="primary" type="submit" form="custom-provider-form" disabled={!canSave || busy !== null}>
             {busy === "save" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-            {existing ? "Lưu" : "Thêm"}
+            {existing ? t("Lưu") : t("Thêm")}
           </Button>
         </>
       }
     >
       <form id="custom-provider-form" onSubmit={save} className="space-y-3.5">
-        <p className="text-[12.5px] leading-relaxed text-fg-2">{info.hint}</p>
-        <Field label="Tên hiển thị" htmlFor="cp-label">
+        <p className="text-[12.5px] leading-relaxed text-fg-2">{t(info.hint)}</p>
+        <Field label={t("Tên hiển thị")} htmlFor="cp-label">
           <input id="cp-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60}
-            placeholder="Ví dụ: Cổng API công ty" className={field} autoFocus={!existing} />
+            placeholder={t("Ví dụ: Cổng API công ty")} className={field} autoFocus={!existing} />
         </Field>
         <Field label="Base URL" htmlFor="cp-url">
           <input id="cp-url" value={baseUrl} onChange={(e) => { setBaseUrl(e.target.value); reset(); }}
             placeholder={info.urlExample} spellCheck={false} autoComplete="off" className={`${field} font-mono text-[12.5px]`} />
         </Field>
-        <Field label={existing ? "API key (để trống = giữ key cũ)" : "API key"} htmlFor="cp-key">
+        <Field label={existing ? t("API key (để trống = giữ key cũ)") : t("API key")} htmlFor="cp-key">
           <div className="relative">
             <input id="cp-key" type={showKey ? "text" : "password"} value={apiKey}
               onChange={(e) => { setApiKey(e.target.value); reset(); }}
-              placeholder={existing?.key_hint ? `Đã lưu ${existing.key_hint}` : "Dán API key của cổng"}
+              placeholder={existing?.key_hint ? t("Đã lưu {hint}", { hint: existing.key_hint }) : t("Dán API key của cổng")}
               autoComplete="off" spellCheck={false} className={`${field} pr-9 font-mono text-[12.5px]`} />
-            <button type="button" onClick={() => setShowKey((v) => !v)} aria-label={showKey ? "Ẩn key" : "Hiện key"}
+            <button type="button" onClick={() => setShowKey((v) => !v)} aria-label={showKey ? t("Ẩn key") : t("Hiện key")}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-fg-3 hover:bg-subtle hover:text-fg">
               {showKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
             </button>
           </div>
         </Field>
-        <Field label="Model để thử (tuỳ chọn)" htmlFor="cp-model">
+        <Field label={t("Model để thử (tuỳ chọn)")} htmlFor="cp-model">
           <input id="cp-model" value={testModel} onChange={(e) => { setTestModel(e.target.value); reset(); }}
-            placeholder={`Để trống = tự lấy model đầu tiên của cổng, vd. ${info.modelExample}`}
+            placeholder={t("Để trống = tự lấy model đầu tiên của cổng, vd. {example}", { example: info.modelExample })}
             spellCheck={false} autoComplete="off" className={`${field} font-mono text-[12.5px]`} />
         </Field>
 
@@ -858,8 +885,7 @@ function CustomProviderDialog({
           </div>
         )}
         <p className="text-[11.5px] leading-relaxed text-fg-3">
-          ResearchBook kiểm tra kết nối trước khi lưu. Nhà cung cấp tuỳ chỉnh không có mức suy luận. Key chỉ lưu trên máy
-          này.
+          {t("ResearchBook kiểm tra kết nối trước khi lưu. Nhà cung cấp tuỳ chỉnh không có mức suy luận. Key chỉ lưu trên máy này.")}
         </p>
       </form>
     </Dialog>
@@ -874,9 +900,9 @@ function CustomProviderInfo({ p }: { p: ProviderSettings }) {
 
   const remove = async () => {
     const ok = await askConfirm({
-      title: `Xoá "${p.label}"?`,
-      message: "Nhà cung cấp này cùng các model và API key đã lưu sẽ bị xoá khỏi ResearchBook.",
-      confirmLabel: "Xoá nhà cung cấp",
+      title: t("Xoá \"{name}\"?", { name: p.label }),
+      message: t("Nhà cung cấp này cùng các model và API key đã lưu sẽ bị xoá khỏi ResearchBook."),
+      confirmLabel: t("Xoá nhà cung cấp"),
       danger: true,
     });
     if (!ok) return;
@@ -885,7 +911,7 @@ function CustomProviderInfo({ p }: { p: ProviderSettings }) {
       await api.deleteCustomProvider(p.id);
       void qc.invalidateQueries({ queryKey: AI_CONFIG_KEY });
       void qc.invalidateQueries({ queryKey: keys.models });
-      toast(`Đã xoá "${p.label}"`);
+      toast(t("Đã xoá \"{name}\"", { name: p.label }));
     } catch (err) {
       toast((err as Error).message, "error");
     } finally {
@@ -896,19 +922,19 @@ function CustomProviderInfo({ p }: { p: ProviderSettings }) {
   return (
     <div className="rounded-xl border border-line bg-subtle/35 px-3.5 py-3">
       <dl className="grid gap-x-3 gap-y-1 text-[12.5px] sm:grid-cols-[6.5rem_1fr]">
-        <dt className="text-fg-3">Loại API</dt>
+        <dt className="text-fg-3">{t("Loại API")}</dt>
         <dd className="text-fg">{p.custom_kind === "anthropic" ? "Anthropic Compatible" : "OpenAI Compatible"}</dd>
         <dt className="text-fg-3">Base URL</dt>
         <dd className="truncate font-mono text-[12px] text-fg" title={p.base_url ?? ""}>{p.base_url}</dd>
-        <dt className="text-fg-3">API key</dt>
-        <dd className="font-mono text-[12px] text-fg">{p.key_hint ?? "chưa có"}</dd>
+        <dt className="text-fg-3">{t("API key")}</dt>
+        <dd className="font-mono text-[12px] text-fg">{p.key_hint ?? t("chưa có")}</dd>
       </dl>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" onClick={() => setEditing(true)}>
-          <Pencil className="size-3.5" /> Sửa kết nối
+          <Pencil className="size-3.5" /> {t("Sửa kết nối")}
         </Button>
         <Button size="sm" variant="ghost" onClick={remove} disabled={busy} className="text-danger hover:bg-danger-soft hover:text-danger">
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />} Xoá nhà cung cấp
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />} {t("Xoá nhà cung cấp")}
         </Button>
       </div>
       {editing && <CustomProviderDialog kind={p.custom_kind!} existing={p} onClose={() => setEditing(false)} />}
@@ -942,7 +968,10 @@ function ImportModelsSection({ p, maxCustom }: { p: ProviderSettings; maxCustom:
       const r = await api.importModels(p.id, models);
       apply(r.provider);
       setPicked([]);
-      toast(r.added.length ? `Đã nhập ${r.added.length} model` : "Không có model mới nào được nhập", r.added.length ? "ok" : "error");
+      toast(
+        r.added.length ? t("Đã nhập {n} model", { n: r.added.length }) : t("Không có model mới nào được nhập"),
+        r.added.length ? "ok" : "error",
+      );
     } catch (err) {
       toast((err as Error).message, "error");
     } finally {
@@ -956,24 +985,28 @@ function ImportModelsSection({ p, maxCustom }: { p: ProviderSettings; maxCustom:
   return (
     <div>
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-medium text-fg-2">Nhập model từ cổng ({p.models.length}/{maxCustom})</span>
+        <span className="text-xs font-medium text-fg-2">
+          {t("Nhập model từ cổng ({used}/{max})", { used: p.models.length, max: maxCustom })}
+        </span>
         <div className="flex gap-2">
           <Button size="sm" onClick={() => void runImport([])} disabled={busy || room === 0}
-            title="Tự chọn tối đa 10 model chat phổ biến (bỏ qua model nhúng, ảnh, giọng nói)">
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5 text-accent-text" />} Tự nhập
+            title={t("Tự chọn tối đa 10 model chat phổ biến (bỏ qua model nhúng, ảnh, giọng nói)")}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5 text-accent-text" />} {t("Tự nhập")}
           </Button>
           {!list.models && (
             <Button size="sm" variant="ghost" onClick={load} disabled={list.loading}>
-              {list.loading ? <Loader2 className="size-3.5 animate-spin" /> : <List className="size-3.5" />} Chọn từ danh sách
+              {list.loading ? <Loader2 className="size-3.5 animate-spin" /> : <List className="size-3.5" />} {t("Chọn từ danh sách")}
             </Button>
           )}
         </div>
       </div>
-      {list.error && <p className="text-xs text-danger">{list.error} Bạn vẫn có thể thêm model bằng tên ở dưới.</p>}
+      {list.error && (
+        <p className="text-xs text-danger">{t("{error} Bạn vẫn có thể thêm model bằng tên ở dưới.", { error: list.error })}</p>
+      )}
       {list.models && (
         <div className="rounded-xl border border-line bg-raised p-2">
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Lọc trong ${list.models.length} model…`}
-            aria-label="Lọc danh sách model"
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Lọc trong {n} model…", { n: list.models.length })}
+            aria-label={t("Lọc danh sách model")}
             className="mb-1.5 h-7 w-full rounded-md border border-line bg-surface px-2 text-xs text-fg outline-none placeholder:text-fg-3 focus:border-accent" />
           <ul className="max-h-48 space-y-px overflow-y-auto">
             {shown.slice(0, 300).map((m) => {
@@ -985,16 +1018,16 @@ function ImportModelsSection({ p, maxCustom }: { p: ProviderSettings; maxCustom:
                     <input type="checkbox" className="rb-checkbox" checked={added || on} disabled={added || (!on && picked.length >= room)}
                       onChange={(e) => setPicked((cur) => (e.target.checked ? [...cur, m] : cur.filter((x) => x !== m)))} />
                     <span className="truncate font-mono text-[11.5px] text-fg-2">{m}</span>
-                    {added && <span className="ml-auto shrink-0 text-[10px] text-fg-3">Đã có</span>}
+                    {added && <span className="ml-auto shrink-0 text-[10px] text-fg-3">{t("Đã có")}</span>}
                   </label>
                 </li>
               );
             })}
           </ul>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-fg-3">Đã chọn {picked.length}/{room}</span>
+            <span className="text-[11px] text-fg-3">{t("Đã chọn {picked}/{max}", { picked: picked.length, max: room })}</span>
             <Button size="sm" variant="primary" disabled={!picked.length || busy} onClick={() => void runImport(picked)}>
-              <Plus className="size-3.5" /> Nhập {picked.length || ""} model
+              <Plus className="size-3.5" /> {picked.length ? t("Nhập {n} model", { n: picked.length }) : t("Nhập model")}
             </Button>
           </div>
         </div>
@@ -1006,10 +1039,10 @@ function ImportModelsSection({ p, maxCustom }: { p: ProviderSettings; maxCustom:
 // ------------------------------------------------------------------ model tuỳ chỉnh
 
 const LEVEL_PRESETS: { key: string; label: string; levels: ReasoningLevel[] | null }[] = [
-  { key: "auto", label: "Tự nhận biết", levels: null },
-  { key: "all", label: "Tức thì → Cao", levels: ["off", "low", "medium", "high"] },
-  { key: "on", label: "Thấp → Cao (không tắt được)", levels: ["low", "medium", "high"] },
-  { key: "none", label: "Không suy luận", levels: [] },
+  { key: "auto", label: N("Tự nhận biết"), levels: null },
+  { key: "all", label: N("Tức thì → Cao"), levels: ["off", "low", "medium", "high"] },
+  { key: "on", label: N("Thấp → Cao (không tắt được)"), levels: ["low", "medium", "high"] },
+  { key: "none", label: N("Không suy luận"), levels: [] },
 ];
 
 function CustomModelSection({ p, maxCustom }: { p: ProviderSettings; maxCustom: number }) {
@@ -1032,7 +1065,7 @@ function CustomModelSection({ p, maxCustom }: { p: ProviderSettings; maxCustom: 
     try {
       const levels = isCustom ? [] : (LEVEL_PRESETS.find((x) => x.key === preset)?.levels ?? null);
       apply(await api.addCustomModel(p.id, { model: name.trim(), label: label.trim() || null, reasoning_levels: levels }));
-      toast(`Đã thêm "${name.trim()}" vào các model hiện trong notebook`);
+      toast(t("Đã thêm \"{name}\" vào các model hiện trong notebook", { name: name.trim() }));
       setName("");
       setLabel("");
       setPreset("auto");
@@ -1049,10 +1082,14 @@ function CustomModelSection({ p, maxCustom }: { p: ProviderSettings; maxCustom: 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-fg-3">
           {isCustom
-            ? "Cổng không liệt kê model bạn cần? Thêm theo đúng tên model, ResearchBook sẽ chạy thử."
-            : `Không thấy model cần dùng? Thêm theo đúng tên model của ${p.label}`}
-          {!isCustom && count > 0 ? ` (${count}/${maxCustom})` : ""}
-          {!isCustom && "."}
+            ? t("Cổng không liệt kê model bạn cần? Thêm theo đúng tên model, ResearchBook sẽ chạy thử.")
+            : count > 0
+              ? t("Không thấy model cần dùng? Thêm theo đúng tên model của {name} ({used}/{max}).", {
+                  name: p.label,
+                  used: count,
+                  max: maxCustom,
+                })
+              : t("Không thấy model cần dùng? Thêm theo đúng tên model của {name}.", { name: p.label })}
         </p>
         <Button
           size="sm"
@@ -1060,13 +1097,13 @@ function CustomModelSection({ p, maxCustom }: { p: ProviderSettings; maxCustom: 
           disabled={full || (isCustom && !p.has_key)}
           title={
             full
-              ? `Đã đủ ${maxCustom} model tuỳ chỉnh`
+              ? t("Đã đủ {n} model tuỳ chỉnh", { n: maxCustom })
               : isCustom && !p.has_key
-                ? "Cần nhập API key của cổng trước để chạy thử model"
+                ? t("Cần nhập API key của cổng trước để chạy thử model")
                 : undefined
           }
         >
-          <Plus className="size-3.5 text-accent-text" /> {isCustom ? "Thêm model theo tên" : "Model tuỳ chỉnh"}
+          <Plus className="size-3.5 text-accent-text" /> {isCustom ? t("Thêm model theo tên") : t("Model tuỳ chỉnh")}
         </Button>
       </div>
     );
@@ -1075,37 +1112,37 @@ function CustomModelSection({ p, maxCustom }: { p: ProviderSettings; maxCustom: 
   return (
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-line bg-subtle/35 p-3.5">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-fg">Thêm model tuỳ chỉnh</span>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Đóng" className="cursor-pointer rounded-md p-1 text-fg-3 hover:bg-muted hover:text-fg">
+        <span className="text-xs font-semibold text-fg">{t("Thêm model tuỳ chỉnh")}</span>
+        <button type="button" onClick={() => setOpen(false)} aria-label={t("Đóng")} className="cursor-pointer rounded-md p-1 text-fg-3 hover:bg-muted hover:text-fg">
           <X className="size-3.5" />
         </button>
       </div>
       <div className="grid gap-2.5 sm:grid-cols-2">
-        <Field label="Tên model (đúng như của hãng)" htmlFor={`cm-${p.id}`}>
+        <Field label={t("Tên model (đúng như của hãng)")} htmlFor={`cm-${p.id}`}>
           <input
             id={`cm-${p.id}`}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={PLACEHOLDER[p.id] ?? "ten-model"}
+            placeholder={t(PLACEHOLDER[p.id] ?? N("ten-model"))}
             spellCheck={false}
             autoComplete="off"
             className="h-9 w-full rounded-lg border border-line-strong/80 bg-raised px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
           />
         </Field>
-        <Field label="Tên hiển thị (tuỳ chọn)" htmlFor={`cl-${p.id}`}>
+        <Field label={t("Tên hiển thị (tuỳ chọn)")} htmlFor={`cl-${p.id}`}>
           <input
             id={`cl-${p.id}`}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             maxLength={120}
-            placeholder="Để trống = lấy tên của hãng"
+            placeholder={t("Để trống = lấy tên của hãng")}
             className="h-9 w-full rounded-lg border border-line-strong/80 bg-raised px-3 text-[13px] text-fg outline-none placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
           />
         </Field>
       </div>
       {!isCustom && p.available && <RemotePicker provider={p} onPick={(name) => setName(name)} />}
       {!isCustom && (
-        <Field label="Mức suy luận" htmlFor={`cr-${p.id}`}>
+        <Field label={t("Mức suy luận")} htmlFor={`cr-${p.id}`}>
           <select
             id={`cr-${p.id}`}
             value={preset}
@@ -1114,7 +1151,7 @@ function CustomModelSection({ p, maxCustom }: { p: ProviderSettings; maxCustom: 
           >
             {LEVEL_PRESETS.map((x) => (
               <option key={x.key} value={x.key}>
-                {x.label}
+                {t(x.label)}
               </option>
             ))}
           </select>
@@ -1128,14 +1165,16 @@ function CustomModelSection({ p, maxCustom }: { p: ProviderSettings; maxCustom: 
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] leading-snug text-fg-3">
           {isCustom
-            ? "ResearchBook chạy thử model này qua cổng (vài token) để chắc chắn dùng được trước khi lưu."
+            ? t("ResearchBook chạy thử model này qua cổng (vài token) để chắc chắn dùng được trước khi lưu.")
             : p.available
-              ? `ResearchBook hỏi ${p.label} để chắc chắn tên model có thật trước khi lưu.`
-              : `Chưa có key nên chưa kiểm tra được tên với ${p.label}: hãy gõ đúng tên. Có key rồi bấm "Chạy thử" để kiểm tra.`}
+              ? t("ResearchBook hỏi {name} để chắc chắn tên model có thật trước khi lưu.", { name: p.label })
+              : t("Chưa có key nên chưa kiểm tra được tên với {name}: hãy gõ đúng tên. Có key rồi bấm \"Chạy thử\" để kiểm tra.", {
+                  name: p.label,
+                })}
         </span>
         <Button type="submit" size="sm" variant="primary" disabled={!name.trim() || busy}>
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-          {busy ? "Đang kiểm tra…" : "Thêm"}
+          {busy ? t("Đang kiểm tra…") : t("Thêm")}
         </Button>
       </div>
     </form>
@@ -1165,7 +1204,7 @@ function RemotePicker({ provider, onPick }: { provider: ProviderSettings; onPick
         className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-accent-text hover:underline disabled:opacity-60"
       >
         {state.loading ? <Loader2 className="size-3 animate-spin" /> : <List className="size-3" />}
-        {state.loading ? vi.models.refreshing : `Xem model hiện có ở ${provider.label}`}
+        {state.loading ? t("Đang hỏi nhà cung cấp…") : t("Xem model hiện có ở {name}", { name: provider.label })}
       </button>
     );
   }
@@ -1177,14 +1216,14 @@ function RemotePicker({ provider, onPick }: { provider: ProviderSettings; onPick
       {!data.ok ? (
         <p className="text-xs text-danger">{data.error}</p>
       ) : data.models.length === 0 ? (
-        <p className="text-xs text-fg-3">{vi.models.remoteNone}</p>
+        <p className="text-xs text-fg-3">{t("Không có model nào.")}</p>
       ) : (
         <>
           <input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder={`Lọc trong ${data.models.length} model…`}
-            aria-label="Lọc danh sách model"
+            placeholder={t("Lọc trong {n} model…", { n: data.models.length })}
+            aria-label={t("Lọc danh sách model")}
             className="mb-1.5 h-7 w-full rounded-md border border-line bg-surface px-2 text-xs text-fg outline-none placeholder:text-fg-3 focus:border-accent"
           />
           <ul className="max-h-44 space-y-px overflow-y-auto">
@@ -1194,12 +1233,12 @@ function RemotePicker({ provider, onPick }: { provider: ProviderSettings; onPick
                   type="button"
                   onClick={() => onPick(m.model)}
                   disabled={m.in_registry}
-                  title={m.in_registry ? vi.models.inRegistry : m.label}
+                  title={m.in_registry ? t("Đã có") : m.label}
                   className="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-1.5 py-1 text-left transition hover:bg-subtle disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
                 >
                   <span className="truncate font-mono text-[11px] text-fg-2">{m.model}</span>
                   <span className="shrink-0 text-[10px] text-fg-3">
-                    {m.in_registry ? vi.models.inRegistry : m.context_window ? formatTokens(m.context_window) : ""}
+                    {m.in_registry ? t("Đã có") : m.context_window ? formatTokens(m.context_window) : ""}
                   </span>
                 </button>
               </li>
@@ -1217,7 +1256,7 @@ const PLACEHOLDER: Record<string, string> = {
   anthropic: "claude-sonnet-5-5",
   deepseek: "deepseek-flash",
   xai: "grok-4.7",
-  openrouter: "hãng/tên-model, vd. qwen/qwen3.8-max",
+  openrouter: N("hãng/tên-model, vd. qwen/qwen3.8-max"),
   groq: "openai/gpt-oss-120b",
   kimi: "kimi-k3.1-pro",
   qwen: "qwen3.8-flash",
@@ -1225,8 +1264,8 @@ const PLACEHOLDER: Record<string, string> = {
   minimax: "MiniMax-M3.1-Flash",
   meta: "muse-spark-1.3",
   commandcode: "deepseek/deepseek-v4.1-flash",
-  mai: "tên deployment, vd. MAI-Code-2-Flash",
-  perplexity: "hãng/tên-model, vd. perplexity/glm-5.3",
+  mai: N("tên deployment, vd. MAI-Code-2-Flash"),
+  perplexity: N("hãng/tên-model, vd. perplexity/glm-5.3"),
   mistral: "mistral-small-latest",
 };
 

@@ -136,7 +136,7 @@ class OpenAIProvider(HTTPProvider):
             elif kind == "error":
                 raise self.abort(_code(data.get("code"), str(data.get("message", ""))), model,
                                  detail=f"stream error: {data}")
-        raise self.abort("interrupted", model, detail="luồng kết thúc khi chưa có response.completed")
+        raise self.abort("interrupted", model, detail="luồng kết thúc khi chưa có response.completed")  # i18n-ignore
 
     def key_check_request(self):
         return f"{self.base_url}/v1/models", {"Authorization": f"Bearer {self.api_key}"}

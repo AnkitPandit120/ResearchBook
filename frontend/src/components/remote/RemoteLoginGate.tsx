@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, Loader2, LockKeyhole } from "lucide-react";
 import { ApiError, REMOTE_LOGIN_EVENT, api } from "../../api/client";
 import type { RemoteSession } from "../../api/types";
+import { t } from "../../i18n";
+import { LanguagePicker } from "../common/LanguagePicker";
 import { Button } from "../common/ui";
 
 export const REMOTE_SESSION_KEY = ["remote-session"] as const;
@@ -62,7 +64,7 @@ function RemoteLoginScreen({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "Đăng nhập · ResearchBook";
+    document.title = t("Đăng nhập · ResearchBook");
   }, []);
 
   const submit = async (e: FormEvent) => {
@@ -75,7 +77,7 @@ function RemoteLoginScreen({ onDone }: { onDone: () => void }) {
       setPassword("");
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không đăng nhập được. Hãy thử lại.");
+      setError(err instanceof ApiError ? err.message : t("Không đăng nhập được. Hãy thử lại."));
     } finally {
       setBusy(false);
     }
@@ -87,12 +89,16 @@ function RemoteLoginScreen({ onDone }: { onDone: () => void }) {
         <div className="flex items-center gap-2.5">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-9" />
           <span className="font-serif text-[20px] font-medium tracking-tight text-fg">ResearchBook</span>
+          {/* Người nước ngoài mở từ điện thoại: đổi ngôn ngữ ngay ở màn hình đăng nhập. */}
+          <span className="ml-auto">
+            <LanguagePicker />
+          </span>
         </div>
         <h1 className="mt-5 flex items-center gap-2 text-[15px] font-medium text-fg">
-          <LockKeyhole className="size-4 text-accent-text" /> Nhập mật khẩu để mở trên thiết bị này
+          <LockKeyhole className="size-4 text-accent-text" /> {t("Nhập mật khẩu để mở trên thiết bị này")}
         </h1>
         <p className="mt-1 text-[13px] leading-relaxed text-fg-3">
-          Mật khẩu do người dùng máy tính chạy ResearchBook đặt ở Cài đặt → Điện thoại.
+          {t("Mật khẩu do người dùng máy tính chạy ResearchBook đặt ở Cài đặt → Điện thoại.")}
         </p>
         <div className="relative mt-4">
           <input
@@ -101,14 +107,14 @@ function RemoteLoginScreen({ onDone }: { onDone: () => void }) {
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
             autoFocus
-            aria-label="Mật khẩu"
-            placeholder="Mật khẩu"
+            aria-label={t("Mật khẩu")}
+            placeholder={t("Mật khẩu")}
             className="h-11 w-full rounded-xl border border-line-strong/80 bg-raised pl-3.5 pr-11 text-[15px] text-fg outline-none transition placeholder:text-fg-3 focus:border-accent focus:ring-3 focus:ring-accent-soft"
           />
           <button
             type="button"
             onClick={() => setShow((v) => !v)}
-            aria-label={show ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            aria-label={show ? t("Ẩn mật khẩu") : t("Hiện mật khẩu")}
             className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg p-2 text-fg-3 transition hover:bg-subtle hover:text-fg"
           >
             {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -120,7 +126,7 @@ function RemoteLoginScreen({ onDone }: { onDone: () => void }) {
           </p>
         )}
         <Button type="submit" variant="primary" disabled={!password || busy} className="mt-4 h-11 w-full text-[15px]">
-          {busy ? <Loader2 className="size-4 animate-spin" /> : null} Mở ResearchBook
+          {busy ? <Loader2 className="size-4 animate-spin" /> : null} {t("Mở ResearchBook")}
         </Button>
       </form>
     </div>

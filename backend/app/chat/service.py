@@ -2,7 +2,7 @@
 
 Thứ tự event SSE gửi về client:
     start     {message_id, user_message_id, model_id, model_label, provider, reasoning_level,
-               supports_reasoning, retrieval: {mode, reason, source_count, chunk_count},
+               supports_reasoning, retrieval: {mode, reason, source_count, chunk_count, translated_query?},
                context: {...ước lượng token, cảnh báo context window...}}
     thinking  {text}                        (0..n lần - tóm tắt suy luận, nếu model trả về)
     token     {text}                        (0..n lần)
@@ -15,6 +15,11 @@ hoặc khi lỗi:
 
 Phần suy luận được lưu riêng (messages.thinking) để xem lại, KHÔNG được gửi lại cho AI ở
 các lượt sau và KHÔNG được dùng để tìm trích dẫn (trích dẫn chỉ lấy từ câu trả lời).
+
+Ngôn ngữ trả lời (notebooks.answer_lang, chat/language.py): cố định thì nằm cuối system prompt (giống nhau mọi câu
+hỏi -> vẫn được cache) và nhắc lại ngay trước câu hỏi; "auto" thì dòng nhắc trước câu hỏi nói ngôn ngữ đoán được của
+câu hỏi. Câu hỏi khác ngôn ngữ chính của tài liệu và lượt này phải tìm kiếm: dịch câu hỏi sang ngôn ngữ tài liệu rồi
+tìm bằng cả hai câu (chat/translate.py); bản dịch hiện ở retrieval.translated_query và lưu trong usage.
 
 Huỷ giữa chừng: khi client ngắt kết nối, Starlette huỷ việc gửi luồng -> CancelledError
 lan vào generator của provider (đóng kết nối HTTP tới nhà cung cấp: dừng sinh token,
@@ -35,16 +40,20 @@ import anyio
 
 from ..config import settings
 from ..db import connect, new_id, now_iso
+from ..i18n import tr
 from ..providers.base import ChatMessage, LLMProvider, StreamEvent
 from ..providers.model_info import ModelInfo
 from ..providers.pricing import usage_cost
 from ..retrieval import RetrievalResult, retrieve
 from ..retrieval.focus import focus_budget
-from ..retrieval.service import wide_top_k
+from ..retrieval.service import wide_top_k, will_search
 from ..services import budget
+from ..services.langdetect import detect, notebook_doc_lang
 from .citation_check import load_page_labels
 from .citations import map_citations
 from .followups import FollowupSplitter
+from .language import language_block, language_reminder
+from .translate import needs_translation, translate_query
 from ..services import tokencal
 from ..services.chunker import estimate_tokens
 from .prompts import SYSTEM_PROMPT, build_user_turn, format_sources, number_chunks, question_block, system_outline
@@ -79,15 +88,23 @@ class ChatRequest:
     style: str = "default"
     length: str = "default"
     custom_prompt: str | None = None
+    # "Ngôn ngữ trả lời" của notebook: auto | vi | en | fr (chat/language.py).
+    answer_lang: str = "auto"
+    # Model + provider để dịch câu hỏi khi khác ngôn ngữ tài liệu (None = không dịch). Xem chat/translate.py.
+    translator: tuple[ModelInfo, LLMProvider] | None = None
 
     @property
     def system_prompt(self) -> str:
-        return SYSTEM_PROMPT + style_block(self.style, self.length, self.custom_prompt)
+        return (SYSTEM_PROMPT + style_block(self.style, self.length, self.custom_prompt, self.answer_lang)
+                + language_block(self.answer_lang))
 
-    @property
-    def reminder(self) -> str:
-        """Nhắc lại cách trả lời đã thiết lập, đặt ngay trước câu hỏi."""
-        return style_reminder(self.style, self.length, self.custom_prompt)
+    def reminder(self, question_lang: str | None = None) -> str:
+        """Nhắc lại cách trả lời đã thiết lập + ngôn ngữ trả lời, đặt ngay trước câu hỏi.
+
+        question_lang: ngôn ngữ đoán được của câu hỏi (dùng khi "Ngôn ngữ trả lời" là Mặc định)."""
+        custom = self.style == "custom" and bool((self.custom_prompt or "").strip())
+        return (style_reminder(self.style, self.length, self.custom_prompt)
+                + language_reminder(self.answer_lang, question_lang, custom_style=custom))
 
 
 def sse(event: str, data: dict) -> str:
@@ -211,10 +228,15 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
             row = conn.execute("SELECT rowid FROM messages WHERE id = ?", (req.retry_of,)).fetchone()
             before = row["rowid"] if row else None
         history = load_history(conn, req.notebook_id, req.history_turns, before_rowid=before)
+        question_lang = question_language(req.question, history)
         # Câu hỏi tiếp nối ngắn ("tại sao vậy?") tra cứu kèm câu hỏi trước để đúng chủ đề đang nói.
+        query = contextual_query(req.question, history)
+        # Hỏi khác ngôn ngữ tài liệu (vd. hỏi tiếng Pháp về tài liệu tiếng Việt): tìm kèm bản dịch câu hỏi.
+        translated = await cross_language_query(conn, req, query, question_lang)
         retrieval = await asyncio.to_thread(
-            _retrieve, req.notebook_id, contextual_query(req.question, history), req.retrieval_mode,
+            _retrieve, req.notebook_id, query, req.retrieval_mode,
             req.model.context_window, retrieval_factor(req.length, req.question),
+            extra_queries=(translated,) if translated else (),
         )
         refs = number_chunks(retrieval.chunks)
         page_labels = load_page_labels(conn, (r.chunk.source_id for r in refs))
@@ -238,6 +260,7 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
                 "chunk_count": len(retrieval.chunks),
                 "sources_used": len({c.source_id for c in retrieval.chunks}),
                 "retrievers": retrieval.retrievers,
+                "translated_query": translated if retrieval.mode == "search" else None,
             },
             "context": req.context,
         })
@@ -246,7 +269,7 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
         # lịch sử dài thì đánh dấu điểm cache cuối lịch sử (lượt sau đọc lại từ cache, xem mark_history_cache).
         system = req.system_prompt + system_outline(outline)
         messages = [*mark_history_cache(history), user_turn(req.question, refs, page_labels, retrieval.mode,
-                                                             reminder=req.reminder)]
+                                                             reminder=req.reminder(question_lang))]
         stream = req.provider.stream_chat(
             messages,
             system,
@@ -306,6 +329,8 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
             "retrieval_retrievers": retrieval.retrievers,
             "elapsed_ms": int((time.monotonic() - started) * 1000),
         }
+        if translated and retrieval.mode == "search":
+            meta["translated_query"] = translated
         if invalid:
             meta["invalid_citations"] = invalid
         _finish(conn, message_id, content=content, thinking="".join(thinking), status="done",
@@ -321,7 +346,7 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
             _finish(conn, message_id, content="".join(answer), thinking="".join(thinking),
                     status="error", citations=None, usage=usage, meta={"error": "internal"}, req=req)
             finished = True
-        yield sse("error", {"code": "internal", "message": "Đã xảy ra lỗi trong ResearchBook. Hãy thử lại.",
+        yield sse("error", {"code": "internal", "message": tr("Đã xảy ra lỗi trong ResearchBook. Hãy thử lại."),
                             "message_id": message_id, "retry_with_other_model": False,
                             "alternatives": []})
     finally:
@@ -398,9 +423,38 @@ def contextual_query(question: str, history: Sequence[ChatMessage]) -> str:
         return question
     return f"{prev}\n{question}"
 
+def question_language(question: str, history: Sequence[ChatMessage]) -> str | None:
+    """Ngôn ngữ của câu hỏi (vi / en / fr); câu quá ngắn ("ok", "và?") thì theo câu hỏi trước của người dùng."""
+    lang = detect(question)
+    if lang:
+        return lang
+    prev = next((m.content for m in reversed(history) if m.role == "user" and m.content.strip()), None)
+    return detect(prev) if prev else None
+
+
+async def cross_language_query(conn: sqlite3.Connection, req: ChatRequest, query: str,
+                               question_lang: str | None) -> str | None:
+    """Bản dịch câu tra cứu sang ngôn ngữ chính của tài liệu, khi cần (xem chat/translate.py); None = tìm bằng câu
+    gốc. Không bao giờ ném lỗi."""
+    if req.translator is None or question_lang is None:
+        return None
+    try:
+        doc_lang = notebook_doc_lang(conn, req.notebook_id)
+        if not needs_translation(question_lang, doc_lang):
+            return None
+        if not will_search(conn, req.notebook_id, req.retrieval_mode, req.model.context_window):  # type: ignore[arg-type]
+            return None
+        model, provider = req.translator
+        return await translate_query(req.notebook_id, query, doc_lang, model, provider)  # type: ignore[arg-type]
+    except Exception:  # noqa: BLE001 - dịch chỉ là phần thêm, không làm hỏng chat
+        log.warning("Không dịch được câu hỏi để tìm kiếm", exc_info=True)
+        return None
+
+
 def _retrieve(notebook_id: str, question: str, mode: str, context_window: int | None,
-              factor: float = 1.0) -> RetrievalResult:
-    """factor > 1 (độ dài "Dài hơn"): tìm nhiều đoạn hơn để đủ chất liệu cho câu trả lời chi tiết."""
+              factor: float = 1.0, extra_queries: Sequence[str] = ()) -> RetrievalResult:
+    """factor > 1 (độ dài "Dài hơn"): tìm nhiều đoạn hơn để đủ chất liệu cho câu trả lời chi tiết.
+    extra_queries: câu tra cứu thêm (câu hỏi đã dịch sang ngôn ngữ của tài liệu)."""
     conn = connect()
     try:
         # Model có context nhỏ (vd. giới hạn token/phút của gói miễn phí): chế độ tìm kiếm cũng
@@ -415,6 +469,6 @@ def _retrieve(notebook_id: str, question: str, mode: str, context_window: int | 
             focus_tokens = min(focus_tokens, max_tokens)
         return retrieve(conn, notebook_id, question, mode=mode,  # type: ignore[arg-type]
                         context_window=context_window, top_k=top_k, max_tokens=max_tokens, neighbors=1,
-                        focus_tokens=focus_tokens)
+                        focus_tokens=focus_tokens, extra_queries=extra_queries)
     finally:
         conn.close()

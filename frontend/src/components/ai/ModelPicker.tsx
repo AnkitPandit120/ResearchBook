@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookmarkCheck, Check, ChevronDown, Gauge, Settings2, Sparkles, TriangleAlert } from "lucide-react";
 import type { ModelOption, ModelsResponse, ReasoningLevel } from "../../api/types";
-import { vi } from "../../i18n/vi";
-import { allowedLevels, formatPrice, formatTokens, LEVELS } from "../../lib/models";
+import { t } from "../../i18n";
+import { allowedLevels, formatPrice, formatTokens, LEVEL_HINT, LEVEL_LABEL, LEVELS } from "../../lib/models";
 import { Popover } from "../common/Popover";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { useSettingsFrom } from "../common/SettingsLink";
@@ -56,9 +56,9 @@ export function ModelPicker({
         to="/settings"
         state={settingsFrom}
         className="inline-flex items-center gap-1.5 rounded-lg border border-warn-line bg-warn-soft px-2.5 py-1 text-xs text-warn transition hover:brightness-95"
-        title={vi.models.noneHint}
+        title={t("Chưa có API key nào. Mở Cài đặt (biểu tượng bánh răng) → AI & API key và dán key của một hãng AI.")}
       >
-        <TriangleAlert className="size-3.5 shrink-0" /> {vi.models.none}
+        <TriangleAlert className="size-3.5 shrink-0" /> {t("Chưa có model nào dùng được")}
       </Link>
     );
   }
@@ -77,7 +77,7 @@ export function ModelPicker({
           onClick={toggle}
           aria-haspopup="menu"
           aria-expanded={open}
-          title={vi.models.label}
+          title={t("Model")}
           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-fg transition hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50 ${
             fullWidth ? "w-full justify-between" : "max-w-[14.5rem]"
           } ${open ? "bg-subtle" : ""}`}
@@ -88,7 +88,7 @@ export function ModelPicker({
             ) : (
               <Sparkles className="size-3.5 shrink-0 text-accent-text" />
             )}
-            <span className="truncate">{value?.label ?? vi.models.label}</span>
+            <span className="truncate">{value?.label ?? t("Model")}</span>
           </span>
           <ChevronDown className={`size-3.5 shrink-0 text-fg-3 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
@@ -101,10 +101,10 @@ export function ModelPicker({
             const active = m.id === value?.id;
             const meta = [
               m.provider_label,
-              m.context_window ? vi.models.context(formatTokens(m.context_window)) : "",
+              m.context_window ? t("{size} token", { size: formatTokens(m.context_window) }) : "",
               m.price
                 ? m.price.input === 0 && m.price.output === 0
-                  ? "Miễn phí"
+                  ? t("Miễn phí")
                   : `${formatPrice(m.price.input)} / ${formatPrice(m.price.output)}`
                 : "",
             ]
@@ -134,10 +134,10 @@ export function ModelPicker({
                     {active && <Check className="size-3.5 shrink-0 text-accent-text" aria-hidden />}
                     {m.id === savedDefaultId && (
                       <span
-                        title={vi.models.savedDefault}
+                        title={t("Mặc định của notebook")}
                         className="shrink-0 rounded bg-muted/80 px-1 py-px text-[9.5px] font-semibold uppercase tracking-wide text-fg-3"
                       >
-                        Mặc định
+                        {t("Mặc định")}
                       </span>
                     )}
                   </span>
@@ -149,7 +149,7 @@ export function ModelPicker({
 
           {data.errors.length > 0 && (
             <div className="mx-1 mt-1.5 rounded-lg border border-warn-line bg-warn-soft px-2.5 py-2 text-[11px] leading-snug text-warn">
-              <div className="mb-0.5 font-medium">{vi.models.configErrors}</div>
+              <div className="mb-0.5 font-medium">{t("Danh sách model có lỗi:")}</div>
               {data.errors.map((e) => (
                 <div key={e}>• {e}</div>
               ))}
@@ -167,7 +167,7 @@ export function ModelPicker({
                 className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-accent-text transition hover:bg-accent-soft"
               >
                 <BookmarkCheck className="size-3.5 shrink-0" />
-                <span className="truncate">{vi.models.saveDefault}</span>
+                <span className="truncate">{t("Đặt làm mặc định cho notebook")}</span>
               </button>
             )}
             <Link
@@ -177,7 +177,7 @@ export function ModelPicker({
               className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-fg-2 transition hover:bg-subtle hover:text-fg"
             >
               <Settings2 className="size-3.5 shrink-0 text-fg-3" />
-              <span className="truncate">{vi.models.manage}</span>
+              <span className="truncate">{t("Quản lý model & API key")}</span>
             </Link>
           </div>
         </div>
@@ -251,19 +251,19 @@ export function ReasoningSlider({ model, value, onChange, disabled, showHint }: 
       <div className="flex items-center gap-3">
         <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-fg-2">
           <Gauge className="size-3.5 shrink-0 text-fg-3" aria-hidden />
-          <span className="truncate">{vi.reasoning.label}</span>
+          <span className="truncate">{t("Mức suy luận")}</span>
         </span>
 
         <div
           ref={trackRef}
           role="slider"
           tabIndex={interactive ? 0 : -1}
-          title={`${vi.reasoning[allowed[0]]} → ${vi.reasoning[allowed[maxIdx]]}`}
-          aria-label={vi.reasoning.label}
+          title={`${t(LEVEL_LABEL[allowed[0]])} → ${t(LEVEL_LABEL[allowed[maxIdx]])}`}
+          aria-label={t("Mức suy luận")}
           aria-valuemin={0}
           aria-valuemax={maxIdx}
           aria-valuenow={idx}
-          aria-valuetext={vi.reasoning[current]}
+          aria-valuetext={t(LEVEL_LABEL[current])}
           aria-disabled={!interactive}
           onPointerDown={(e) => {
             if (!interactive) return;
@@ -319,11 +319,11 @@ export function ReasoningSlider({ model, value, onChange, disabled, showHint }: 
         </div>
 
         <span className={`w-12 shrink-0 text-xs font-semibold transition-colors ${EFFORT_TEXT[current]}`}>
-          {vi.reasoning[current]}
+          {t(LEVEL_LABEL[current])}
         </span>
       </div>
 
-      {showHint && <p className="mt-1.5 text-[11px] leading-snug text-fg-3">{vi.reasoning.hint[current]}</p>}
+      {showHint && <p className="mt-1.5 text-[11px] leading-snug text-fg-3">{t(LEVEL_HINT[current])}</p>}
     </div>
   );
 }
@@ -371,13 +371,13 @@ export function ReasoningPicker({ model, value, onChange, disabled, side = "top"
           onClick={toggle}
           aria-haspopup="dialog"
           aria-expanded={open}
-          title={`${vi.reasoning.label}: ${vi.reasoning[current]}`}
+          title={t("Mức suy luận: {level}", { level: t(LEVEL_LABEL[current]) })}
           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50 ${
             open ? "bg-subtle" : ""
           }`}
         >
           <EffortMeter level={current} />
-          <span className={EFFORT_TEXT[current]}>{vi.reasoning[current]}</span>
+          <span className={EFFORT_TEXT[current]}>{t(LEVEL_LABEL[current])}</span>
           <ChevronDown className={`size-3.5 text-fg-3 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
       )}

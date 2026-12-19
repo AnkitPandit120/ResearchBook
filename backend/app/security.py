@@ -19,6 +19,8 @@ from urllib.parse import urlsplit
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from .i18n import tr
+
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 MAX_JSON_BODY = 10 * 1024 * 1024  # 10 MB: dư cho "dán văn bản" (tối đa 2 triệu ký tự)
@@ -59,7 +61,7 @@ class LocalOnlyMiddleware:
         via_remote = bool(scope.get("researchbook.remote"))
 
         if host and host not in self.allowed and not via_remote:
-            await _reject(send, 421, "Tên máy chủ không hợp lệ. Hãy mở ResearchBook bằng http://127.0.0.1:8000")
+            await _reject(send, 421, tr("Tên máy chủ không hợp lệ. Hãy mở ResearchBook bằng http://127.0.0.1:8000"))
             return
 
         if path.startswith("/api/") and method in UNSAFE_METHODS:
@@ -67,22 +69,22 @@ class LocalOnlyMiddleware:
             site = headers.get("sec-fetch-site")
             if not via_remote and (site == "cross-site" or (origin and origin != "null"
                                                             and _host_only(urlsplit(origin).netloc) not in self.allowed)):
-                await _reject(send, 403, "Yêu cầu từ trang web khác bị chặn.")
+                await _reject(send, 403, tr("Yêu cầu từ trang web khác bị chặn."))
                 return
             if origin == "null":
-                await _reject(send, 403, "Yêu cầu từ trang web khác bị chặn.")
+                await _reject(send, 403, tr("Yêu cầu từ trang web khác bị chặn."))
                 return
             ctype = headers.get("content-type", "")
             if not ctype.startswith("multipart/form-data"):
                 length = headers.get("content-length", "")
                 if length.isdigit() and int(length) > MAX_JSON_BODY:
-                    await _reject(send, 413, "Dữ liệu gửi lên quá lớn.")
+                    await _reject(send, 413, tr("Dữ liệu gửi lên quá lớn."))
                     return
                 # Đọc trước body (kể cả gửi dạng chunked, không có Content-Length) và dừng ngay
                 # khi vượt giới hạn; sau đó trả lại nguyên body cho ứng dụng.
                 body = await _read_limited(receive, MAX_JSON_BODY)
                 if body is None:
-                    await _reject(send, 413, "Dữ liệu gửi lên quá lớn.")
+                    await _reject(send, 413, tr("Dữ liệu gửi lên quá lớn."))
                     return
                 receive = _replay(body, receive)
 

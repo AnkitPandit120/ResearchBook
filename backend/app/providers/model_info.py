@@ -6,12 +6,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..i18n import N_
 from .pricing import Price
 
 # 4 mức suy luận thống nhất trên giao diện: Tức thì / Thấp / Vừa / Cao.
 # ("off" = trả lời ngay, không hoặc gần như không suy luận - tên hiển thị là "Tức thì".)
 LEVELS: tuple[str, ...] = ("off", "low", "medium", "high")
-LEVEL_LABELS = {"off": "Tức thì", "low": "Thấp", "medium": "Vừa", "high": "Cao"}
+LEVEL_LABELS = {"off": N_("Tức thì"), "low": N_("Thấp"), "medium": N_("Vừa"), "high": N_("Cao")}  # dịch: tr()
 _RANK = {lv: i for i, lv in enumerate(LEVELS)}
 
 

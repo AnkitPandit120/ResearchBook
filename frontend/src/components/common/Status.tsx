@@ -1,8 +1,8 @@
 import { AlertTriangle, Loader2 } from "lucide-react";
-import { vi } from "../../i18n/vi";
+import { t } from "../../i18n";
 import { Button } from "./ui";
 
-export function Spinner({ label = vi.common.loading }: { label?: string }) {
+export function Spinner({ label = t("Đang tải…") }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-2.5 py-16 text-sm text-fg-3" role="status">
       <Loader2 className="size-4 animate-spin text-accent-text" aria-hidden />
@@ -20,7 +20,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <p className="text-sm leading-relaxed text-fg-2">{message}</p>
       {onRetry && (
         <Button onClick={onRetry}>
-          {vi.errors.retry}
+          {t("Thử lại")}
         </Button>
       )}
     </div>
@@ -37,7 +37,7 @@ export function InlineError({ message, onRetry, className = "" }: { message: str
       <p className="text-sm leading-relaxed text-fg-2">{message}</p>
       {onRetry && (
         <Button size="sm" onClick={onRetry}>
-          {vi.errors.retry}
+          {t("Thử lại")}
         </Button>
       )}
     </div>

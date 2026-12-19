@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { AISettings, Notebook, NotebookUpdate } from "./types";
+import type { AISettings, AnswerLang, Notebook, NotebookUpdate } from "./types";
 import { toast } from "../components/common/ui";
-import { vi } from "../i18n/vi";
+import { t } from "../i18n";
 
 export const keys = {
   notebooks: ["notebooks"] as const,
@@ -44,14 +44,14 @@ export function useSourceGate(notebookId: string): SourceGate {
   const sources = useSources(notebookId);
   const list = sources.data;
   const locked = (reason: string | null, processing = false) => ({ ready: false, reason, processing });
-  if (!list) return locked(sources.isError ? vi.sourceGate.loadError : null);
+  if (!list) return locked(sources.isError ? t("Không tải được danh sách nguồn.") : null);
   const on = list.filter((s) => s.enabled);
   if (on.some((s) => s.status === "ready")) return { ready: true, reason: null, processing: false };
-  if (!list.length) return locked(vi.sourceGate.empty);
-  if (!on.length) return locked(vi.sourceGate.noneEnabled);
+  if (!list.length) return locked(t("Chưa có nguồn nào. Thêm ít nhất 1 nguồn để bắt đầu."));
+  if (!on.length) return locked(t("Chưa bật nguồn nào. Tích chọn ít nhất 1 nguồn để bắt đầu."));
   return on.some((s) => s.status === "pending" || s.status === "processing")
-    ? locked(vi.sourceGate.processing, true)
-    : locked(vi.sourceGate.failed);
+    ? locked(t("Nguồn đang được xử lý, chờ một chút…"), true)
+    : locked(t("Các nguồn đang bật đều bị lỗi. Bật nguồn khác hoặc xử lý lại."));
 }
 
 /** Tiến độ mã hoá nguồn (tìm theo ý nghĩa). Hỏi lại thường xuyên khi đang tải model / đang mã hoá. */
@@ -125,6 +125,25 @@ export function useUpdateNotebook() {
       qc.setQueryData(keys.notebook(nb.id), nb);
       return qc.invalidateQueries({ queryKey: keys.notebooks });
     },
+  });
+}
+
+/** Ngôn ngữ trả lời của notebook: đổi ngay trên giao diện, lỗi thì trả lại như cũ. */
+export function useSetAnswerLang() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, lang }: { id: string; lang: AnswerLang }) => api.setAnswerLang(id, lang),
+    onMutate: async ({ id, lang }) => {
+      await qc.cancelQueries({ queryKey: keys.notebook(id) });
+      const before = qc.getQueryData<Notebook>(keys.notebook(id));
+      if (before) qc.setQueryData(keys.notebook(id), { ...before, answer_lang: lang });
+      return { before };
+    },
+    onError: (e, { id }, ctx) => {
+      if (ctx?.before) qc.setQueryData(keys.notebook(id), ctx.before);
+      toast((e as Error).message, "error");
+    },
+    onSuccess: (nb) => qc.setQueryData(keys.notebook(nb.id), nb),
   });
 }
 

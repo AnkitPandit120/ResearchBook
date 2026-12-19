@@ -1,0 +1,124 @@
+/*
+ * Ảnh minh hoạ động của "Hướng dẫn dùng sổ tay" (Cài đặt → Giới thiệu), xem Stage.tsx.
+ * Chỉ dùng opacity / transform / clip-path (máy yếu vẫn mượt), màu lấy từ biến giao diện sáng / tối.
+ */
+
+.g-stage {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Bước "về đầu vòng lặp": mọi thứ trở lại trạng thái ban đầu ngay, không chạy hiệu ứng ngược. */
+[data-g-instant],
+[data-g-instant] *,
+[data-g-instant] *::before,
+[data-g-instant] *::after {
+  transition: none !important;
+}
+
+/* Khung đang khuất khỏi màn hình / có hộp thoại phóng to: dừng mọi chuyển động để đỡ tốn CPU. */
+[data-g-paused] *,
+[data-g-paused] *::before,
+[data-g-paused] *::after {
+  animation-play-state: paused !important;
+}
+
+.g-cursor {
+  transition:
+    transform 640ms cubic-bezier(0.45, 0.05, 0.25, 1),
+    opacity 220ms ease;
+  will-change: transform;
+}
+.g-cursor svg {
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+  transition: transform 120ms ease;
+}
+
+@keyframes g-ripple {
+  from {
+    transform: translate(-50%, -50%) scale(0.25);
+    opacity: 0.7;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+.g-ripple {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--rb-accent) 38%, transparent);
+  opacity: 0;
+  animation: g-ripple 520ms ease-out both;
+}
+
+/* Hộp thoại / thẻ mới hiện ra. */
+@keyframes g-pop {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.96);
+  }
+}
+.g-pop {
+  animation: g-pop 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes g-in {
+  from {
+    opacity: 0;
+  }
+}
+.g-in {
+  animation: g-in 320ms ease-out both;
+}
+
+/* Gõ chữ: lộ dần từ trái sang theo từng nấc (--g-n nấc trong --g-d). */
+@keyframes g-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+.g-type {
+  display: inline-block;
+  white-space: nowrap;
+  animation: g-wipe var(--g-d, 1000ms) steps(var(--g-n, 16), end) both;
+}
+/* Câu trả lời đang hiện dần (streaming). */
+.g-stream {
+  animation: g-wipe 460ms cubic-bezier(0.3, 0.6, 0.4, 1) both;
+}
+
+/* Thanh tiến trình chạy tới đầy trong --g-d. */
+@keyframes g-fill {
+  from {
+    transform: scaleX(0.02);
+  }
+}
+.g-fill {
+  transform-origin: left center;
+  animation: g-fill var(--g-d, 1200ms) cubic-bezier(0.4, 0, 0.3, 1) both;
+}
+
+/* Đoạn gốc được tô sáng khi bấm trích dẫn (như .rb-highlight). */
+@keyframes g-flash {
+  from {
+    background: color-mix(in srgb, var(--rb-accent) 42%, transparent);
+  }
+}
+.g-flash {
+  animation: g-flash 1.3s ease-out both;
+}
+
+/* Giảm chuyển động (cài đặt của hệ điều hành): chỉ hiện một khung tĩnh có ý nghĩa. */
+@media (prefers-reduced-motion: reduce) {
+  .g-stage *,
+  .g-stage *::before,
+  .g-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

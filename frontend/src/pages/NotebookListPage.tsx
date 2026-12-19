@@ -28,6 +28,7 @@ import { Popover } from "../components/common/Popover";
 import { SettingsLink } from "../components/common/SettingsLink";
 import { ErrorState, Spinner } from "../components/common/Status";
 import { ThemeToggle } from "../components/common/ThemeToggle";
+import { LanguagePicker } from "../components/common/LanguagePicker";
 import { EmojiButton } from "../components/common/EmojiButton";
 import { EmojiPicker } from "../components/common/EmojiPicker";
 import { ShutdownButton, VersionBadge } from "../components/common/SystemControls";
@@ -39,9 +40,8 @@ import { CreateNotebookDialog } from "../components/notebook/CreateNotebookDialo
 import { PasswordDialog } from "../components/notebook/NotebookSettingsDialogs";
 import { WelcomeWizard } from "../components/onboarding/WelcomeWizard";
 import { useRemoteView } from "../components/remote/RemoteLoginGate";
-import { vi } from "../i18n/vi";
-
-const dateFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" });
+import { fmtDate, t } from "../i18n";
+import { nbTitle } from "../lib/notebookTitle";
 
 type View = "grid" | "list";
 const VIEW_KEY = "rb-notebook-view";
@@ -109,18 +109,19 @@ export default function NotebookListPage() {
   const all = notebooks.data ?? [];
   const hasNotebooks = all.length > 0;
   const q = fold(query.trim());
-  const shown = q ? all.filter((nb) => fold(nb.title).includes(q)) : all;
+  const shown = q ? all.filter((nb) => fold(nbTitle(nb.title)).includes(q)) : all;
 
   return (
     <div className="min-h-full">
       <header className="sticky top-0 z-10 border-b border-line/85 bg-canvas/88 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-4 py-3 sm:px-6">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-9 shrink-0" />
-          <span className="font-serif text-[20px] font-medium tracking-tight text-fg max-sm:hidden">{vi.appName}</span>
+          <span className="font-serif text-[20px] font-medium tracking-tight text-fg max-sm:hidden">ResearchBook</span>
 
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {hasNotebooks && <SearchBox value={query} onChange={setQuery} />}
             <WhatsNewButton holdAutoOpen={(!remoteView && onboarding.isPending) || wizardOpen} />
+            <LanguagePicker />
             <ThemeToggle />
             <SettingsLink />
             {!remoteView && <ShutdownButton />}
@@ -134,22 +135,24 @@ export default function NotebookListPage() {
       {!remoteView && <VersionBadge />}
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <div>
+        {/* Màn rộng: chữ tự xuống dòng để hai nút luôn ở bên phải (câu tiếng Pháp / Tây Ban Nha dài hơn tiếng Việt).
+            Điện thoại: nút xuống dưới chữ. */}
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:flex-nowrap">
+          <div className="min-w-0 sm:flex-1">
             <h1 className="font-serif text-[28px] font-medium leading-tight tracking-tight text-fg sm:text-[32px]">
-              {vi.notebooks.heading}
+              {t("Notebook của bạn")}
             </h1>
             <p className="mt-1 text-sm text-fg-2">
-              Mỗi notebook là một bộ tài liệu riêng để đọc sâu, hỏi đáp có trích dẫn và lưu ghi chú.
+              {t("Mỗi notebook là một bộ tài liệu riêng để đọc sâu, hỏi đáp có trích dẫn và lưu ghi chú.")}
             </p>
           </div>
           {/* Đã có notebook: nút cam ở đây. Chưa có: chỉ có ô viền đứt bên dưới. */}
           {hasNotebooks && (
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <ViewToggle value={view} onChange={changeView} />
               <Button variant="primary" onClick={handleCreate}>
                 <Plus className="size-4" />
-                {vi.notebooks.create}
+                {t("Tạo notebook")}
               </Button>
             </div>
           )}
@@ -167,7 +170,7 @@ export default function NotebookListPage() {
           <>
             {q && (
               <p className="mb-3 text-xs text-fg-3" role="status">
-                Tìm thấy {shown.length} notebook khớp “{query.trim()}”
+                {t("Tìm thấy {n} notebook khớp “{query}”", { n: shown.length, query: query.trim() })}
               </p>
             )}
             {/* Notebook đã ghim đứng đầu thành một nhóm riêng (chỉ ghi tiêu đề nhóm khi có cả hai nhóm). */}
@@ -205,9 +208,9 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
   // Phím "/" để nhảy vào ô tìm kiếm (khi không đang gõ ở ô khác).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
+      const el = e.target as HTMLElement | null;
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
       e.preventDefault();
       ref.current?.focus();
     };
@@ -229,8 +232,8 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
             e.currentTarget.blur();
           }
         }}
-        placeholder="Tìm notebook…"
-        aria-label="Tìm notebook"
+        placeholder={t("Tìm notebook…")}
+        aria-label={t("Tìm notebook")}
         className="h-8 w-full rounded-xl border border-line bg-surface/80 pl-8 pr-8 text-[13px] text-fg outline-none transition placeholder:text-fg-3 hover:border-line-strong focus:border-accent focus:bg-surface focus:ring-3 focus:ring-accent-soft [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
@@ -240,7 +243,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
             onChange("");
             ref.current?.focus();
           }}
-          aria-label="Xoá từ khoá"
+          aria-label={t("Xoá từ khoá")}
           className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-fg-3 transition hover:bg-subtle hover:text-fg"
         >
           <X className="size-3.5" />
@@ -256,11 +259,11 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
 
 function ViewToggle({ value, onChange }: { value: View; onChange: (v: View) => void }) {
   const options: { key: View; label: string; icon: typeof List }[] = [
-    { key: "grid", label: "Xem dạng thẻ", icon: LayoutGrid },
-    { key: "list", label: "Xem dạng danh sách", icon: List },
+    { key: "grid", label: t("Xem dạng thẻ"), icon: LayoutGrid },
+    { key: "list", label: t("Xem dạng danh sách"), icon: List },
   ];
   return (
-    <div role="group" aria-label="Chế độ xem" className="inline-flex items-center gap-0.5 rounded-xl border border-line bg-subtle/75 p-0.5">
+    <div role="group" aria-label={t("Chế độ xem")} className="inline-flex items-center gap-0.5 rounded-xl border border-line bg-subtle/75 p-0.5">
       {options.map(({ key, label, icon: Icon }) => (
         <button
           key={key}
@@ -293,19 +296,19 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
         <span className="flex size-12 items-center justify-center rounded-2xl border border-accent/25 bg-accent-soft text-accent-text transition group-hover:bg-accent group-hover:text-accent-fg">
           <Plus className="size-6" />
         </span>
-        <span className="font-serif text-[21px] font-medium tracking-tight text-fg">{vi.notebooks.create}</span>
-        <span className="max-w-md text-sm leading-relaxed text-fg-2">{vi.notebooks.empty}</span>
+        <span className="font-serif text-[21px] font-medium tracking-tight text-fg">{t("Tạo notebook")}</span>
+        <span className="max-w-md text-sm leading-relaxed text-fg-2">{t("Chưa có notebook nào. Hãy tạo notebook đầu tiên để bắt đầu.")}</span>
       </button>
 
       <div className="mt-8 grid gap-4 text-left sm:grid-cols-3">
-        <Feature icon={FileText} title="Đa dạng nguồn đọc">
-          Tải PDF (kể cả bản scan), Word, PowerPoint, Excel, trang web hoặc dán văn bản.
+        <Feature icon={FileText} title={t("Đa dạng nguồn đọc")}>
+          {t("Tải PDF (kể cả bản scan), Word, PowerPoint, Excel, trang web hoặc dán văn bản.")}
         </Feature>
-        <Feature icon={Quote} title="Đối chiếu trích dẫn">
-          Mọi luận điểm đều đính kèm mốc [1][2], bấm là mở và tô sáng đoạn gốc.
+        <Feature icon={Quote} title={t("Đối chiếu trích dẫn")}>
+          {t("Mọi luận điểm đều đính kèm mốc [1][2], bấm là mở và tô sáng đoạn gốc.")}
         </Feature>
-        <Feature icon={Sparkles} title="Tổng hợp tại Studio">
-          Tạo tóm tắt, mục lục chủ đề, FAQ, hướng dẫn ôn tập và xuất ra Markdown.
+        <Feature icon={Sparkles} title={t("Tổng hợp tại Studio")}>
+          {t("Tạo tóm tắt, mục lục chủ đề, FAQ, hướng dẫn ôn tập và xuất ra Markdown.")}
         </Feature>
       </div>
     </div>
@@ -329,9 +332,9 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
       <span className="flex size-10 items-center justify-center rounded-xl border border-line bg-subtle text-fg-3">
         <SearchX className="size-5" aria-hidden />
       </span>
-      <p className="text-sm text-fg-2">Không có notebook nào khớp “{query}”.</p>
+      <p className="text-sm text-fg-2">{t("Không có notebook nào khớp “{query}”.", { query })}</p>
       <Button size="sm" variant="ghost" onClick={onClear}>
-        Xoá tìm kiếm
+        {t("Xoá tìm kiếm")}
       </Button>
     </div>
   );
@@ -342,15 +345,15 @@ function groupByPin(list: Notebook[]): { key: string; label: string | null; item
   const rest = list.filter((n) => !n.pinned);
   if (!pinned.length || !rest.length) return [{ key: "all", label: null, items: list }];
   return [
-    { key: "pinned", label: "Đã ghim", items: pinned },
-    { key: "rest", label: "Notebook khác", items: rest },
+    { key: "pinned", label: t("Đã ghim"), items: pinned },
+    { key: "rest", label: t("Notebook khác"), items: rest },
   ];
 }
 
 /** Nút ghim ở góc thẻ / dòng: đã ghim thì luôn hiện, chưa ghim thì hiện khi rê chuột. Dùng được cả khi đang khoá. */
 function PinButton({ nb }: { nb: Notebook }) {
   const pin = usePinNotebook();
-  const label = nb.pinned ? `Bỏ ghim ${nb.title}` : `Ghim ${nb.title} lên đầu`;
+  const label = nb.pinned ? t("Bỏ ghim {title}", { title: nbTitle(nb.title) }) : t("Ghim {title} lên đầu", { title: nbTitle(nb.title) });
   return (
     <button
       type="button"
@@ -360,7 +363,7 @@ function PinButton({ nb }: { nb: Notebook }) {
       }}
       aria-label={label}
       aria-pressed={!!nb.pinned}
-      title={nb.pinned ? "Bỏ ghim" : "Ghim lên đầu"}
+      title={nb.pinned ? t("Bỏ ghim") : t("Ghim lên đầu")}
       className={`cursor-pointer rounded-lg p-1.5 transition hover:bg-subtle ${
         nb.pinned
           ? "text-accent-text"
@@ -383,9 +386,9 @@ function useNotebookActions(nb: Notebook) {
     setEmoji: (emoji: string) => update.mutate({ id: nb.id, emoji }, { onError }),
     remove: async () => {
       const ok = await askConfirm({
-        title: "Xoá notebook?",
-        message: vi.notebooks.confirmDelete(nb.title),
-        confirmLabel: "Xoá vĩnh viễn",
+        title: t("Xoá notebook?"),
+        message: t("Xoá notebook “{title}”? Toàn bộ nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn.", { title: nbTitle(nb.title) }),
+        confirmLabel: t("Xoá vĩnh viễn"),
         danger: true,
       });
       if (ok) remove.mutate(nb.id, { onError });
@@ -412,7 +415,7 @@ function NotebookMenu({ nb, onRename }: { nb: Notebook; onRename: () => void }) 
         trigger={(isOpen, toggle) => (
           <button
             type="button"
-            aria-label={`Tuỳ chọn cho ${nb.title}`}
+            aria-label={t("Tuỳ chọn cho {title}", { title: nbTitle(nb.title) })}
             aria-haspopup="menu"
             aria-expanded={isOpen}
             onClick={() => {
@@ -435,7 +438,7 @@ function NotebookMenu({ nb, onRename }: { nb: Notebook; onRename: () => void }) 
                 onClick={() => setView("menu")}
                 className="mb-1 inline-flex cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium text-fg-3 transition hover:bg-subtle hover:text-fg"
               >
-                <ChevronLeft className="size-3.5" /> Đổi biểu tượng
+                <ChevronLeft className="size-3.5" /> {t("Đổi biểu tượng")}
               </button>
               <EmojiPicker
                 value={nb.emoji}
@@ -461,7 +464,7 @@ function NotebookMenu({ nb, onRename }: { nb: Notebook; onRename: () => void }) 
                 ) : (
                   <Pin className="size-4 text-fg-3" aria-hidden />
                 )}
-                {nb.pinned ? "Bỏ ghim" : "Ghim lên đầu"}
+                {nb.pinned ? t("Bỏ ghim") : t("Ghim lên đầu")}
               </button>
               <button
                 type="button"
@@ -472,11 +475,11 @@ function NotebookMenu({ nb, onRename }: { nb: Notebook; onRename: () => void }) 
                 }}
                 className={item}
               >
-                <Pencil className="size-4 text-fg-3" aria-hidden /> {vi.notebooks.rename}
+                <Pencil className="size-4 text-fg-3" aria-hidden /> {t("Đổi tên")}
               </button>
               <button type="button" role="menuitem" onClick={() => setView("emoji")} className={item}>
                 <SmilePlus className="size-4 text-fg-3" aria-hidden />
-                <span className="flex-1">Đổi biểu tượng</span>
+                <span className="flex-1">{t("Đổi biểu tượng")}</span>
                 <span className="font-emoji text-sm leading-none" aria-hidden>
                   {nb.emoji || "📒"}
                 </span>
@@ -491,7 +494,7 @@ function NotebookMenu({ nb, onRename }: { nb: Notebook; onRename: () => void }) 
                   }}
                   className={item}
                 >
-                  <KeyRound className="size-4 text-fg-3" aria-hidden /> Đặt mật khẩu
+                  <KeyRound className="size-4 text-fg-3" aria-hidden /> {t("Đặt mật khẩu")}
                 </button>
               )}
               <div className="my-1 border-t border-line" />
@@ -504,7 +507,7 @@ function NotebookMenu({ nb, onRename }: { nb: Notebook; onRename: () => void }) 
                 }}
                 className={`${item} text-danger hover:bg-danger-soft`}
               >
-                <Trash2 className="size-4" aria-hidden /> {vi.notebooks.delete}
+                <Trash2 className="size-4" aria-hidden /> {t("Xoá")}
               </button>
             </div>
           )
@@ -561,7 +564,7 @@ function NotebookCard({ nb }: { nb: Notebook }) {
         {editing ? (
           <div onClick={(e) => e.stopPropagation()}>
             <TitleEditor
-              initial={nb.title}
+              initial={nbTitle(nb.title)}
               onSave={(title) => {
                 setEditing(false);
                 actions.rename(title);
@@ -571,15 +574,15 @@ function NotebookCard({ nb }: { nb: Notebook }) {
             />
           </div>
         ) : (
-          <h2 className="line-clamp-2 font-serif text-[18.5px] font-medium leading-snug text-fg">{nb.title}</h2>
+          <h2 className="line-clamp-2 font-serif text-[18.5px] font-medium leading-snug text-fg">{nbTitle(nb.title)}</h2>
         )}
         <div className="mt-2.5 flex items-center justify-between border-t border-line/65 pt-2 text-xs text-fg-3">
-          <span>{dateFmt.format(new Date(nb.updated_at))}</span>
+          <span>{fmtDate(nb.updated_at)}</span>
           {nb.locked ? (
             <LockBadge />
           ) : (
             <span className="rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-medium text-fg-2">
-              {vi.notebooks.sources(nb.source_count)}
+              {t("{n} nguồn", { n: nb.source_count })}
             </span>
           )}
         </div>
@@ -607,10 +610,10 @@ function LockedEmoji({ emoji, className }: { emoji: string | null; className: st
 function LockBadge() {
   return (
     <span
-      title="Notebook có mật khẩu - bấm để mở"
+      title={t("Notebook có mật khẩu - bấm để mở")}
       className="inline-flex items-center gap-1 rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-medium text-fg-2"
     >
-      <LockKeyhole className="size-3" /> Đang khoá
+      <LockKeyhole className="size-3" /> {t("Đang khoá")}
     </span>
   );
 }
@@ -626,9 +629,9 @@ function NotebookTable({ notebooks }: { notebooks: Notebook[] }) {
         className={`hidden items-center gap-3 border-b border-line bg-subtle/45 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-fg-3 sm:grid ${ROW_COLS}`}
         aria-hidden
       >
-        <span>Tên</span>
-        <span>Nguồn</span>
-        <span>{vi.notebooks.updated}</span>
+        <span>{t("Tên")}</span>
+        <span>{t("Nguồn")}</span>
+        <span>{t("Cập nhật")}</span>
         <span />
       </div>
       <ul className="divide-y divide-line">
@@ -644,7 +647,7 @@ function NotebookRow({ nb }: { nb: Notebook }) {
   const [editing, setEditing] = useState(false);
   const actions = useNotebookActions(nb);
   const openProps = useOpen(nb, editing);
-  const date = dateFmt.format(new Date(nb.updated_at));
+  const date = fmtDate(nb.updated_at);
 
   return (
     <li
@@ -665,7 +668,7 @@ function NotebookRow({ nb }: { nb: Notebook }) {
           {editing ? (
             <div onClick={(e) => e.stopPropagation()}>
               <TitleEditor
-                initial={nb.title}
+                initial={nbTitle(nb.title)}
                 onSave={(title) => {
                   setEditing(false);
                   actions.rename(title);
@@ -676,17 +679,17 @@ function NotebookRow({ nb }: { nb: Notebook }) {
             </div>
           ) : (
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate font-serif text-[15.5px] font-medium text-fg">{nb.title}</span>
-              {nb.has_password && <LockKeyhole className="size-3.5 shrink-0 text-fg-3" aria-label="Có mật khẩu" />}
+              <span className="truncate font-serif text-[15.5px] font-medium text-fg">{nbTitle(nb.title)}</span>
+              {nb.has_password && <LockKeyhole className="size-3.5 shrink-0 text-fg-3" aria-label={t("Có mật khẩu")} />}
             </span>
           )}
           <span className="block text-xs text-fg-3 sm:hidden">
-            {nb.locked ? "Đang khoá" : vi.notebooks.sources(nb.source_count)} · {date}
+            {nb.locked ? t("Đang khoá") : t("{n} nguồn", { n: nb.source_count })} · {date}
           </span>
         </div>
       </div>
       <span className="hidden text-xs text-fg-2 sm:block">
-        {nb.locked ? <LockBadge /> : vi.notebooks.sources(nb.source_count)}
+        {nb.locked ? <LockBadge /> : t("{n} nguồn", { n: nb.source_count })}
       </span>
       <span className="hidden text-xs tabular-nums text-fg-3 sm:block">{date}</span>
       <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>

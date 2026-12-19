@@ -4,7 +4,8 @@ import { ArrowLeft, Loader2, LockKeyhole, LockOpen } from "lucide-react";
 import { ApiError, api } from "../../api/client";
 import type { Notebook } from "../../api/types";
 import { saveToken } from "../../lib/unlock";
-import { vi } from "../../i18n/vi";
+import { t } from "../../i18n";
+import { nbTitle } from "../../lib/notebookTitle";
 import { Button } from "../common/ui";
 import { PasswordInput } from "./PasswordInput";
 
@@ -23,7 +24,7 @@ export function UnlockScreen({ nb, onUnlocked }: { nb: Notebook; onUnlocked: () 
       saveToken(nb.id, r.token);
       onUnlocked();
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 409 ? "Notebook này không còn mật khẩu." : (e as Error).message);
+      setError(e instanceof ApiError && e.status === 409 ? t("Notebook này không còn mật khẩu.") :(e as Error).message);
       if (e instanceof ApiError && e.status === 409) onUnlocked();
       setPassword("");
       setBusy(false);
@@ -47,12 +48,12 @@ export function UnlockScreen({ nb, onUnlocked }: { nb: Notebook; onUnlocked: () 
             <LockKeyhole className="size-3.5" />
           </span>
         </div>
-        <h1 className="mt-4 line-clamp-2 font-serif text-[21px] font-medium leading-snug tracking-tight text-fg">{nb.title}</h1>
-        <p className="mt-1 text-[13px] text-fg-3">Notebook này được bảo vệ. Nhập mật khẩu để mở.</p>
+        <h1 className="mt-4 line-clamp-2 font-serif text-[21px] font-medium leading-snug tracking-tight text-fg">{nbTitle(nb.title)}</h1>
+        <p className="mt-1 text-[13px] text-fg-3">{t("Notebook này được bảo vệ. Nhập mật khẩu để mở.")}</p>
 
         <div className="mt-5 text-left">
           <label htmlFor="unlock-password" className="sr-only">
-            Mật khẩu
+            {t("Mật khẩu")}
           </label>
           <PasswordInput
             id="unlock-password"
@@ -63,7 +64,7 @@ export function UnlockScreen({ nb, onUnlocked }: { nb: Notebook; onUnlocked: () 
               setError(null);
             }}
             autoComplete="current-password"
-            placeholder="Mật khẩu"
+            placeholder={t("Mật khẩu")}
             aria-invalid={!!error}
             aria-describedby={error ? "unlock-error" : undefined}
           />
@@ -75,13 +76,13 @@ export function UnlockScreen({ nb, onUnlocked }: { nb: Notebook; onUnlocked: () 
         </div>
 
         <Button variant="primary" type="submit" disabled={!password || busy} className="mt-4 w-full">
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <LockOpen className="size-4" />} Mở khoá
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <LockOpen className="size-4" />} {t("Mở khoá")}
         </Button>
         <Link
           to="/"
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-fg-3 transition hover:text-fg"
         >
-          <ArrowLeft className="size-3.5" /> {vi.notebooks.back}
+          <ArrowLeft className="size-3.5" /> {t("Về danh sách")}
         </Link>
       </form>
     </div>

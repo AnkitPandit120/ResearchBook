@@ -8,6 +8,7 @@ import {
   FileDown,
   Gauge,
   KeyRound,
+  Languages,
   LockKeyhole,
   SlidersHorizontal,
   Trash2,
@@ -16,7 +17,8 @@ import {
 import { api } from "../../api/client";
 import { keys, useBudget, useDeleteNotebook } from "../../api/hooks";
 import type { BudgetStatus, Notebook } from "../../api/types";
-import { vi } from "../../i18n/vi";
+import { t } from "../../i18n";
+import { nbTitle } from "../../lib/notebookTitle";
 import { FONT_OPTIONS, useFont } from "../../lib/font";
 import { useTheme } from "../../lib/theme";
 import { Popover } from "./Popover";
@@ -25,11 +27,17 @@ import { useSettingsFrom } from "./SettingsLink";
 import { THEME_OPTIONS } from "./ThemeToggle";
 import { askConfirm, toast } from "./ui";
 import { lockNotebookNow } from "../notebook/lock";
-import { DescriptionDialog, PasswordDialog } from "../notebook/NotebookSettingsDialogs";
+import {
+  ANSWER_LANGS,
+  AnswerLangDialog,
+  AnswerLangIcon,
+  DescriptionDialog,
+  PasswordDialog,
+} from "../notebook/NotebookSettingsDialogs";
 
 /**
- * Nút "Tuỳ chỉnh" trên thanh đầu trang notebook: gom Mô tả, Mật khẩu (đặt / đổi / gỡ, khoá ngay), Xuất
- * .zip, Hạn mức sử dụng (khi đã bật hạn mức ngày/tháng), giao diện Sáng/Tối/Thiết bị, Font chữ và Xoá
+ * Nút "Tuỳ chỉnh" trên thanh đầu trang notebook: gom Mô tả, Mật khẩu (đặt / đổi / gỡ, khoá ngay), Ngôn ngữ
+ * trả lời, Xuất .zip, Hạn mức sử dụng (khi đã bật hạn mức ngày/tháng), giao diện Sáng/Tối/Thiết bị, Font chữ và Xoá
  * notebook (có hộp xác nhận) vào một menu cho gọn.
  */
 export function NotebookMenu({ nb }: { nb: Notebook }) {
@@ -37,12 +45,12 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
   const qc = useQueryClient();
   const remove = useDeleteNotebook();
   const [theme, setTheme] = useTheme();
-  const [dialog, setDialog] = useState<"password" | "description" | null>(null);
+  const [dialog, setDialog] = useState<"password" | "description" | "answerLang" | null>(null);
 
   const lockNow = async () => {
     navigate("/");
     await lockNotebookNow(qc, nb.id);
-    toast(`Đã khoá "${nb.title}"`);
+    toast(t("Đã khoá “{title}”", { title: nbTitle(nb.title) }));
   };
 
   const exportZip = () => {
@@ -56,15 +64,15 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
 
   const deleteNotebook = async () => {
     const ok = await askConfirm({
-      title: "Xoá notebook này?",
-      message: `"${nb.title}" cùng toàn bộ ${vi.notebooks.sources(nb.source_count)}, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy "Xuất .zip" trước.`,
-      confirmLabel: "Xoá vĩnh viễn",
+      title: t("Xoá notebook này?"),
+      message: t("“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.", { title: nbTitle(nb.title), n: nb.source_count }),
+      confirmLabel: t("Xoá vĩnh viễn"),
       danger: true,
     });
     if (!ok) return;
     remove.mutate(nb.id, {
       onSuccess: () => {
-        toast(`Đã xoá "${nb.title}"`);
+        toast(t("Đã xoá “{title}”", { title: nbTitle(nb.title) }));
         navigate("/", { replace: true });
       },
       onError: (e) => toast(e.message, "error"),
@@ -85,7 +93,7 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
           onClick={toggle}
           aria-haspopup="menu"
           aria-expanded={open}
-          title="Tuỳ chỉnh: mô tả, mật khẩu, xuất .zip, hạn mức sử dụng, giao diện, font chữ, xoá notebook"
+          title={t("Tuỳ chỉnh: mô tả, mật khẩu, xuất .zip, hạn mức sử dụng, giao diện, font chữ, xoá notebook")}
           className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
             open
               ? "border-line-strong bg-subtle text-fg"
@@ -93,7 +101,7 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
           }`}
         >
           <SlidersHorizontal className="size-3.5 text-accent-text" />
-          <span className="max-sm:hidden">Tuỳ chỉnh</span>
+          <span className="max-sm:hidden">{t("Tuỳ chỉnh||menu notebook")}</span>
         </button>
       )}
     >
@@ -109,8 +117,8 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
             className={item}
           >
             <AlignLeft className="size-4 text-fg-3" />
-            <span className="flex-1">Mô tả notebook</span>
-            <span className="text-xs text-fg-3">{nb.description ? "Sửa" : "Thêm"}</span>
+            <span className="flex-1">{t("Mô tả notebook")}</span>
+            <span className="text-xs text-fg-3">{nb.description ? t("Sửa") : t("Thêm")}</span>
           </button>
           <button
             type="button"
@@ -122,9 +130,9 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
             className={item}
           >
             <KeyRound className="size-4 text-fg-3" />
-            <span className="flex-1">{nb.has_password ? "Đổi / gỡ mật khẩu" : "Đặt mật khẩu"}</span>
+            <span className="flex-1">{nb.has_password ? t("Đổi / gỡ mật khẩu") : t("Đặt mật khẩu")}</span>
             {nb.has_password && (
-              <span className="rounded-md bg-ok-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-ok">Đang bật</span>
+              <span className="rounded-md bg-ok-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-ok">{t("Đang bật")}</span>
             )}
           </button>
           {nb.has_password && (
@@ -135,12 +143,28 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
                 close();
                 void lockNow();
               }}
-              title="Khoá lại ngay và về trang đầu; mở lại phải nhập mật khẩu"
+              title={t("Khoá lại ngay và về trang đầu; mở lại phải nhập mật khẩu")}
               className={item}
             >
-              <LockKeyhole className="size-4 text-fg-3" /> Khoá ngay
+              <LockKeyhole className="size-4 text-fg-3" /> {t("Khoá ngay")}
             </button>
           )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              setDialog("answerLang");
+            }}
+            className={item}
+          >
+            <Languages className="size-4 text-fg-3" />
+            <span className="flex-1">{t("Ngôn ngữ trả lời")}</span>
+            <span className="flex items-center gap-1.5 text-xs text-fg-3">
+              {(nb.answer_lang ?? "auto") !== "auto" && <AnswerLangIcon lang={nb.answer_lang ?? "auto"} className="h-3 w-[18px]" />}
+              {t(ANSWER_LANGS.find((o) => o.key === (nb.answer_lang ?? "auto"))?.label ?? ANSWER_LANGS[0].label)}
+            </span>
+          </button>
           <div className="my-1 border-t border-line" />
           <button
             type="button"
@@ -149,16 +173,16 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
               close();
               exportZip();
             }}
-            title="Nguồn, chat, ghi chú; nhập lại ở Cài đặt → Chi phí & sao lưu"
+            title={t("Nguồn, chat, ghi chú; nhập lại ở Cài đặt → Chi phí & sao lưu")}
             className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-fg transition hover:bg-subtle"
           >
-            <FileDown className="size-4 text-fg-3" /> Xuất .zip
+            <FileDown className="size-4 text-fg-3" /> {t("Xuất .zip")}
           </button>
 
           <UsageQuotaSection onNavigate={close} />
 
           <div className="my-1 border-t border-line" />
-          <div className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-fg-3">Giao diện</div>
+          <div className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-fg-3">{t("Giao diện")}</div>
           {THEME_OPTIONS.map(({ key, label, title, icon: Icon }) => {
             const on = theme === key;
             return (
@@ -168,13 +192,13 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
                 role="menuitemradio"
                 aria-checked={on}
                 onClick={() => setTheme(key)}
-                title={title}
+                title={t(title)}
                 className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition ${
                   on ? "bg-accent-soft/60 font-medium text-fg" : "text-fg-2 hover:bg-subtle hover:text-fg"
                 }`}
               >
                 <Icon className={`size-4 ${on ? "text-accent-text" : "text-fg-3"}`} />
-                <span className="flex-1">{label}</span>
+                <span className="flex-1">{t(label)}</span>
                 {on && <Check className="size-3.5 text-accent-text" />}
               </button>
             );
@@ -193,13 +217,14 @@ export function NotebookMenu({ nb }: { nb: Notebook }) {
             disabled={remove.isPending}
             className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-danger transition hover:bg-danger-soft disabled:opacity-50"
           >
-            <Trash2 className="size-4" /> Xoá notebook
+            <Trash2 className="size-4" /> {t("Xoá notebook")}
           </button>
         </div>
       )}
     </Popover>
     {dialog === "password" && <PasswordDialog nb={nb} onClose={() => setDialog(null)} />}
     {dialog === "description" && <DescriptionDialog nb={nb} onClose={() => setDialog(null)} />}
+    {dialog === "answerLang" && <AnswerLangDialog nb={nb} onClose={() => setDialog(null)} />}
     </>
   );
 }
@@ -245,7 +270,7 @@ function UsageQuotaSection({ onNavigate }: { onNavigate: () => void }) {
         className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-fg transition hover:bg-subtle"
       >
         <Gauge className={`size-4 ${tone}`} />
-        <span className="flex-1">Hạn mức sử dụng</span>
+        <span className="flex-1">{t("Hạn mức sử dụng")}</span>
         <span className={`text-xs font-semibold tabular-nums ${tone}`}>{pct}%</span>
         <ChevronDown className={`size-3.5 text-fg-3 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
@@ -258,7 +283,7 @@ function UsageQuotaSection({ onNavigate }: { onNavigate: () => void }) {
             onClick={onNavigate}
             className="mt-2.5 inline-block text-xs font-medium text-accent-text hover:underline"
           >
-            Đổi hạn mức trong Cài đặt
+            {t("Đổi hạn mức trong Cài đặt")}
           </Link>
         </div>
       )}
@@ -285,12 +310,12 @@ function FontSection() {
         className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-fg transition hover:bg-subtle"
       >
         <Type className="size-4 text-fg-3" />
-        <span className="flex-1">Font chữ</span>
-        <span className="max-w-[7.5rem] truncate text-xs text-fg-3">{current.label}</span>
+        <span className="flex-1">{t("Font chữ")}</span>
+        <span className="max-w-[7.5rem] truncate text-xs text-fg-3">{t(current.label)}</span>
         <ChevronDown className={`size-3.5 text-fg-3 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div id="nb-font-options" role="radiogroup" aria-label="Font chữ" className="space-y-0.5 pb-1">
+        <div id="nb-font-options" role="radiogroup" aria-label={t("Font chữ")} className="space-y-0.5 pb-1">
           {FONT_OPTIONS.map((o) => {
             const on = font === o.key;
             return (
@@ -300,15 +325,15 @@ function FontSection() {
                 role="menuitemradio"
                 aria-checked={on}
                 onClick={() => setFont(o.key)}
-                title={o.hint}
+                title={t(o.hint)}
                 className={`flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition ${
                   on ? "bg-accent-soft/60" : "hover:bg-subtle"
                 }`}
               >
                 <span className="min-w-0 flex-1">
-                  <span className={`block text-[13px] ${on ? "font-medium text-fg" : "text-fg-2"}`}>{o.label}</span>
+                  <span className={`block text-[13px] ${on ? "font-medium text-fg" : "text-fg-2"}`}>{t(o.label)}</span>
                   <span className="block truncate text-[12.5px] text-fg-3" style={{ fontFamily: o.sample }}>
-                    Tiếng Việt: Ổ bánh mì đặc ruột
+                    {t("Tiếng Việt: Ổ bánh mì đặc ruột")}
                   </span>
                 </span>
                 {on && <Check className="mt-0.5 size-3.5 shrink-0 text-accent-text" />}

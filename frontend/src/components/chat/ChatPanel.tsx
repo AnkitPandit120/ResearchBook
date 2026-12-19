@@ -17,7 +17,8 @@ import { api } from "../../api/client";
 import { EV_FOCUS_CHAT } from "../../lib/shortcuts";
 import { keys, useMessages, useSourceGate, useUpdateNotebook } from "../../api/hooks";
 import type { ChatMessage, Citation, ContextEstimate, ModelsResponse, Notebook, RetrievalMode } from "../../api/types";
-import { vi } from "../../i18n/vi";
+import { fmtDate, t } from "../../i18n";
+import { nbTitle } from "../../lib/notebookTitle";
 import { ModelPicker, ReasoningPicker } from "../ai/ModelPicker";
 import { useAISelection } from "../ai/useAISelection";
 import { ChatConfigButton } from "./ChatConfigDialog";
@@ -35,6 +36,7 @@ import {
   StoppedNotice,
   Suggestions,
   ThinkingBlock,
+  TranslatedQueryNote,
 } from "./MessageView";
 import { useChatStream, type LiveAnswer } from "./useChatStream";
 
@@ -103,7 +105,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
   const saveNote = async (messageId: string) => {
     try {
       await api.saveMessageAsNote(messageId);
-      toast(vi.chat.noteSaved);
+      toast(t("Đã lưu vào ghi chú"));
       await qc.invalidateQueries({ queryKey: keys.messages(notebookId) });
       await qc.invalidateQueries({ queryKey: keys.notes(notebookId) });
     } catch (e) {
@@ -113,7 +115,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
 
   const retry = (questionId: string, question: string, modelId: string | null) => {
     if (busy) return;
-    if (!gate.ready) return toast(gate.reason ?? vi.sourceGate.noneEnabled, "error");
+    if (!gate.ready) return toast(gate.reason ?? t("Chưa bật nguồn nào. Tích chọn ít nhất 1 nguồn để bắt đầu."), "error");
     const target = (modelId && ai.models?.models.find((x) => x.id === modelId)) || ai.model;
     if (!target) return;
     if (target.id !== ai.model?.id) ai.selectModel(target);
@@ -128,9 +130,9 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
 
   const clear = async () => {
     const ok = await askConfirm({
-      title: "Xoá lịch sử trò chuyện?",
-      message: vi.chat.confirmClear,
-      confirmLabel: "Xoá lịch sử",
+      title: t("Xoá lịch sử trò chuyện?"),
+      message: t("Xoá toàn bộ lịch sử trò chuyện của notebook này?"),
+      confirmLabel: t("Xoá lịch sử"),
       danger: true,
     });
     if (!ok) return;
@@ -150,7 +152,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-10 items-center justify-between border-b border-line px-4 max-lg:h-auto max-lg:justify-end max-lg:border-0 max-lg:py-1">
         <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg-2 max-lg:hidden">
-          <MessageSquare className="size-3.5 text-accent-text" /> {vi.workspace.chat}
+          <MessageSquare className="size-3.5 text-accent-text" /> {t("Trò chuyện")}
         </h2>
         <div className="flex items-center gap-0.5">
           <ChatConfigButton notebookId={notebookId} disabled={busy} />
@@ -159,8 +161,8 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
               type="button"
               onClick={clear}
               disabled={busy}
-              title={vi.chat.clear}
-              aria-label={vi.chat.clear}
+              title={t("Xoá cuộc trò chuyện")}
+              aria-label={t("Xoá cuộc trò chuyện")}
               className="cursor-pointer rounded-lg p-1.5 text-fg-3 transition hover:bg-subtle hover:text-fg disabled:opacity-40"
             >
               <Trash2 className="size-3.5" />
@@ -172,13 +174,13 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
         <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col">
           {messages.isPending ? (
-            <div className="my-auto flex justify-center py-10 text-fg-3" role="status" aria-label="Đang tải cuộc trò chuyện">
+            <div className="my-auto flex justify-center py-10 text-fg-3" role="status" aria-label={t("Đang tải cuộc trò chuyện")}>
               <Loader2 className="size-5 animate-spin text-accent-text" />
             </div>
           ) : messages.isError ? (
             <InlineError
               className="my-auto"
-              message={`Không tải được cuộc trò chuyện. ${messages.error.message}`}
+              message={t("Không tải được cuộc trò chuyện. {error}", { error: messages.error.message })}
               onRetry={() => messages.refetch()}
             />
           ) : shown.length === 0 && !live ? (
@@ -237,7 +239,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
               <span>
                 {estimate.budget.message}{" "}
                 <Link to="/settings?tab=usage" state={settingsFrom} className="font-medium underline">
-                  Xem chi phí
+                  {t("Xem chi phí")}
                 </Link>
               </span>
             </div>
@@ -265,7 +267,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
               }}
               rows={2}
               maxLength={8000}
-              placeholder={gate.ready ? vi.chat.placeholder : vi.sourceGate.placeholder}
+              placeholder={gate.ready ? t("Hỏi về các nguồn của bạn…") : t("Bật ít nhất 1 nguồn để đặt câu hỏi…")}
               className="block max-h-48 min-h-[3.25rem] w-full resize-y rounded-t-2xl bg-transparent px-4 pt-3 text-[14.5px] leading-relaxed text-fg outline-none placeholder:text-fg-3"
             />
             <div className="flex items-center gap-1 px-2.5 pb-2.5 pt-1">
@@ -284,10 +286,10 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
                 <button
                   type="button"
                   onClick={() => setMode("auto")}
-                  title="Bấm để về chế độ tự động"
+                  title={t("Bấm để về chế độ tự động")}
                   className="cursor-pointer rounded-lg border border-line bg-subtle px-2 py-0.5 text-[11px] text-fg-2 transition hover:bg-muted"
                 >
-                  {mode === "search" ? "Chỉ đoạn liên quan" : "Toàn bộ nguồn"} ×
+                  {mode === "search" ? t("Chỉ đoạn liên quan") : t("Toàn bộ nguồn")} ×
                 </button>
               )}
               <div className="ml-auto">
@@ -295,8 +297,8 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
                   <button
                     type="button"
                     onClick={stop}
-                    title={vi.chat.stop}
-                    aria-label={vi.chat.stop}
+                    title={t("Dừng")}
+                    aria-label={t("Dừng")}
                     className="flex size-8 cursor-pointer items-center justify-center rounded-xl bg-fg text-surface transition hover:opacity-90"
                   >
                     <Square className="size-3 fill-current" />
@@ -306,8 +308,8 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
                     type="button"
                     onClick={submit}
                     disabled={!input.trim() || !ai.model || !gate.ready || !!estimate?.budget?.blocked}
-                    title={gate.ready ? vi.chat.send : (gate.reason ?? vi.chat.send)}
-                    aria-label={vi.chat.send}
+                    title={gate.ready ? t("Gửi") : (gate.reason ?? t("Gửi"))}
+                    aria-label={t("Gửi")}
                     className="flex size-8 cursor-pointer items-center justify-center rounded-xl bg-accent text-accent-fg shadow-[0_1px_2px_rgba(25,24,21,0.14)] transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-subtle disabled:text-fg-3 disabled:shadow-none"
                   >
                     <ArrowUp className="size-4" />
@@ -318,17 +320,17 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
           </div>
           {!ai.modelsLoading && ai.models && ai.models.models.length === 0 && (
             <p className="mt-2 text-xs text-warn">
-              {vi.models.noneHint}{" "}
+              {t("Chưa có API key nào. Mở Cài đặt (biểu tượng bánh răng) → AI & API key và dán key của một hãng AI.")}{" "}
               <Link to="/settings" state={settingsFrom} className="font-medium underline">
-                Mở Cài đặt
+                {t("Mở Cài đặt")}
               </Link>
             </p>
           )}
           {ai.modelsError && (
             <p className="mt-2 text-xs text-danger" role="alert">
-              Không tải được danh sách model: {ai.modelsError.message}{" "}
+              {t("Không tải được danh sách model: {error}", { error: ai.modelsError.message })}{" "}
               <button type="button" className="cursor-pointer underline" onClick={ai.reload}>
-                Thử lại
+                {t("Thử lại")}
               </button>
             </p>
           )}
@@ -375,17 +377,18 @@ function AssistantMessage({
   onAsk?: (q: string) => void;
   busy: boolean;
 }) {
-  const errorText = typeof m.usage?.error_message === "string" ? m.usage.error_message : vi.errors.generic;
+  const errorText = typeof m.usage?.error_message === "string" ? m.usage.error_message : t("Đã xảy ra lỗi");
   return (
     <div>
       {m.thinking && <ThinkingBlock text={m.thinking} active={false} />}
       {m.content && <AnswerMarkdown content={m.content} citations={m.citations} onCite={onCite} />}
       {m.citations && m.citations.length > 0 && <CitationList citations={m.citations} onCite={onCite} />}
+      {m.content && <TranslatedQueryNote query={m.usage?.translated_query} />}
       {m.status === "error" && (
         <ErrorBox message={errorText} alternatives={alternatives} canRetry onRetry={onRetry} />
       )}
       {m.status === "stopped" && !m.content ? (
-        <p className="text-sm italic text-fg-3">Đã dừng trước khi có câu trả lời.</p>
+        <p className="text-sm italic text-fg-3">{t("Đã dừng trước khi có câu trả lời.")}</p>
       ) : (
         <StoppedNotice status={m.status} />
       )}
@@ -411,7 +414,7 @@ function LiveView({ live, onCite, onRetry }: { live: LiveAnswer; onCite?: (c: Ci
         ) : (
           streaming && !live.supportsReasoning && (
             <div className="flex items-center gap-2 text-sm text-fg-3">
-              <Loader2 className="size-4 animate-spin text-accent-text" /> {vi.common.loading}
+              <Loader2 className="size-4 animate-spin text-accent-text" /> {t("Đang tải…")}
             </div>
           )
         )}
@@ -424,6 +427,7 @@ function LiveView({ live, onCite, onRetry }: { live: LiveAnswer; onCite?: (c: Ci
             onRetry={live.userMessageId ? onRetry : undefined}
           />
         )}
+        <TranslatedQueryNote query={live.retrieval?.translated_query} />
         {live.status === "done" && live.retrieval && <RetrievalNote r={live.retrieval} />}
         <StoppedNotice status={live.status} />
         {live.status === "done" && live.suggestions.length > 0 && (
@@ -445,11 +449,12 @@ function RetrievalNote({
   const n = r.sources_used ?? r.source_count ?? 1;
   const text =
     r.mode === "full"
-      ? `AI đã đọc toàn bộ ${r.source_count ?? n} nguồn để trả lời`
-      : `AI đã đọc ${r.chunk_count} đoạn liên quan nhất trong ${n} nguồn để trả lời` +
-        (semantic ? "" : " (tìm theo từ khoá)");
+      ? t("AI đã đọc toàn bộ {n} nguồn để trả lời", { n: r.source_count ?? n })
+      : semantic
+        ? t("AI đã đọc {chunks} đoạn liên quan nhất trong {n} nguồn để trả lời", { chunks: r.chunk_count, n })
+        : t("AI đã đọc {chunks} đoạn liên quan nhất trong {n} nguồn để trả lời (tìm theo từ khoá)", { chunks: r.chunk_count, n });
   return (
-    <p className="mt-2 flex items-center gap-1.5 text-[11px] text-fg-3" title={r.mode === "search" ? "Tài liệu dài nên AI chọn ra các đoạn liên quan nhất tới câu hỏi (theo ý nghĩa và từ khoá), kèm đoạn liền kề và mục lục, rồi đọc chúng để trả lời" : undefined}>
+    <p className="mt-2 flex items-center gap-1.5 text-[11px] text-fg-3" title={r.mode === "search" ? t("Tài liệu dài nên AI chọn ra các đoạn liên quan nhất tới câu hỏi (theo ý nghĩa và từ khoá), kèm đoạn liền kề và mục lục, rồi đọc chúng để trả lời") : undefined}>
       <BrainCircuit className="size-3 shrink-0" aria-hidden /> {text}
     </p>
   );
@@ -495,8 +500,6 @@ function ContextWarning({
 
 // ------------------------------------------------------------------ đầu khung trò chuyện
 
-const heroDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" });
-
 /** Mô tả là chữ thường; hỗ trợ **in đậm** cho tên riêng / ý chính (giống mẫu NotebookLM). */
 function renderDescription(text: string) {
   return text.split(/(\*\*[^*\n]+\*\*)/g).map((part, i) =>
@@ -538,28 +541,28 @@ function NotebookHero({ nb, roomy = false, className = "" }: { nb: Notebook; roo
   }, [desc, maxLines, expanded]);
 
   return (
-    <section aria-label="Giới thiệu notebook" className={`group/hero w-full px-1 text-left ${className}`}>
+    <section aria-label={t("Giới thiệu notebook")} className={`group/hero w-full px-1 text-left ${className}`}>
       {/* Khung viền trong suốt bao quanh biểu tượng + tiêu đề + ngày tạo. */}
       <div className="rounded-2xl border border-line/80 bg-subtle/20 px-5 pb-4 pt-4 sm:px-6">
         <EmojiButton
           value={nb.emoji}
           onChange={(emoji) => update.mutate({ id: nb.id, emoji }, { onError: (e) => toast(e.message, "error") })}
-          title="Đổi biểu tượng"
+          title={t("Đổi biểu tượng")}
           className="-ml-2 flex size-[56px] items-center justify-center rounded-2xl text-[40px] leading-none"
         />
 
         <h2 className="mt-3 break-words font-serif text-[28px] font-medium leading-[1.2] tracking-tight text-fg sm:text-[34px]">
-          {nb.title}
+          {nbTitle(nb.title)}
         </h2>
         <div className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-fg-3">
-          <span title="Ngày tạo">{heroDate.format(new Date(nb.created_at))}</span>
+          <span title={t("Ngày tạo")}>{fmtDate(nb.created_at, { dateStyle: "medium" })}</span>
           <button
             type="button"
             onClick={() => setEditing(true)}
             className="ml-1.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-fg-3 transition hover:bg-subtle hover:text-fg sm:opacity-0 sm:group-hover/hero:opacity-100 sm:focus-visible:opacity-100"
           >
             {desc ? <Pencil className="size-3" /> : <Plus className="size-3.5" />}
-            {desc ? "Sửa mô tả" : "Thêm mô tả"}
+            {desc ? t("Sửa mô tả") : t("Thêm mô tả")}
           </button>
         </div>
       </div>
@@ -583,7 +586,7 @@ function NotebookHero({ nb, roomy = false, className = "" }: { nb: Notebook; roo
               onClick={() => setExpanded((v) => !v)}
               className="-ml-1.5 mt-1 cursor-pointer rounded-md px-1.5 py-0.5 text-[13px] font-medium text-accent-text transition hover:bg-subtle"
             >
-              {expanded ? "Thu gọn" : "Xem thêm"}
+              {expanded ? t("Thu gọn") : t("Xem thêm")}
             </button>
           )}
         </div>

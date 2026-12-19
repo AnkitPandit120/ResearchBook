@@ -11,8 +11,12 @@ Chiến lược:
 Mọi phần dùng CHUNG bảng đánh số [n] (đánh số trên toàn bộ đoạn trước khi chia), nên trích
 dẫn trong kết quả cuối vẫn trỏ đúng đoạn gốc và được ánh xạ như chat.
 
+Ngôn ngữ đầu ra (StudioRequest.lang: vi / en / fr) do routers/studio.py chọn theo "Ngôn ngữ trả lời" của notebook:
+prompt, nhãn định dạng, tên người dẫn podcast và tiêu đề ghi chú đều theo ngôn ngữ đó (xem prompts.py); meta ghi chú
+lưu "lang" (đọc lại giọng nói, xuất Markdown dùng lại).
+
 Event SSE (POST /notebooks/{id}/studio/{task}):
-    start     {task, title, model_id, model_label, reasoning_level, strategy, parts, source_count}
+    start     {task, title, model_id, model_label, reasoning_level, strategy, parts, source_count, lang}
     progress  {stage: "map"|"reduce"|"write", done, total, message}
     token     {text}                (chỉ ở bước viết kết quả cuối)
     citations {citations, invalid}
@@ -41,6 +45,7 @@ from ..chat.prompts import SourceRef, format_sources, number_chunks
 from ..chat.service import sse
 from ..config import settings
 from ..db import connect, new_id, now_iso
+from ..i18n import tr
 from ..providers.base import ChatMessage, LLMProvider, ProviderError, StreamEvent
 from ..providers.model_info import ModelInfo
 from ..providers.pricing import usage_cost
@@ -49,7 +54,8 @@ from ..retrieval.service import _full
 from ..services import budget
 from ..services.chunker import estimate_tokens
 from . import audio as audio_mod
-from .prompts import FLASH_DEFAULT, SYSTEM_PROMPT, TASKS, Task, map_prompt, reduce_prompt, task_instructions
+from .prompts import (DEFAULT_LANG, FLASH_DEFAULT, TASKS, Task, map_prompt, merge_prompt, note_title, out_lang,
+                      reduce_prompt, system_prompt, task_instructions)
 
 log = logging.getLogger("researchbook.studio")
 
@@ -95,10 +101,15 @@ class StudioRequest:
     tts_key: str | None = None
     tts_base_url: str = "https://generativelanguage.googleapis.com"
     tts_transport: object = None            # để test
+    # Ngôn ngữ đầu ra (vi / en / fr). lang_auto: notebook để "Mặc định" (người dùng ghi rõ ngôn ngữ khác trong phần
+    # mô tả thì AI theo đó).
+    lang: str = DEFAULT_LANG
+    lang_auto: bool = False
 
     @property
     def instructions(self) -> str:
-        return task_instructions(self.task, self.topic, self.count, self.minutes, self.audio_style)
+        return task_instructions(self.task, self.topic, self.count, self.minutes, self.audio_style, self.lang,
+                                 self.lang_auto)
 
     @property
     def final_tokens(self) -> int:
@@ -153,7 +164,7 @@ async def _call(req: StudioRequest, messages: list[ChatMessage], usage: _Usage, 
     usage.calls += 1
     out: list[str] = []
     level = (req.map_reasoning_level or req.reasoning_level) if light else req.reasoning_level
-    stream = req.provider.stream_chat(messages, SYSTEM_PROMPT, req.model, level,  # type: ignore[arg-type]
+    stream = req.provider.stream_chat(messages, system_prompt(req.lang), req.model, level,  # type: ignore[arg-type]
                                       max_output_tokens=max_tokens)
     try:
         async for ev in stream:
@@ -181,7 +192,8 @@ def _source_turn(refs: Sequence[SourceRef], labels: dict[str, list[str]], instru
 
 
 def _notes_turn(notes: Sequence[str], instructions: str) -> str:
-    body = "\n\n".join(f"### Phần {i}\n{n}" for i, n in enumerate(notes, start=1) if n and n != "(không có)")
+    body = "\n\n".join(f"### Phần {i}\n{n}" for i, n in enumerate(notes, start=1)  # i18n-ignore: prompt
+                       if n and n != "(không có)")  # i18n-ignore: prompt
     escaped = body.replace("<", "&lt;").replace(">", "&gt;")
     return f"<notes>\n{escaped}\n</notes>\n\n{instructions}"
 
@@ -200,15 +212,8 @@ def _load(notebook_id: str) -> tuple[list[RetrievedChunk], int, dict[str, list[s
 def _save_note(conn: sqlite3.Connection, req: StudioRequest, content: str, citations: list[dict],
                meta: dict, nid: str | None = None) -> dict:
     nid, ts = nid or new_id(), now_iso()
-    # Ngày giờ dạng "17-11 18h51": đọc được và hợp lệ làm tên file khi xuất (.md).
-    label = req.task.title
-    if req.task.key == "quiz" and req.count:
-        label = f"{label} {req.count} câu"
-    elif req.task.key == "flashcards" and req.count:
-        label = f"{label} {req.count} thẻ"
-    elif req.task.key == "audio" and req.minutes:
-        label = f"{label} {req.minutes} phút"
-    title = f"{label} · {time.strftime('%d-%m %Hh%M')}"
+    # Tiêu đề ghi chú lưu trong DB là NỘI DUNG (theo ngôn ngữ đầu ra, không theo ngôn ngữ giao diện).
+    title = note_title(req.task.key, req.lang, req.count, req.minutes)
     with conn:
         conn.execute(
             "INSERT INTO notes (id, notebook_id, kind, title, content, citations, meta, created_at, updated_at)"
@@ -232,19 +237,19 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
         try:
             chunks, source_count, labels = await asyncio.to_thread(_load, req.notebook_id)
             if not chunks:
-                raise StudioError("no_sources", "Chưa có nguồn nào đang bật và đã xử lý xong. "
-                                                "Hãy thêm hoặc bật nguồn trước.")
+                raise StudioError("no_sources", tr("Chưa có nguồn nào đang bật và đã xử lý xong. "
+                                                   "Hãy thêm hoặc bật nguồn trước."))
             refs = number_chunks(chunks)
             budget = req.part_budget or part_budget_for(req.model)
             parts = split_parts(refs, budget)
             if len(parts) > MAX_PARTS:
-                raise StudioError("too_long", f"Nguồn quá dài ({len(parts)} phần). Hãy tắt bớt nguồn "
-                                              f"hoặc chọn model có context lớn hơn.")
+                raise StudioError("too_long", tr("Nguồn quá dài ({n} phần). Hãy tắt bớt nguồn "
+                                                 "hoặc chọn model có context lớn hơn.", n=len(parts)))
             strategy = "single" if len(parts) == 1 else "map_reduce"
             await emit("start", {
-                "task": req.task.key, "title": req.task.title, "model_id": req.model.id,
+                "task": req.task.key, "title": tr(req.task.title), "model_id": req.model.id,
                 "model_label": req.model.label, "reasoning_level": req.reasoning_level,
-                "strategy": strategy, "parts": len(parts), "source_count": source_count,
+                "strategy": strategy, "parts": len(parts), "source_count": source_count, "lang": out_lang(req.lang),
             })
 
             async def stream_token(text: str) -> None:
@@ -252,7 +257,7 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
 
             if strategy == "single":
                 await emit("progress", {"stage": "write", "done": 0, "total": 1,
-                                        "message": "Đang viết kết quả…"})
+                                        "message": tr("Đang viết kết quả…")})
                 content = await _call(req, [ChatMessage("user", _source_turn(refs, labels, req.instructions))],
                                       usage, req.final_tokens, stream_token)
             else:
@@ -262,6 +267,7 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
             citations, invalid = map_citations(content, refs, labels)
             meta = {
                 "model_id": req.model.id, "reasoning": req.reasoning_level, "strategy": strategy,
+                "lang": out_lang(req.lang),
                 **({"topic": req.topic} if req.topic else {}), **({"count": req.count} if req.count else {}),
                 **({"minutes": req.minutes, "style": req.audio_style} if req.task.key == "audio" else {}),
                 "parts": len(parts), "calls": usage.calls, "usage": usage.data,
@@ -310,7 +316,7 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
             raise
         except Exception:
             log.exception("Lỗi khi chạy Studio %s", req.task.key)
-            await emit("error", {"code": "internal", "message": "Đã xảy ra lỗi trong ResearchBook. Hãy thử lại.",
+            await emit("error", {"code": "internal", "message": tr("Đã xảy ra lỗi trong ResearchBook. Hãy thử lại."),
                                  "retry_with_other_model": False, "alternatives": []})
         finally:
             await queue.put(None)
@@ -337,17 +343,19 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
 
 async def synthesize_audio(notebook_id: str, note_id: str, script: str, style: str, model: str,
                            voices: dict[str, str], key: str, base_url: str, progress=None,
-                           transport=None) -> tuple[Path, dict, float]:
+                           transport=None, lang: str | None = None) -> tuple[Path, dict, float]:
     """Đọc kịch bản thành giọng nói (Gemini TTS) rồi nén MP3 vào uploads/<notebook>/audio/<note>.mp3.
-    Trả về (đường dẫn, meta âm thanh, tiền đọc giọng). Chi phí đọc giọng ghi riêng vào nhật ký chi phí."""
+    Trả về (đường dẫn, meta âm thanh, tiền đọc giọng). Chi phí đọc giọng ghi riêng vào nhật ký chi phí.
+    lang: ngôn ngữ kịch bản (tên người dẫn, chỉ dẫn giọng đọc); None -> đoán theo tên người dẫn trong kịch bản."""
+    lang = out_lang(lang) if lang else audio_mod.script_lang(script)
     groups = audio_mod.batches(audio_mod.parse_turns(script, style))
     if not groups:
-        raise StudioError("empty_script", "Kịch bản trống, chưa có gì để đọc.")
+        raise StudioError("empty_script", tr("Kịch bản trống, chưa có gì để đọc."))
     if progress:
         await progress(0, len(groups))
     try:
         pcm, t_in, t_out = await audio_mod.synthesize(key, base_url, model, groups, style, voices, progress,
-                                                      transport=transport)
+                                                      transport=transport, lang=lang)
     except audio_mod.AudioError as exc:
         raise StudioError(exc.code, exc.message) from exc
     tts_cost = audio_mod.cost(model, t_in, t_out)
@@ -369,12 +377,13 @@ async def synthesize_audio(notebook_id: str, note_id: str, script: str, style: s
 
 async def _make_audio(req: StudioRequest, script: str, note_id: str, emit):
     async def progress(done: int, total: int) -> None:
-        msg = "Đang đọc thành giọng nói…" if done == 0 else f"Đang đọc thành giọng nói ({done}/{total})…"
+        msg = (tr("Đang đọc thành giọng nói…") if done == 0
+               else tr("Đang đọc thành giọng nói ({done}/{total})…", done=done, total=total))
         await emit("progress", {"stage": "audio", "done": done, "total": total, "message": msg})
 
     return await synthesize_audio(req.notebook_id, note_id, script, req.audio_style or "dialogue",
                                   req.tts_model or audio_mod.DEFAULT_MODEL, req.voices, req.tts_key or "",
-                                  req.tts_base_url, progress, transport=req.tts_transport)
+                                  req.tts_base_url, progress, transport=req.tts_transport, lang=req.lang)
 
 
 def _record_cost(req: StudioRequest, usage: _Usage) -> None:
@@ -400,16 +409,16 @@ async def _map_parts(req: StudioRequest, parts: list[list[SourceRef]], labels, u
     results: list[str] = [""] * total
     sem = asyncio.Semaphore(MAP_CONCURRENCY)
     await emit("progress", {"stage": "map", "done": 0, "total": total,
-                            "message": f"Đang đọc phần 1/{total}…"})
+                            "message": tr("Đang đọc phần 1/{total}…", total=total)})
 
     async def one(i: int, part: list[SourceRef]) -> None:
         nonlocal done
         async with sem:
-            msg = _source_turn(part, labels, map_prompt(req.task, i + 1, total, req.topic))
+            msg = _source_turn(part, labels, map_prompt(req.task, i + 1, total, req.topic, req.lang))
             results[i] = await _call(req, [ChatMessage("user", msg)], usage, MAP_OUTPUT_TOKENS, light=True)
         done += 1
         await emit("progress", {"stage": "map", "done": done, "total": total,
-                                "message": f"Đã đọc {done}/{total} phần"})
+                                "message": tr("Đã đọc {done}/{total} phần", done=done, total=total)})
 
     try:
         async with asyncio.TaskGroup() as tg:
@@ -440,17 +449,16 @@ async def _reduce(req: StudioRequest, notes: list[str], usage: _Usage, emit, bud
         if len(groups) == len(notes):  # mỗi ghi chú đã quá dài: không gộp nhỏ hơn được nữa
             break
         await emit("progress", {"stage": "reduce", "done": 0, "total": len(groups),
-                                "message": f"Đang gộp ghi chú (tầng {level})…"})
+                                "message": tr("Đang gộp ghi chú (tầng {level})…", level=level)})
         merged = []
         for g in groups:
-            instr = ("Gộp các ghi chú sau thành một bản ghi chú gọn hơn, giữ mọi ý quan trọng và "
-                     f"giữ nguyên trích dẫn [số]. Tập trung vào: {req.task.map_focus}.")
+            instr = merge_prompt(req.task, req.lang)
             merged.append(await _call(req, [ChatMessage("user", _notes_turn(g, instr))], usage, MAP_OUTPUT_TOKENS,
                                       light=True))
         notes = merged
         level += 1
-    await emit("progress", {"stage": "write", "done": 0, "total": 1, "message": "Đang viết kết quả…"})
-    prompt = reduce_prompt(req.task, req.topic, req.count, req.minutes, req.audio_style)
+    await emit("progress", {"stage": "write", "done": 0, "total": 1, "message": tr("Đang viết kết quả…")})
+    prompt = reduce_prompt(req.task, req.topic, req.count, req.minutes, req.audio_style, req.lang, req.lang_auto)
     return await _call(req, [ChatMessage("user", _notes_turn(notes, prompt))], usage, req.final_tokens, on_token)
 
 

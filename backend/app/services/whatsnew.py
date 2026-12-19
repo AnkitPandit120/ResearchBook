@@ -14,6 +14,7 @@ from typing import Any
 
 from .. import __version__
 from ..changelog import RELEASES
+from ..i18n import tr
 from ..services.ai_config import _get, _set
 from .system import version_tuple
 
@@ -42,7 +43,8 @@ def known(version: str) -> bool:
 
 def status(conn: sqlite3.Connection) -> dict[str, Any]:
     st = _state(conn)
-    entries = [{**r, "read": r["version"] in st["read"], "current": r["version"] == _short(__version__)}
+    entries = [{**r, "title": tr(r["title"]), "items": [tr(i) for i in r["items"]],
+                "read": r["version"] in st["read"], "current": r["version"] == _short(__version__)}
                for r in releases() if r["version"] not in st["hidden"]]
     unread = sum(1 for e in entries if not e["read"])
     return {"entries": entries, "unread": unread, "hidden": len(releases()) - len(entries),

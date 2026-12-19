@@ -1,6 +1,23 @@
 import type { ModelOption, ModelsResponse, ReasoningLevel } from "../api/types";
+import { N } from "../i18n";
 
 export const LEVELS: ReasoningLevel[] = ["off", "low", "medium", "high"];
+
+/** Tên từng mức suy luận (dịch lúc hiển thị bằng t()). */
+export const LEVEL_LABEL: Record<ReasoningLevel, string> = {
+  off: N("Tức thì"),
+  low: N("Thấp"),
+  medium: N("Vừa||mức suy luận"),
+  high: N("Cao"),
+};
+
+/** Mô tả ngắn từng mức suy luận (dịch lúc hiển thị bằng t()). */
+export const LEVEL_HINT: Record<ReasoningLevel, string> = {
+  off: N("Trả lời ngay, rẻ nhất"),
+  low: N("Suy nghĩ ngắn"),
+  medium: N("Cân bằng"),
+  high: N("Suy nghĩ kỹ, chậm và tốn token hơn"),
+};
 
 /** Mức gần nhất trong số mức model cho phép (hoà -> mức thấp hơn), giống backend. */
 export function nearestLevel(

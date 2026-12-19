@@ -7,7 +7,8 @@ import { keys } from "../../api/hooks";
 import type { CleanupKey, StorageCategoryKey, StorageInfo } from "../../api/types";
 import { ErrorState, Spinner } from "../common/Status";
 import { Button, Dialog, askConfirm, toast } from "../common/ui";
-import { numberFmt } from "../../i18n/vi";
+import { fmtNum, t, tr } from "../../i18n";
+import { nbTitle } from "../../lib/notebookTitle";
 import { useRemoteView } from "../remote/RemoteLoginGate";
 import { Switch } from "./UsageBackupPanel";
 
@@ -28,12 +29,12 @@ const SERIES: Record<StorageCategoryKey, string> = {
 export function fmtBytes(n: number): string {
   if (n <= 0) return "0 MB";
   if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2).replace(".", ",")} GB`;
-  return `${(n / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  if (n >= 1024 ** 3) return `${fmtNum(n / 1024 ** 3, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GB`;
+  return `${fmtNum(n / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 }
 
 const pct = (part: number, whole: number) =>
-  whole > 0 ? `${Math.round((part / whole) * 100).toLocaleString("vi-VN")}%` : "0%";
+  fmtNum(whole > 0 ? part / whole : 0, { style: "percent", maximumFractionDigits: 0 });
 
 /** Tab "Lưu trữ" trong trang Cài đặt: ResearchBook chiếm bao nhiêu trên máy, phân tích, dọn dẹp. */
 export function StoragePanel() {
@@ -61,12 +62,12 @@ export function StoragePanel() {
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
           <div>
             <h2 className="flex items-center gap-2 text-sm font-medium text-fg-2">
-              <HardDrive className="size-4 text-accent-text" /> Dung lượng đang sử dụng
+              <HardDrive className="size-4 text-accent-text" /> {t("Dung lượng đang sử dụng")}
             </h2>
             <div className="mt-1 text-5xl font-semibold tracking-tight text-fg">{fmtBytes(data.total_bytes)}</div>
           </div>
           {data.disk.total_bytes > 0 && (
-            <p className="pb-1 text-xs text-fg-3">Ổ đĩa còn trống {fmtBytes(data.disk.free_bytes)}</p>
+            <p className="pb-1 text-xs text-fg-3">{t("Ổ đĩa còn trống {size}", { size: fmtBytes(data.disk.free_bytes) })}</p>
           )}
         </div>
 
@@ -102,17 +103,19 @@ export function StoragePanel() {
 
         <div className="mt-4 flex flex-wrap gap-2.5">
           <Button onClick={() => setAnalysis((v) => !v)} aria-expanded={analysis}>
-            <BarChart3 className="size-4" /> Phân tích dung lượng
+            <BarChart3 className="size-4" /> {t("Phân tích dung lượng")}
             <ChevronDown className={`size-3.5 transition-transform ${analysis ? "rotate-180" : ""}`} />
           </Button>
           {!remoteView && (
             <Button variant="primary" onClick={() => setCleaning(true)}>
-              <Sparkles className="size-4" /> Dọn dẹp{cleanable > 0 ? ` · ${fmtBytes(cleanable)}` : ""}
+              <Sparkles className="size-4" /> {t("Dọn dẹp")}{cleanable > 0 ? ` · ${fmtBytes(cleanable)}` : ""}
             </Button>
           )}
         </div>
         <p className="mt-3 text-xs text-fg-3">
-          Thư mục dữ liệu: <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[11px] text-fg-2">{data.data_dir}</code>
+          {tr("Thư mục dữ liệu: {path}", {
+            path: <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[11px] text-fg-2">{data.data_dir}</code>,
+          })}
         </p>
       </section>
 
@@ -138,20 +141,20 @@ function Options({ data }: { data: StorageInfo }) {
     }
   };
   const vectorNote = vc.compact
-    ? `Đang tiết kiệm khoảng ${fmtBytes(vc.half_bytes)}. Tắt thì database to thêm chừng đó.`
+    ? t("Đang tiết kiệm khoảng {size}. Tắt thì database to thêm chừng đó.", { size: fmtBytes(vc.half_bytes) })
     : vc.saving_if_on > 0
-      ? `Bật lên sẽ tiết kiệm khoảng ${fmtBytes(vc.saving_if_on)}.`
-      : "Chưa có dữ liệu đọc hiểu nào để nén.";
+      ? t("Bật lên sẽ tiết kiệm khoảng {size}.", { size: fmtBytes(vc.saving_if_on) })
+      : t("Chưa có dữ liệu đọc hiểu nào để nén.");
 
   return (
     <section className="rb-card divide-y divide-line rounded-2xl border border-line bg-surface px-5 sm:px-6">
       <div className="flex items-start gap-3 py-5">
         <div className="min-w-0 flex-1">
           <label htmlFor="keep-originals" className="cursor-pointer font-serif text-[17px] font-medium text-fg">
-            Giữ file gốc sau khi xử lý
+            {t("Giữ file gốc sau khi xử lý")}
           </label>
           <p className="mt-1 text-sm leading-relaxed text-fg-2">
-            Tắt thì file PDF, Word… được xoá ngay khi xử lý xong. Nội dung, trích dẫn và số trang vẫn giữ nguyên.
+            {t("Tắt thì file PDF, Word… được xoá ngay khi xử lý xong. Nội dung, trích dẫn và số trang vẫn giữ nguyên.")}
           </p>
         </div>
         <Switch
@@ -164,24 +167,24 @@ function Options({ data }: { data: StorageInfo }) {
       <div className="flex items-start gap-3 py-5">
         <div className="min-w-0 flex-1">
           <label htmlFor="compact-vectors" className="cursor-pointer font-serif text-[17px] font-medium text-fg">
-            Nén dữ liệu đọc hiểu
+            {t("Nén dữ liệu đọc hiểu")}
           </label>
           <p className="mt-1 text-sm leading-relaxed text-fg-2">
-            Dữ liệu đọc hiểu (embedding) chỉ còn một nửa dung lượng, kết quả tìm gần như không đổi. {vectorNote}
+            {t("Dữ liệu đọc hiểu (embedding) chỉ còn một nửa dung lượng, kết quả tìm gần như không đổi.")} {vectorNote}
           </p>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px] leading-relaxed">
-            <dt className="font-medium text-fg">Nên bật</dt>
-            <dd className="text-fg-2">Khi sổ tay có hàng nghìn trang tài liệu hoặc ổ đĩa sắp đầy.</dd>
-            <dt className="font-medium text-fg">Không cần</dt>
-            <dd className="text-fg-2">Khi tài liệu còn ít: chỉ bớt được vài MB.</dd>
-            <dt className="font-medium text-fg">Đánh đổi</dt>
+            <dt className="font-medium text-fg">{t("Nên bật")}</dt>
+            <dd className="text-fg-2">{t("Khi sổ tay có hàng nghìn trang tài liệu hoặc ổ đĩa sắp đầy.")}</dd>
+            <dt className="font-medium text-fg">{t("Không cần")}</dt>
+            <dd className="text-fg-2">{t("Khi tài liệu còn ít: chỉ bớt được vài MB.")}</dd>
+            <dt className="font-medium text-fg">{t("Đánh đổi")}</dt>
             <dd className="text-fg-2">
-              Vài kết quả sát điểm nhau có thể đổi chỗ. Tắt đi là về dạng lưu cũ ngay, không tốn phí đọc lại.
+              {t("Vài kết quả sát điểm nhau có thể đổi chỗ. Tắt đi là về dạng lưu cũ ngay, không tốn phí đọc lại.")}
             </dd>
           </dl>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {busy === "compact" && <Loader2 className="size-4 animate-spin text-fg-3" aria-label="Đang chuyển đổi" />}
+          {busy === "compact" && <Loader2 className="size-4 animate-spin text-fg-3" aria-label={t("Đang chuyển đổi")} />}
           <Switch
             id="compact-vectors"
             checked={vc.compact}
@@ -203,16 +206,19 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
 
   const freeNotebook = async (id: string, title: string, count: number, bytes: number) => {
     const ok = await askConfirm({
-      title: `Bỏ file gốc của "${title}"?`,
-      message: `Xoá ${count} file gốc (${fmtBytes(bytes)}). Nội dung, trích dẫn và số trang vẫn giữ nguyên.`,
-      confirmLabel: `Giải phóng ${fmtBytes(bytes)}`,
+      title: t("Bỏ file gốc của \"{title}\"?", { title }),
+      message: t("Xoá {n} file gốc ({size}). Nội dung, trích dẫn và số trang vẫn giữ nguyên.", {
+        n: count,
+        size: fmtBytes(bytes),
+      }),
+      confirmLabel: t("Giải phóng {size}", { size: fmtBytes(bytes) }),
       danger: true,
     });
     if (!ok) return;
     setBusy(id);
     try {
       const r = await api.freeOriginals(id);
-      toast(`Đã giải phóng ${fmtBytes(r.freed_bytes)}`);
+      toast(t("Đã giải phóng {size}", { size: fmtBytes(r.freed_bytes) }));
       await onChanged();
     } catch (e) {
       toast((e as Error).message, "error");
@@ -223,9 +229,9 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
 
   const dropVectors = async (key: string, label: string, bytes: number) => {
     const ok = await askConfirm({
-      title: `Xoá dữ liệu đọc hiểu của ${label}?`,
-      message: `Giải phóng ${fmtBytes(bytes)}. Sau này chọn lại bộ này thì phải đọc lại nguồn từ đầu.`,
-      confirmLabel: "Xoá",
+      title: t("Xoá dữ liệu đọc hiểu của {name}?", { name: label }),
+      message: t("Giải phóng {size}. Sau này chọn lại bộ này thì phải đọc lại nguồn từ đầu.", { size: fmtBytes(bytes) }),
+      confirmLabel: t("Xoá"),
       danger: true,
     });
     if (!ok) return;
@@ -233,7 +239,7 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
     try {
       await api.deleteEmbeddingStorage(key);
       await api.storageCleanup(["database"]).catch(() => undefined); // trả chỗ trống cho ổ đĩa
-      toast("Đã xoá");
+      toast(t("Đã xoá"));
       await onChanged();
     } catch (e) {
       toast((e as Error).message, "error");
@@ -243,42 +249,42 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
   };
 
   const dbRows = [
-    { label: "Chữ đã trích của các nguồn", bytes: db.text_bytes },
-    { label: "Các đoạn (bản hiển thị và bản bỏ dấu để tìm)", bytes: db.chunks_bytes },
-    { label: "Chỉ mục tìm kiếm, chat, ghi chú", bytes: index },
-    { label: "Dữ liệu đọc hiểu (embedding)", bytes: db.vectors_bytes },
-    { label: "Chỗ trống (nén database để lấy lại)", bytes: db.free_bytes },
+    { label: t("Chữ đã trích của các nguồn"), bytes: db.text_bytes },
+    { label: t("Các đoạn (bản hiển thị và bản bỏ dấu để tìm)"), bytes: db.chunks_bytes },
+    { label: t("Chỉ mục tìm kiếm, chat, ghi chú"), bytes: index },
+    { label: t("Dữ liệu đọc hiểu (embedding)"), bytes: db.vectors_bytes },
+    { label: t("Chỗ trống (nén database để lấy lại)"), bytes: db.free_bytes },
   ];
 
   return (
     <section className="rb-card space-y-6 rounded-2xl border border-line bg-surface p-5 sm:p-6">
       <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-        <BarChart3 className="size-5 text-accent-text" /> Phân tích dung lượng
+        <BarChart3 className="size-5 text-accent-text" /> {t("Phân tích dung lượng")}
       </h2>
 
       <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">Theo notebook</h3>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Theo notebook")}</h3>
         {data.notebooks.length === 0 ? (
-          <p className="text-sm text-fg-3">Chưa có notebook nào chiếm dung lượng.</p>
+          <p className="text-sm text-fg-3">{t("Chưa có notebook nào chiếm dung lượng.")}</p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-xs text-fg-3">
-                  <th className="px-3.5 py-2 font-medium">Notebook</th>
-                  <th className="px-2 py-2 text-right font-medium">File gốc</th>
-                  <th className="px-2 py-2 text-right font-medium">Nội dung</th>
-                  <th className="px-2 py-2 text-right font-medium">Embedding</th>
-                  <th className="px-2 py-2 text-right font-medium">Tổng</th>
+                  <th className="px-3.5 py-2 font-medium">{t("Notebook")}</th>
+                  <th className="px-2 py-2 text-right font-medium">{t("File gốc")}</th>
+                  <th className="px-2 py-2 text-right font-medium">{t("Nội dung")}</th>
+                  <th className="px-2 py-2 text-right font-medium">{t("Embedding")}</th>
+                  <th className="px-2 py-2 text-right font-medium">{t("Tổng")}</th>
                   {!remoteView && <th className="px-3.5 py-2" />}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {data.notebooks.map((n) => (
                   <tr key={n.notebook_id}>
-                    <td className="max-w-[220px] truncate px-3.5 py-2 text-fg" title={n.title}>
+                    <td className="max-w-[220px] truncate px-3.5 py-2 text-fg" title={nbTitle(n.title)}>
                       {n.emoji ? `${n.emoji} ` : ""}
-                      {n.title}
+                      {nbTitle(n.title)}
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums text-fg-2">
                       {n.files ? `${fmtBytes(n.original_bytes)}` : "—"}
@@ -294,10 +300,10 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
                           <Button
                             size="sm"
                             disabled={busy !== null}
-                            onClick={() => void freeNotebook(n.notebook_id, n.title, n.freeable_count, n.freeable_bytes)}
-                            title={`Bỏ ${numberFmt.format(n.freeable_count)} file gốc đã xử lý xong`}
+                            onClick={() => void freeNotebook(n.notebook_id, nbTitle(n.title), n.freeable_count, n.freeable_bytes)}
+                            title={t("Bỏ {n} file gốc đã xử lý xong", { n: fmtNum(n.freeable_count) })}
                           >
-                            {busy === n.notebook_id && <Loader2 className="size-3.5 animate-spin" />} Bỏ file gốc
+                            {busy === n.notebook_id && <Loader2 className="size-3.5 animate-spin" />} {t("Bỏ file gốc")}
                           </Button>
                         )}
                       </td>
@@ -308,12 +314,12 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
             </table>
           </div>
         )}
-        <p className="mt-2 text-xs text-fg-3">Phần nội dung và embedding là ước tính theo độ dài dữ liệu.</p>
+        <p className="mt-2 text-xs text-fg-3">{t("Phần nội dung và embedding là ước tính theo độ dài dữ liệu.")}</p>
       </div>
 
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">
-          Bên trong database · {fmtBytes(db.file_bytes)}
+          {t("Bên trong database · {size}", { size: fmtBytes(db.file_bytes) })}
         </h3>
         <ul className="divide-y divide-line rounded-xl border border-line text-sm">
           {dbRows.map((r) => (
@@ -328,23 +334,23 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
 
       {data.embeddings.length > 0 && (
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">Dữ liệu đọc hiểu theo bộ</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Dữ liệu đọc hiểu theo bộ")}</h3>
           <ul className="divide-y divide-line rounded-xl border border-line text-sm">
             {data.embeddings.map((e) => (
               <li key={e.key} className="flex items-center gap-2 px-3.5 py-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-fg">{e.label}</div>
                   <div className="text-xs text-fg-3">
-                    {numberFmt.format(e.chunks)} đoạn · {numberFmt.format(e.notebooks)} sổ tay
+                    {t("{n} đoạn", { n: fmtNum(e.chunks) })} · {t("{n} sổ tay", { n: fmtNum(e.notebooks) })}
                   </div>
                 </div>
                 <span className="shrink-0 tabular-nums text-fg">{fmtBytes(e.bytes)}</span>
                 {e.in_use > 0 || e.kept ? (
-                  <span className="shrink-0 rounded-md bg-subtle px-1.5 py-px text-[11px] text-fg-2">Đang dùng</span>
+                  <span className="shrink-0 rounded-md bg-subtle px-1.5 py-px text-[11px] text-fg-2">{t("Đang dùng")}</span>
                 ) : (
                   !remoteView && (
                     <Button size="sm" disabled={busy !== null} onClick={() => void dropVectors(e.key, e.label, e.bytes)}>
-                      {busy === e.key ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />} Xoá
+                      {busy === e.key ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />} {t("Xoá")}
                     </Button>
                   )
                 )}
@@ -356,27 +362,29 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
 
       {data.models.models_bytes + data.models.libraries_bytes > 0 && (
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">Mô hình AI local</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Mô hình AI local")}</h3>
           <ul className="divide-y divide-line rounded-xl border border-line text-sm">
             <li className="flex items-center gap-2 px-3.5 py-2.5">
-              <span className="min-w-0 flex-1 text-fg-2">Mô hình đọc hiểu</span>
+              <span className="min-w-0 flex-1 text-fg-2">{t("Mô hình đọc hiểu")}</span>
               <span className="tabular-nums text-fg">{fmtBytes(data.models.models_bytes)}</span>
             </li>
             <li className="flex items-center gap-2 px-3.5 py-2.5">
-              <span className="min-w-0 flex-1 text-fg-2">Thư viện chạy mô hình</span>
+              <span className="min-w-0 flex-1 text-fg-2">{t("Thư viện chạy mô hình")}</span>
               <span className="tabular-nums text-fg">{fmtBytes(data.models.libraries_bytes)}</span>
             </li>
           </ul>
           <p className="mt-2 text-xs text-fg-3">
-            Gỡ ở{" "}
-            <button
-              type="button"
-              className="cursor-pointer text-accent-text underline-offset-2 hover:underline"
-              onClick={() => navigate("/settings?tab=addons", { replace: true })}
-            >
-              Cài đặt → Bộ cài
-            </button>
-            .
+            {tr("Gỡ ở <link>Cài đặt → Bộ cài</link>.", {
+              link: (c) => (
+                <button
+                  type="button"
+                  className="cursor-pointer text-accent-text underline-offset-2 hover:underline"
+                  onClick={() => navigate("/settings?tab=addons", { replace: true })}
+                >
+                  {c}
+                </button>
+              ),
+            })}
           </p>
         </div>
       )}
@@ -424,7 +432,7 @@ function CleanupDialog({
     try {
       const r = await api.storageCleanup([...sel]);
       const errors = r.results.filter((x) => x.error);
-      toast(`Đã dọn ${fmtBytes(r.freed_bytes)}`);
+      toast(t("Đã dọn {size}", { size: fmtBytes(r.freed_bytes) }));
       for (const e of errors) toast(e.error!, "error");
       await onDone();
       setPicked(null);
@@ -440,20 +448,20 @@ function CleanupDialog({
     <Dialog
       open={open}
       onClose={close}
-      title="Dọn dẹp"
+      title={t("Dọn dẹp")}
       footer={
         <>
           <Button onClick={close} disabled={busy}>
-            Huỷ
+            {t("Huỷ")}
           </Button>
           <Button variant="primary" onClick={() => void run()} disabled={busy || sel.size === 0}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-            {total > 0 ? `Dọn dẹp ~${fmtBytes(total)}` : "Dọn dẹp"}
+            {total > 0 ? t("Dọn dẹp ~{size}", { size: fmtBytes(total) }) : t("Dọn dẹp")}
           </Button>
         </>
       }
     >
-      <p className="mb-3 text-sm text-fg-2">Các mục chọn sẵn không làm mất gì. Mục còn lại có cái giá, đọc kỹ trước khi chọn.</p>
+      <p className="mb-3 text-sm text-fg-2">{t("Các mục chọn sẵn không làm mất gì. Mục còn lại có cái giá, đọc kỹ trước khi chọn.")}</p>
       <ul className="space-y-2">
         {items.map((i) => {
           // "Tất cả bản sao lưu" đã bao gồm "bản sao lưu cũ".
@@ -477,7 +485,7 @@ function CleanupDialog({
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-sm font-medium text-fg">{i.label}</span>
                     <span className="shrink-0 text-xs tabular-nums text-fg-2">
-                      {covered ? "" : empty ? "Không có" : i.bytes > 0 ? fmtBytes(i.bytes) : ""}
+                      {covered ? "" : empty ? t("Không có") : i.bytes > 0 ? fmtBytes(i.bytes) : ""}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs leading-relaxed text-fg-3">{i.description}</p>

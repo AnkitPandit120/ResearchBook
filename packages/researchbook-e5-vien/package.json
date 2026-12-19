@@ -1,8 +1,8 @@
 {
   "name": "researchbook-e5-vien",
-  "version": "1.0.0",
-  "description": "Mô hình đọc hiểu tiếng Việt và tiếng Anh cho ResearchBook: multilingual-e5-small (ONNX, lượng tử hoá) đã cắt bộ từ vựng. Gói dữ liệu, không có mã chạy.",
+  "version": "1.1.0",
+  "description": "Mô hình đọc hiểu tiếng Việt, tiếng Anh và tiếng Pháp cho ResearchBook: multilingual-e5-small (ONNX, lượng tử hoá) đã cắt bộ từ vựng. Gói dữ liệu, không có mã chạy.",
   "license": "MIT",
-  "keywords": ["researchbook", "embedding", "e5", "onnx", "vietnamese"],
+  "keywords": ["researchbook", "embedding", "e5", "onnx", "vietnamese", "english", "french"],
   "files": ["model_quantized.onnx", "tokenizer.json", "manifest.json", "README.md"]
 }

@@ -13,7 +13,7 @@ _CITE = re.compile(r"\[(\s*\d{1,3}(?:\s*(?:[,;]|[-–])\s*\d{1,3})*\s*)\](?!\()"
 _PART = re.compile(r"(\d{1,3})\s*[-–]\s*(\d{1,3})|(\d{1,3})")
 # Ngay trước dấu ngoặc là ký hiệu / từ chỉ khoảng giá trị -> là ký hiệu toán ("x ∈ [0, 1]", "miền [18, 60]"), không
 # phải trích dẫn. Giao diện dùng cùng quy tắc (frontend MessageView.tsx, MindMap.tsx).
-_MATH_BEFORE = re.compile(r"(?:[∈=≤≥<>]|\b(?:khoảng|đoạn|miền|interval|range))\s*$", re.IGNORECASE)
+_MATH_BEFORE = re.compile(r"(?:[∈=≤≥<>]|\b(?:khoảng|đoạn|miền|interval|range))\s*$", re.IGNORECASE)  # i18n-ignore
 MAX_RANGE = 20
 QUOTE_CHARS = 300
 

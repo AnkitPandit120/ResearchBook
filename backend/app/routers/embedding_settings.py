@@ -22,6 +22,7 @@ from ..retrieval.catalog import CATALOG, LOCAL, PROVIDERS, EmbedProvider
 from ..retrieval.choice import ChoiceError, base_url, catalog_choices, default_spec, delete_vectors, parse, storage
 from ..retrieval.embedding import Embedder, EmbeddingError, clear_errors, embed_in_background
 from ..db import connect
+from ..i18n import tr
 from ..schemas import (
     EmbeddingChoice,
     EmbeddingChoiceOut,
@@ -66,9 +67,9 @@ def _provider_out(p: EmbedProvider, off: set[str]) -> EmbeddingProviderOut:
         from_system=keystore.is_system(p.key_env),
         enabled=p.id not in off,
         key_url=p.key_url,
-        note=p.note,
-        models=[EmbeddingModelOut(id=m.spec, model=m.model, label=m.label, dim=m.dim, price_per_m=m.price_per_m,
-                                  max_tokens=m.max_tokens, note=m.note)
+        note=tr(p.note) if p.note else None,
+        models=[EmbeddingModelOut(id=m.spec, model=m.model, label=tr(m.label), dim=m.dim, price_per_m=m.price_per_m,
+                                  max_tokens=m.max_tokens, note=tr(m.note) if m.note else None)
                 for m in CATALOG if m.provider == p.id],
     )
 
@@ -77,7 +78,7 @@ def _settings_out() -> EmbeddingSettingsOut:
     off = _disabled()
     local = next(m for m in CATALOG if m.provider == LOCAL)
     return EmbeddingSettingsOut(
-        local=EmbeddingModelOut(id=LOCAL, model=local.model, label=local.label, dim=local.dim, price_per_m=None,
+        local=EmbeddingModelOut(id=LOCAL, model=local.model, label=tr(local.label), dim=local.dim, price_per_m=None,
                                 max_tokens=local.max_tokens),
         local_available=local_embed.packages_available(),
         default=default_spec(off=off),
@@ -92,13 +93,13 @@ def _settings_out() -> EmbeddingSettingsOut:
 def _own_provider(provider_id: str) -> EmbedProvider:
     p = PROVIDERS.get(provider_id)
     if p is None:
-        raise HTTPException(404, "Không có hãng đọc hiểu này")
+        raise HTTPException(404, tr("Không có hãng đọc hiểu này"))
     if p.shared:
-        raise HTTPException(409, f"Key của {p.label} dùng chung với phần trò chuyện: hãy nhập ở Cài đặt → "
-                                 "AI & API key.")
+        raise HTTPException(409, tr("Key của {provider} dùng chung với phần trò chuyện: hãy nhập ở Cài đặt → "
+                                    "AI & API key.", provider=p.label))
     if keystore.is_system(p.key_env):
-        raise HTTPException(409, f"Key của {p.label} được đặt sẵn trong cài đặt của Windows nên không sửa ở "
-                                 "đây được.")
+        raise HTTPException(409, tr("Key của {provider} được đặt sẵn trong cài đặt của Windows nên không sửa "
+                                    "ở đây được.", provider=p.label))
     return p
 
 
@@ -150,22 +151,22 @@ async def set_embedding_key(provider_id: str, body: KeyUpdate):
             ok = None
         if ok is False:
             return EmbeddingKeyResult(ok=False, verified=True,
-                                      message=f"{p.label} từ chối key này (key sai, đã bị thu hồi hoặc bị khoá). "
-                                              "Key chưa được lưu.")
+                                      message=tr("{provider} từ chối key này (key sai, đã bị thu hồi hoặc bị "
+                                                 "khoá). Key chưa được lưu.", provider=p.label))
         verified = ok is True
     try:
         keystore.write(p.key_env, key)
     except (keystore.KeyError_, OSError) as exc:
-        raise HTTPException(500, "Không lưu được key trên máy này. Hãy thử lại.") from exc
+        raise HTTPException(500, tr("Không lưu được key trên máy này. Hãy thử lại.")) from exc
     clear_errors()          # lỗi "key bị từ chối" cũ không còn đúng
     embed_in_background()   # sổ tay đang chọn hãng này đọc tiếp ngay
     if verified:
-        message = f"Đã lưu key của {p.label} (đã kiểm tra: key hợp lệ)."
+        message = tr("Đã lưu key của {provider} (đã kiểm tra: key hợp lệ).", provider=p.label)
     elif not body.verify:
-        message = f"Đã lưu key của {p.label} (chưa kiểm tra)."
+        message = tr("Đã lưu key của {provider} (chưa kiểm tra).", provider=p.label)
     else:
-        message = (f"Đã lưu key của {p.label}, nhưng chưa kiểm tra được với {p.label} (mất mạng hoặc hãng đang "
-                   "bận). Nếu key sai, phần đọc hiểu sẽ báo lỗi.")
+        message = tr("Đã lưu key của {provider}, nhưng chưa kiểm tra được với {provider} (mất mạng hoặc hãng đang "
+                     "bận). Nếu key sai, phần đọc hiểu sẽ báo lỗi.", provider=p.label)
     return EmbeddingKeyResult(ok=True, verified=verified, message=message, provider=_provider_out(p, _disabled()))
 
 
@@ -175,11 +176,11 @@ def delete_embedding_key(provider_id: str):
     try:
         keystore.write(p.key_env, None)
     except (keystore.KeyError_, OSError) as exc:
-        raise HTTPException(500, "Không lưu được key trên máy này. Hãy thử lại.") from exc
+        raise HTTPException(500, tr("Không lưu được key trên máy này. Hãy thử lại.")) from exc
     clear_errors()
     return EmbeddingKeyResult(ok=True, verified=False,
-                              message=f"Đã xoá key của {p.label}. Sổ tay đang dùng {p.label} sẽ tạm dùng bộ mặc "
-                                      "định; phần đã đọc vẫn được giữ.",
+                              message=tr("Đã xoá key của {provider}. Sổ tay đang dùng {provider} sẽ tạm dùng bộ "
+                                         "mặc định; phần đã đọc vẫn được giữ.", provider=p.label),
                               provider=_provider_out(p, _disabled()))
 
 
@@ -193,9 +194,9 @@ def set_new_notebook_embedding(body: EmbeddingChoice):
     if spec is not None:
         choice = next((c for c in catalog_choices() if c["id"] == spec), None)
         if choice is None or parse(spec) is None:
-            raise HTTPException(422, "Không có bộ đọc hiểu này.")
+            raise HTTPException(422, tr("Không có bộ đọc hiểu này."))
         if not choice["available"]:
-            raise HTTPException(422, choice["reason"] or "Bộ đọc hiểu này chưa dùng được.")
+            raise HTTPException(422, choice["reason"] or tr("Bộ đọc hiểu này chưa dùng được."))
     ai_config.set_new_notebook_embedding(spec)
     return _settings_out()
 
@@ -246,16 +247,21 @@ async def set_rerank(body: RerankChoice):
     spec = (body.rerank or "").strip() or None
     if spec is None:
         ai_config.set_rerank(None)
-        return RerankResult(ok=True, message="Đã tắt xếp hạng lại.", settings=_settings_out())
+        return RerankResult(ok=True, message=tr("Đã tắt xếp hạng lại."), settings=_settings_out())
     ranker, why = rerank_mod.availability(spec)
     if ranker is None:
-        return RerankResult(ok=False, message=why or "Bộ xếp hạng lại này chưa dùng được.", settings=_settings_out())
+        return RerankResult(ok=False, message=why or tr("Bộ xếp hạng lại này chưa dùng được."),
+                            settings=_settings_out())
     try:
         problem = await asyncio.wait_for(asyncio.to_thread(_probe_rerank, ranker), VERIFY_TIMEOUT + 5)
     except asyncio.TimeoutError:
         problem = ""
     if problem:
-        return RerankResult(ok=False, message=f"Chưa bật được: {problem}", settings=_settings_out())
+        return RerankResult(ok=False, message=tr("Chưa bật được: {error}", error=problem), settings=_settings_out())
     ai_config.set_rerank(spec)
-    note = "" if problem is None else " (chưa kiểm tra được vì mất mạng hoặc hãng đang bận)"
-    return RerankResult(ok=True, message=f"Đã bật xếp hạng lại bằng {ranker.label}{note}.", settings=_settings_out())
+    if problem is None:
+        message = tr("Đã bật xếp hạng lại bằng {name}.", name=tr(ranker.label))
+    else:
+        message = tr("Đã bật xếp hạng lại bằng {name} (chưa kiểm tra được vì mất mạng hoặc hãng đang bận).",
+                     name=tr(ranker.label))
+    return RerankResult(ok=True, message=message, settings=_settings_out())

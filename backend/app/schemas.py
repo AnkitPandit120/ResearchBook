@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .i18n import fmt_num, tr
+
+
+_num = fmt_num  # số có dấu tách hàng nghìn theo ngôn ngữ
 
 def _clean_title(v: str) -> str:
     v = " ".join(v.split())  # gộp khoảng trắng, bỏ xuống dòng
     if not v:
-        raise ValueError("Tiêu đề không được để trống")
+        raise ValueError(tr("Tiêu đề không được để trống"))
     return v
 
 
@@ -24,15 +28,16 @@ def _check_password(v: str | None) -> str | None:
     if v is None or v == "":
         return None
     if not v.strip():
-        raise ValueError("Mật khẩu không được chỉ toàn khoảng trắng")
+        raise ValueError(tr("Mật khẩu không được chỉ toàn khoảng trắng"))
     if len(v) < 4:
-        raise ValueError("Mật khẩu cần ít nhất 4 ký tự")
+        raise ValueError(tr("Mật khẩu cần ít nhất 4 ký tự"))
     return v
 
 
 class NotebookCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    # i18n-ignore: tên mặc định lưu trong DB (services/autotitle.py so khớp nguyên văn)
     title: str = Field(default="Notebook chưa đặt tên", max_length=200)
     emoji: str | None = Field(default=None, max_length=16)
     description: str | None = Field(default=None, max_length=2000)
@@ -68,6 +73,8 @@ class Notebook(BaseModel):
     pinned: bool = False              # đã ghim: đứng đầu danh sách
     locked: bool = False              # có mật khẩu và request chưa kèm vé mở khoá hợp lệ
     source_count: int = 0             # 0 khi notebook đang khoá (không lộ nội dung)
+    # Ngôn ngữ trả lời (menu Tuỳ chỉnh): auto = theo câu hỏi (Việt / Anh / Pháp) | vi | en | fr.
+    answer_lang: str = "auto"
     created_at: str
     updated_at: str
 
@@ -76,6 +83,11 @@ class NotebookPin(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     pinned: bool
+
+class NotebookAnswerLang(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer_lang: str = Field(pattern="^(auto|vi|en|fr)$")
 
 
 class NotebookCreated(Notebook):
@@ -330,7 +342,7 @@ class TextSourceCreate(BaseModel):
     @classmethod
     def _v_text(cls, v: str) -> str:
         if not v.strip():
-            raise ValueError("Nội dung văn bản không được để trống")
+            raise ValueError(tr("Nội dung văn bản không được để trống"))
         return v
 
     @field_validator("title")
@@ -488,7 +500,7 @@ class ChatRequestBody(BaseModel):
     def _v_question(cls, v: str) -> str:
         v = v.strip()
         if not v:
-            raise ValueError("Câu hỏi không được để trống")
+            raise ValueError(tr("Câu hỏi không được để trống"))
         return v
 
 
@@ -729,7 +741,8 @@ class ChatConfig(BaseModel):
 
         n = count_words(v)
         if n > MAX_CUSTOM_WORDS:
-            raise ValueError(f"Chỉ dẫn tuỳ chỉnh tối đa {MAX_CUSTOM_WORDS:,} từ (đang có {n:,} từ).".replace(",", "."))
+            raise ValueError(tr("Chỉ dẫn tuỳ chỉnh tối đa {max} từ (đang có {n} từ).", max=_num(MAX_CUSTOM_WORDS),
+                                n=_num(n)))
         return v
 
 

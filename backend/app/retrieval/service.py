@@ -25,6 +25,8 @@ Chế độ "search" được làm "rộng" để AI có ngữ cảnh đa dạng
   từ chỗ khác. Bản đồ nguồn ghi cả khối tiêu đề ở đầu mỗi tài liệu (tên riêng của từng phần).
 - Bật "xếp hạng lại" ở Cài đặt (rerank.py): các đoạn đứng đầu sau khi trộn được một model rerank đọc cùng câu
   hỏi rồi xếp lại, trước khi chọn đoạn. Lỗi thì giữ thứ tự cũ.
+- extra_queries (chat dịch câu hỏi sang ngôn ngữ của tài liệu, chat/translate.py): mỗi retriever tìm thêm với từng
+  câu, các danh sách kết quả trộn chung bằng RRF - hỏi tiếng Pháp vẫn khớp từ khoá trong tài liệu tiếng Việt.
 """
 
 from __future__ import annotations
@@ -34,11 +36,16 @@ import sqlite3
 from collections.abc import Sequence
 
 from ..config import settings
+from ..i18n import current, fmt_num, tr
 from . import focus as focus_mod
 from . import rerank as rerank_mod
 from .base import Hit, RetrievalMode, RetrievalResult, RetrievedChunk, Retriever, Scope
 from .fusion import fuse
 from .registry import default_retrievers
+
+
+_fmt = fmt_num  # số có dấu tách hàng nghìn theo ngôn ngữ
+
 
 # Phần context window được phép dùng cho nguồn ở chế độ "full".
 FULL_CONTEXT_WINDOW_SHARE = 0.5
@@ -233,14 +240,19 @@ def _search(
     return chosen, True
 
 def _run_retrievers(conn: sqlite3.Connection, query: str, scope: Scope, candidates: int,
-                    retrievers: Sequence[Retriever]) -> dict[str, list[Hit]]:
-    return {r.name: r.search(conn, query, scope, candidates) for r in retrievers}
+                    retrievers: Sequence[Retriever], extra: Sequence[str] = ()) -> dict[str, list[Hit]]:
+    """{tên retriever: kết quả}; câu tra cứu thêm (bản dịch) cho thêm các danh sách "fts#2", "semantic#2"..."""
+    results = {r.name: r.search(conn, query, scope, candidates) for r in retrievers}
+    for i, q in enumerate(extra, start=2):
+        for r in retrievers:
+            results[f"{r.name}#{i}"] = r.search(conn, q, scope, candidates)
+    return results
 
 
 def _fuse(results: dict[str, list[Hit]], *, capped: bool = True) -> list[Hit]:
     """Trộn bằng RRF; capped: chỉ SEMANTIC_FUSE_TOP kết quả ý nghĩa đầu được trộn. Bỏ kết quả quá yếu."""
     if capped:
-        results = {n: (h[:SEMANTIC_FUSE_TOP] if n == "semantic" else h) for n, h in results.items()}
+        results = {n: (h[:SEMANTIC_FUSE_TOP] if n.split("#", 1)[0] == "semantic" else h) for n, h in results.items()}
     hits = fuse(results)
     if hits:
         floor = hits[0].score * MIN_RELATIVE_SCORE
@@ -249,9 +261,9 @@ def _fuse(results: dict[str, list[Hit]], *, capped: bool = True) -> list[Hit]:
 
 
 def _fused_hits(conn: sqlite3.Connection, query: str, scope: Scope, candidates: int,
-                retrievers: Sequence[Retriever]) -> list[Hit]:
+                retrievers: Sequence[Retriever], extra: Sequence[str] = ()) -> list[Hit]:
     """Chạy từng retriever rồi trộn (xem _fuse); đoạn chứa nguyên văn câu người dùng dán vào lên đầu."""
-    results = _run_retrievers(conn, query, scope, candidates, retrievers)
+    results = _run_retrievers(conn, query, scope, candidates, retrievers, extra)
     return _verbatim_first(conn, query, results, _fuse(results))
 
 # Người dùng dán nguyên một câu trong tài liệu (cả câu hỏi, hoặc phần trong ngoặc kép) để hỏi về nó. Trộn RRF chia
@@ -372,7 +384,8 @@ def build_outline(conn: sqlite3.Connection, scope: Scope) -> str:
     for s in sources:
         heads = by_source.get(s["id"], [])
         sub = " · ".join(blocks.get(s["id"], []))
-        lines.append(f"- {s['title']}" + (f" — {sub}" if sub else "") + (f" ({len(heads)} mục)" if heads else ""))
+        lines.append(f"- {s['title']}" + (f" — {sub}" if sub else "")
+                     + (f" ({len(heads)} mục)" if heads else ""))  # i18n-ignore: bản đồ gửi cho AI
         for h in heads:
             if items >= OUTLINE_MAX_ITEMS:
                 break
@@ -386,6 +399,24 @@ def build_outline(conn: sqlite3.Connection, scope: Scope) -> str:
     return text
 
 # ------------------------------------------------------------------ API chính
+
+
+def _fits_full(total_tokens: int, mode: str, context_window: int | None) -> bool:
+    """Gửi được toàn bộ nguồn không? Người dùng chủ động chọn "full": chỉ bị chặn bởi context window của model (nếu
+    biết), không bị chặn bởi FULL_CONTEXT_MAX_TOKENS."""
+    if mode == "full":
+        return not context_window or total_tokens <= int(context_window * FULL_CONTEXT_WINDOW_SHARE)
+    return total_tokens <= full_budget(context_window)
+
+
+def will_search(conn: sqlite3.Connection, notebook_id: str, mode: RetrievalMode = "auto",
+                context_window: int | None = None) -> bool:
+    """retrieve() sẽ TÌM KIẾM (chỉ gửi một phần tài liệu)? - để chat quyết định trước những việc chỉ cần khi tìm
+    kiếm (vd. dịch câu hỏi sang ngôn ngữ của tài liệu)."""
+    scope, total = resolve_scope(conn, notebook_id)
+    if not scope.source_ids:
+        return False
+    return mode == "search" or not _fits_full(total, mode, context_window)
 
 
 def retrieve(
@@ -402,6 +433,7 @@ def retrieve(
     neighbors: int = 0,
     focus_tokens: int | None = None,
     reranker: rerank_mod.Reranker | bool | None = None,
+    extra_queries: Sequence[str] = (),
 ) -> RetrievalResult:
     """Chọn các đoạn nguồn để gửi cho AI.
 
@@ -417,11 +449,13 @@ def retrieve(
     focus_tokens:   ngân sách token để đọc TRỌN phần / chương mà câu hỏi gọi đúng tên (None = theo context
                     window, 0 = tắt).
     reranker:       bộ xếp hạng lại (None = theo Cài đặt, False = không dùng).
+    extra_queries:  câu tra cứu thêm (vd. câu hỏi đã dịch sang ngôn ngữ của tài liệu), chỉ dùng khi tìm kiếm.
 
     Kết quả: chế độ "search" sắp theo điểm giảm dần; chế độ "full" theo thứ tự
     nguồn rồi vị trí trong nguồn. Mỗi đoạn có source_id, page/page_end và score.
     """
     query = (query or "").strip()
+    extra = [q for q in dict.fromkeys((x or "").strip() for x in extra_queries) if q and q != query] if query else []
     top_k = max(1, top_k or wide_top_k(context_window))
     max_tokens = max_tokens or top_k * TOKENS_PER_RESULT
     # Retriever mặc định chỉ dựng khi thật sự tìm kiếm (chọn bộ đọc hiểu của sổ tay cần đọc database).
@@ -444,30 +478,22 @@ def retrieve(
 
     reranked = False
     if not scope.source_ids:
-        return result("none", [], "Không có nguồn nào đang bật và đã xử lý xong.")
+        return result("none", [], tr("Không có nguồn nào đang bật và đã xử lý xong."))
 
-    # Người dùng chủ động chọn "full": chỉ bị chặn bởi context window của model
-    # (nếu biết), không bị chặn bởi FULL_CONTEXT_MAX_TOKENS.
-    window_cap = int(context_window * FULL_CONTEXT_WINDOW_SHARE) if context_window else None
-    if mode == "full":
-        fits = window_cap is None or total_tokens <= window_cap
-    else:
-        fits = total_tokens <= budget
+    fits = _fits_full(total_tokens, mode, context_window)
 
     if mode in ("full", "auto") and fits:
         return result(
             "full",
             _full(conn, scope),
-            f"Gửi toàn bộ {len(scope.source_ids)} nguồn (~{total_tokens:,} token).".replace(",", "."),
+            tr("Gửi toàn bộ {n} nguồn (~{tokens} token).", n=len(scope.source_ids), tokens=_fmt(total_tokens)),
         )
     if mode == "full":
-        reason_prefix = (
-            f"Nguồn quá lớn để gửi toàn bộ (~{total_tokens:,} token), chuyển sang tìm kiếm. "
-        ).replace(",", ".")
+        reason_prefix = tr("Nguồn quá lớn để gửi toàn bộ (~{tokens} token), chuyển sang tìm kiếm.",
+                           tokens=_fmt(total_tokens)) + " "
     elif mode == "auto":
-        reason_prefix = (
-            f"Nguồn lớn (~{total_tokens:,} token > ngưỡng {budget:,}), dùng tìm kiếm. "
-        ).replace(",", ".")
+        reason_prefix = tr("Nguồn lớn (~{tokens} token > ngưỡng {limit}), dùng tìm kiếm.",
+                           tokens=_fmt(total_tokens), limit=_fmt(budget)) + " "
     else:
         reason_prefix = ""
 
@@ -486,13 +512,17 @@ def retrieve(
         return out
 
     def ranked_note() -> str:
-        return f" Đã xếp hạng lại bằng {ranker.label}." if reranked and ranker is not None else ""
+        return " " + tr("Đã xếp hạng lại bằng {model}.", model=ranker.label) if reranked and ranker is not None else ""
 
     # Câu hỏi gọi đúng tên một phần / chương: đọc trọn phần / chương ấy, rồi thêm đoạn liên quan khác.
     focus_budget = focus_mod.focus_budget(context_window) if focus_tokens is None else focus_tokens
     target = focus_mod.find_focus(conn, scope, query) if focus_budget > 0 and query else None
+    for q in extra if focus_budget > 0 and not target else ():  # "chapitre 3" -> bản dịch "chương 3"
+        target = focus_mod.find_focus(conn, scope, q)
+        if target:
+            break
     if target:
-        results = _run_retrievers(conn, query, scope, max(top_k * 3, FOCUS_CANDIDATES), retrievers)
+        results = _run_retrievers(conn, query, scope, max(top_k * 3, FOCUS_CANDIDATES), retrievers, extra)
         hits = _fuse(results)
         # Xếp hạng các chương của phần được đọc trọn: dùng TOÀN BỘ kết quả (không giới hạn phần ý nghĩa).
         relevance = {h.chunk_id: h.score for h in _fuse(results, capped=False)}
@@ -510,17 +540,16 @@ def retrieve(
             _trim_overlaps(merged)
             read = sum(c.token_estimate for c in focused)
             names = ", ".join(target.labels[:3]) + ("…" if len(target.labels) > 3 else "")
-            read_txt = f"{read:,}".replace(",", ".")
-            more = f" và thêm {len(rest)} đoạn liên quan khác" if rest else ""
-            return result("search", merged, f"{reason_prefix}Đọc trọn {names} ({len(focused)} đoạn, ~{read_txt} token)"
-                                            f"{more}.{ranked_note()}")
+            kw = {"names": names, "n": len(focused), "tokens": _fmt(read)}
+            text = (tr("Đọc trọn {names} ({n} đoạn, ~{tokens} token) và thêm {more} đoạn liên quan khác.",
+                       more=len(rest), **kw) if rest else
+                    tr("Đọc trọn {names} ({n} đoạn, ~{tokens} token).", **kw))
+            return result("search", merged, f"{reason_prefix}{text}{ranked_note()}")
 
-    hits = rerank(_fused_hits(conn, query, scope, top_k * 3, retrievers)) if query else None
+    hits = rerank(_fused_hits(conn, query, scope, top_k * 3, retrievers, extra)) if query else None
     chunks, matched = _search(conn, query, scope, top_k, max_tokens, retrievers, neighbors, hits=hits)
     if matched:
-        reason = f"{reason_prefix}Lấy {len(chunks)} đoạn liên quan nhất.{ranked_note()}"
+        reason = reason_prefix + tr("Lấy {n} đoạn liên quan nhất.", n=len(chunks)) + ranked_note()
     else:
-        reason = (
-            f"{reason_prefix}Không tìm thấy đoạn khớp từ khoá; dùng phần đầu của các nguồn."
-        )
+        reason = reason_prefix + tr("Không tìm thấy đoạn khớp từ khoá; dùng phần đầu của các nguồn.")
     return result("search", chunks, reason)

@@ -77,7 +77,9 @@ def test_chat_streams_suggestions_separately(client, fake, nb):
     # Lượt sau: lịch sử gửi cho AI không chứa khối gợi ý.
     fake.script = default_script()
     chat(client, nid, question="Tiếp?")
-    assert all("followups" not in m.content for m in fake.calls[-1]["messages"])
+    history = fake.calls[-1]["messages"][:-1]   # tin cuối là câu hỏi mới (lời nhắc ngôn ngữ có nhắc tên khối)
+    assert history and all("followups" not in m.content for m in history)
+    assert "Ai là đối thủ?" not in fake.calls[-1]["messages"][-1].content
 
 
 def test_chat_without_followups(client, fake, nb):

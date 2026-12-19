@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Laptop, Plug } from "lucide-react";
 import type { CustomKind } from "../../api/types";
+import { t } from "../../i18n";
 
 /**
  * Logo thương hiệu của nhà cung cấp AI (thẻ nhà cung cấp trong Cài đặt, ô chọn model của notebook).
@@ -120,7 +121,7 @@ export function ProviderLogo({ id, label, kind, size = "md", decorative }: Provi
   const src = file ? `${import.meta.env.BASE_URL}logos/${file}` : null;
   // Nhớ theo src để không kẹt ở dự phòng nếu thẻ được dùng lại cho nhà cung cấp khác.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const alt = custom ? `Logo ${label} (nhà cung cấp tuỳ chỉnh)` : `Logo ${label}`;
+  const alt = custom ? t("Logo {name} (nhà cung cấp tuỳ chỉnh)", { name: label }) : t("Logo {name}", { name: label });
   const a11y = decorative ? { "aria-hidden": true } : { role: "img", "aria-label": alt };
   // Nhà cung cấp tuỳ chỉnh: viền đứt để phân biệt với hãng chính chủ dù dùng chung logo.
   const frame = custom ? "border border-dashed border-line-strong" : "border border-line";

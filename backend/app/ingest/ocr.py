@@ -22,6 +22,7 @@ import logging
 import re
 
 from ..config import settings
+from ..i18n import tr
 from ..providers.base import Attachment, ChatMessage, StreamEvent
 from ..providers.pricing import usage_cost
 from .base import ExtractedDoc, IngestError, clean_text, has_meaningful_text
@@ -32,6 +33,7 @@ PAGES_PER_CALL = 5
 OUTPUT_TOKENS_PER_PAGE = 2_500
 PAGE_MARK = re.compile(r"^\s*=====\s*TRANG\s+(\d+)\s*=====\s*$", re.M | re.I)
 
+# i18n-ignore: SYSTEM và _instructions() là prompt gửi cho AI (không phải chữ giao diện).
 SYSTEM = """\
 Bạn là công cụ chép lại văn bản (OCR). Nhiệm vụ DUY NHẤT: chép lại nguyên văn mọi chữ nhìn thấy \
 trong tài liệu/ảnh được gửi, đúng ngôn ngữ và đúng dấu tiếng Việt.
@@ -47,8 +49,8 @@ Quy tắc:
 
 def _instructions(first_page: int, count: int) -> str:
     if count <= 1:
-        return f"Chép lại toàn bộ chữ. Mở đầu bằng dòng ===== TRANG {first_page} =====."
-    return (f"Tài liệu gồm {count} trang, tương ứng trang {first_page} đến {first_page + count - 1} "
+        return f"Chép lại toàn bộ chữ. Mở đầu bằng dòng ===== TRANG {first_page} =====."  # i18n-ignore
+    return (f"Tài liệu gồm {count} trang, tương ứng trang {first_page} đến {first_page + count - 1} "  # i18n-ignore
             f"của bản gốc. Chép lại lần lượt từng trang; trước mỗi trang ghi đúng một dòng "
             f"===== TRANG n ===== (n là số trang gốc).")
 
@@ -84,7 +86,7 @@ async def _call(provider, model, messages, max_tokens: int, totals: dict) -> str
                 for k, v in ev.usage.as_dict().items():
                     totals[k] = totals.get(k, 0) + v
             elif ev.type == "error" and ev.error:
-                raise IngestError(f"Đọc chữ bằng AI thất bại: {ev.error.message}")
+                raise IngestError(tr("Đọc chữ bằng AI thất bại: {error}", error=ev.error.message))
     finally:
         aclose = getattr(stream, "aclose", None)
         if aclose:
@@ -118,7 +120,7 @@ async def ocr_document(data: bytes, mime: str, *, notebook_id: str | None, page_
     from ..services import budget
 
     if not ocr_enabled():
-        raise IngestError("PDF không có lớp chữ (bản scan/ảnh) và chức năng đọc chữ bằng AI đang tắt.")
+        raise IngestError(tr("PDF không có lớp chữ (bản scan/ảnh) và chức năng đọc chữ bằng AI đang tắt."))
     registry = get_registry()
     is_pdf = mime == "application/pdf"
     candidates = [m for m in registry.vision_models()
@@ -127,14 +129,15 @@ async def ocr_document(data: bytes, mime: str, *, notebook_id: str | None, page_
     if model is None or model not in candidates:
         model = candidates[0] if candidates else None
     if model is None:
-        what = "PDF không có lớp chữ (bản scan/ảnh chụp)" if is_pdf else "Ảnh"
         raise IngestError(
-            f"{what} nên cần AI đọc chữ, nhưng chưa có model nào đọc được "
-            f"{'PDF' if is_pdf else 'ảnh'}. Hãy thêm API key của Gemini, Claude hoặc OpenAI ở Cài đặt → "
-            "AI & API key rồi bấm \"Xử lý lại\".")
+            tr("PDF không có lớp chữ (bản scan/ảnh chụp) nên cần AI đọc chữ, nhưng chưa có model nào đọc được "
+               "PDF. Hãy thêm API key của Gemini, Claude hoặc OpenAI ở Cài đặt → AI & API key rồi bấm \"Xử lý lại\".")
+            if is_pdf else
+            tr("Ảnh nên cần AI đọc chữ, nhưng chưa có model nào đọc được ảnh. Hãy thêm API key của Gemini, Claude "
+               "hoặc OpenAI ở Cài đặt → AI & API key rồi bấm \"Xử lý lại\"."))
     st = budget.status()
     if st.blocked_for(model.provider):
-        raise IngestError(st.message_for(model.provider) or "Đã vượt ngân sách API.")
+        raise IngestError(st.message_for(model.provider) or tr("Đã vượt ngân sách API."))
     provider = registry.provider(model.provider)
     totals: dict = {}
     pages: list[tuple[int, str]] = []
@@ -143,8 +146,8 @@ async def ocr_document(data: bytes, mime: str, *, notebook_id: str | None, page_
             total = page_count or 1
             if total > settings.ocr_max_pages:
                 raise IngestError(
-                    f"PDF scan có {total} trang, vượt giới hạn đọc chữ bằng AI ({settings.ocr_max_pages} trang). "
-                    "Hãy tách file thành các phần nhỏ hơn rồi thêm lại.")
+                    tr("PDF scan có {n} trang, vượt giới hạn đọc chữ bằng AI ({max} trang). "
+                       "Hãy tách file thành các phần nhỏ hơn rồi thêm lại.", n=total, max=settings.ocr_max_pages))
             for start in range(0, total, PAGES_PER_CALL):
                 count = min(PAGES_PER_CALL, total - start)
                 part = await asyncio.to_thread(_split_pdf, data, start, count) if total > PAGES_PER_CALL else data
@@ -178,7 +181,7 @@ async def ocr_document(data: bytes, mime: str, *, notebook_id: str | None, page_
         offset += len(body)
     text = "\n\n".join(parts)
     if not has_meaningful_text(text):
-        raise IngestError("AI không đọc được chữ nào trong tài liệu (ảnh quá mờ hoặc không có chữ).")
+        raise IngestError(tr("AI không đọc được chữ nào trong tài liệu (ảnh quá mờ hoặc không có chữ)."))
     return ExtractedDoc(
         text=text,
         page_map=page_map if is_pdf else None,

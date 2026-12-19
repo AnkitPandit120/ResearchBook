@@ -3,7 +3,7 @@ multilingual-e5-small @761b726d) vào packages/researchbook-e5-multi sau khi ki�
 
     backend\\.venv\\Scripts\\python scripts\\pack_multi_model.py backend\\.models\\multilingual-e5-small
 
-Rồi `npm publish` trong packages/researchbook-e5-multi. Mô hình KHÔNG sửa gì (khác bản Việt–Anh, đã cắt từ vựng).
+Rồi `npm publish` trong packages/researchbook-e5-multi. Mô hình KHÔNG sửa gì (khác bản Việt–Anh–Pháp, đã cắt từ vựng).
 """
 
 from __future__ import annotations

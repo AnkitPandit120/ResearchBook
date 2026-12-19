@@ -8,7 +8,7 @@ const OPEN = "\u0001";
 const CLOSE = "\u0002";
 // Chuỗi trích dẫn liền nhau: chỉ cách bởi khoảng trắng, dấu phẩy / chấm phẩy / gạch nối, "và" / "and" / "&".
 const RUN_RE = new RegExp(
-  `${OPEN}[\\d.]+${CLOSE}(?:\\s*(?:[,;&]|[-–—]|và|and)?\\s*${OPEN}[\\d.]+${CLOSE})+`,
+  `${OPEN}[\\d.]+${CLOSE}(?:\\s*(?:[,;&]|[-–—]|và|and)?\\s*${OPEN}[\\d.]+${CLOSE})+`, // i18n-ignore: regex đọc câu trả lời của AI
   "giu",
 );
 const ONE_RE = new RegExp(`${OPEN}([\\d.]+)${CLOSE}`, "g");

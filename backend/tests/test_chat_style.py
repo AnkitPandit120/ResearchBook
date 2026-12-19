@@ -132,9 +132,9 @@ def test_long_length_reads_more_passages_and_full_output(client, fake, nb, monke
     seen: list[float] = []
     real = chat_service._retrieve
 
-    def spy(notebook_id, question, mode, context_window, factor=1.0):
+    def spy(notebook_id, question, mode, context_window, factor=1.0, **kw):
         seen.append(factor)
-        return real(notebook_id, question, mode, context_window, factor)
+        return real(notebook_id, question, mode, context_window, factor, **kw)
 
     monkeypatch.setattr(chat_service, "_retrieve", spy)
     nid, _ = nb

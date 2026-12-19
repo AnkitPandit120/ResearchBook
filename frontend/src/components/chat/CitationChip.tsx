@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ArrowUpRight } from "lucide-react";
 import type { Citation } from "../../api/types";
 import { compressRanges, formatSegment, rangeSegments } from "../../lib/citations";
+import { t } from "../../i18n";
 import { SourceIcon } from "../sources/SourceIcon";
 import { InlineFormatted } from "../sources/sourceFormat";
 
@@ -39,7 +40,7 @@ export function CitationChip({
   }, []);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const page = c.page_label ? `tr. ${c.page_label}` : null;
+  const page = c.page_label ? t("tr. {page}", { page: c.page_label }) : null;
   const posCls = inList
     ? "h-5 min-w-[1.35rem] rounded-md px-1.5 text-[11px]"
     : "ml-[2px] mr-0 h-[1.08rem] min-w-[1.12rem] -translate-y-[1.5px] rounded-[4px] px-1 align-middle text-[10px]";
@@ -58,7 +59,11 @@ export function CitationChip({
         onFocus={show}
         onBlur={hide}
         onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-        aria-label={`Trích dẫn ${c.n}: ${c.source_title}${page ? `, ${page}` : ""}`}
+        aria-label={
+          page
+            ? t("Trích dẫn {num}: {title}, {page}", { num: c.n, title: c.source_title, page })
+            : t("Trích dẫn {num}: {title}", { num: c.n, title: c.source_title })
+        }
         aria-describedby={open ? `cite-pop-${c.n}-${c.chunk_id}` : undefined}
         className={`inline-flex cursor-pointer items-center justify-center border border-accent/25 bg-accent-soft/85 font-sans font-semibold leading-none tabular-nums text-accent-text transition hover:border-accent hover:bg-accent hover:text-accent-fg focus-visible:outline-2 focus-visible:outline-accent ${posCls}`}
       >
@@ -103,7 +108,10 @@ export function CitationGroupChip({ items, onOpen }: { items: Citation[]; onOpen
   const first = rangeSegments(nums)[0];
   // Nhãn dài (nhiều dãy rời) thì chỉ hiện dãy đầu + số còn lại: "3–9 +5".
   const short = label.length > 14 ? `${formatSegment(first)} +${nums.length - first.length}` : label;
-  const title = `${items.length} trích dẫn${sources > 1 ? ` từ ${sources} tài liệu` : ""}. Bấm để xem từng đoạn.`;
+  const title =
+    sources > 1
+      ? t("{n} trích dẫn từ {sources} tài liệu. Bấm để xem từng đoạn.", { n: items.length, sources })
+      : t("{n} trích dẫn. Bấm để xem từng đoạn.", { n: items.length });
   return (
     <button
       type="button"
@@ -183,7 +191,7 @@ function CitationCard({
         onClick={onOpen}
         className="mt-2.5 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-accent-text hover:underline"
       >
-        Mở trong nguồn <ArrowUpRight className="size-3" />
+        {t("Mở trong nguồn")} <ArrowUpRight className="size-3" />
       </button>
     </div>,
     document.body,

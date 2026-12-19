@@ -4,6 +4,8 @@ import { ApiError, api } from "../../api/client";
 import { keys } from "../../api/hooks";
 import { addSessionCost } from "../../lib/cost";
 import { postSSE } from "../../api/sse";
+import { t } from "../../i18n";
+import { CARD_COUNT, QUIZ_COUNT } from "./markers";
 import type { Alternative, Citation, ReasoningLevel, StudioEvent, StudioOptions, StudioTaskKey, Usage } from "../../api/types";
 
 export interface StudioRun {
@@ -49,7 +51,8 @@ export function useStudioRun(notebookId: string) {
         runId: Date.now(), task, title, options, modelLabel: null, reasoning, strategy: null, parts: 0, stage: "connecting",
         progress: null, quizDone: 0, citations: null, usage: null, status: "running", noteId: null, error: null,
       });
-      // Chỉ giữ đoạn cuối để đếm tiêu đề "### Câu N." vừa viết xong; nội dung không bao giờ hiện lên giao diện.
+      // Chỉ giữ đoạn cuối để đếm tiêu đề "### Câu N." / "### Question N." / "### Card N"... vừa viết xong; nội dung
+      // không bao giờ hiện lên giao diện.
       let tail = "";
       let quizDone = 0;
       try {
@@ -78,8 +81,9 @@ export function useStudioRun(notebookId: string) {
             case "token":
               if (task === "quiz" || task === "flashcards") {
                 tail = (tail + ev.text).slice(-4000);
-                const label = task === "quiz" ? "Câu" : "Thẻ";
-                const nums = [...tail.matchAll(new RegExp(`#{2,4}\\s*${label}\\s*(\\d+)`, "gi"))].map((m) => Number(m[1]));
+                // Tiêu đề trong bài AI viết (mọi ngôn ngữ đầu ra), không phải chữ hiển thị.
+                const heading = new RegExp(task === "quiz" ? QUIZ_COUNT : CARD_COUNT);
+                const nums = [...tail.matchAll(heading)].map((m) => Number(m[1]));
                 // Đang viết câu N -> đã xong N-1 câu.
                 const done = nums.length ? Math.max(...nums) - 1 : 0;
                 if (done > quizDone) {
@@ -112,7 +116,7 @@ export function useStudioRun(notebookId: string) {
         }
         if (controller.signal.aborted) patch({ status: "stopped" });
       } catch (e) {
-        const message = e instanceof ApiError ? e.message : "Đã xảy ra lỗi.";
+        const message = e instanceof ApiError ? e.message : t("Đã xảy ra lỗi.");
         patch({ status: "error", error: { code: "request", message, retry: false, alternatives: [] } });
       } finally {
         if (abortRef.current === controller) abortRef.current = null;

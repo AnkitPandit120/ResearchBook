@@ -20,6 +20,7 @@ import os
 import re
 from typing import Any
 
+from ..i18n import tr
 from .anthropic import AnthropicProvider
 from .base import ChatMessage, Usage
 from .model_info import ModelInfo
@@ -69,11 +70,12 @@ class _CustomMixin:
         err = super().error(code, model, detail, retry_after)  # type: ignore[misc]
         if code in ("auth", "missing_key"):
             # Không nhắc tên biến .env kỹ thuật: hướng dẫn sửa ngay trên web.
-            err.message = (f"API key của {self.label} không hợp lệ, đã hết hạn hoặc đã bị thu hồi. Hãy kiểm tra "
-                           "lại key, rồi bấm \"Sửa kết nối\" trong Cài đặt → AI & API key để nhập key mới.")
+            err.message = tr("API key của {provider} không hợp lệ, đã hết hạn hoặc đã bị thu hồi. Hãy kiểm tra "
+                             "lại key, rồi bấm \"Sửa kết nối\" trong Cài đặt → AI & API key để nhập key mới.",
+                             provider=self.label)
         elif code == "model_not_found":
-            err.message = (f'Cổng {self.label} không có model "{model}" (hoặc key không được dùng model này). '
-                           "Hãy kiểm tra lại đúng tên model.")
+            err.message = tr('Cổng {provider} không có model "{model}" (hoặc key không được dùng model này). '
+                             "Hãy kiểm tra lại đúng tên model.", provider=self.label, model=model)
         return err
 
 
@@ -157,7 +159,7 @@ def build_custom_provider(item: dict, timeout: float = 300):
     """Provider cho một nhà cung cấp tuỳ chỉnh đã lưu; key đọc từ biến môi trường (backend/.env)."""
     cls = CustomAnthropicProvider if item.get("kind") == "anthropic" else CustomOpenAIProvider
     key = os.environ.get(key_env_for(str(item["id"])), "")
-    return cls(str(item["id"]), str(item.get("label") or "Nhà cung cấp tuỳ chỉnh"), key,
+    return cls(str(item["id"]), str(item.get("label") or tr("Nhà cung cấp tuỳ chỉnh")), key,
                str(item.get("base_url") or ""), timeout=timeout)
 
 

@@ -17,8 +17,10 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 from ..retrieval.vien import foreign_script
+from .langdetect import detect_doc
 from ..config import settings
 from ..db import connect, now_iso
+from ..i18n import current, fmt_num, tr, use
 from ..ingest import ExtractedDoc, IngestError, extract_file
 from ..ingest.pdf import NeedsOCR
 from .chunker import chunk_text, estimate_tokens
@@ -76,9 +78,11 @@ def submit(source_id: str) -> bool:
         if source_id in _active:
             return False
         if _executor is None:
-            raise RuntimeError("Bộ xử lý nguồn chưa khởi động")
+            raise RuntimeError("Bộ xử lý nguồn chưa khởi động")  # i18n-ignore: lỗi nội bộ (500), không hiện chữ
         _active.add(source_id)
-        future = _executor.submit(_run, source_id)
+        # Luồng xử lý không thừa hưởng ngôn ngữ của request: mang theo để lỗi lưu vào sources.error là ngôn ngữ
+        # của người thêm nguồn (lúc khởi động máy chủ: tiếng Việt).
+        future = _executor.submit(_run, source_id, current())
     future.add_done_callback(lambda f, sid=source_id: _done(sid, f))
     return True
 
@@ -119,7 +123,7 @@ def _extract(row, conn) -> ExtractedDoc:
             stored = _stored_doc(row, conn)
             if stored is not None:
                 return stored
-            raise IngestError("File gốc của nguồn đã bị xoá khỏi ổ đĩa. Hãy tải lên lại.")
+            raise IngestError(tr("File gốc của nguồn đã bị xoá khỏi ổ đĩa. Hãy tải lên lại."))
         if source_type == "image":
             # Ảnh chụp tài liệu: AI đọc chữ (OCR) qua API.
             from ..ingest import IMAGE_MIME
@@ -149,9 +153,9 @@ def _extract(row, conn) -> ExtractedDoc:
             "SELECT text FROM source_contents WHERE source_id = ?", (row["id"],)
         ).fetchone()
         if content is None or not content["text"].strip():
-            raise IngestError("Văn bản trống.")
+            raise IngestError(tr("Văn bản trống."))
         return ExtractedDoc(text=content["text"])
-    raise IngestError(f"Loại nguồn không hỗ trợ: {source_type}")
+    raise IngestError(tr("Loại nguồn không hỗ trợ: {type}", type=source_type))
 
 
 def _stored_doc(row, conn) -> ExtractedDoc | None:
@@ -184,12 +188,16 @@ def has_stored_text(conn, source_id: str) -> bool:
     return row is not None and bool((row["text"] or "").strip())
 
 
-def _run(source_id: str) -> None:
+def _run(source_id: str, lang: str | None = None) -> None:
     conn = connect()
     try:
-        _process(conn, source_id)
+        with use(lang):
+            _process(conn, source_id)
     finally:
         conn.close()
+
+
+_num = fmt_num  # số có dấu tách hàng nghìn theo ngôn ngữ
 
 
 def _process(conn, source_id: str) -> None:
@@ -205,20 +213,17 @@ def _process(conn, source_id: str) -> None:
     try:
         doc = _extract(row, conn)
         if len(doc.text) > settings.max_source_chars:
-            raise IngestError(
-                f"Tài liệu quá dài ({len(doc.text):,} ký tự, tối đa "
-                f"{settings.max_source_chars:,}). Hãy tách thành nhiều phần nhỏ hơn."
-                .replace(",", ".")
-            )
+            raise IngestError(tr("Tài liệu quá dài ({n} ký tự, tối đa {max}). Hãy tách thành nhiều phần nhỏ hơn.",
+                                 n=_num(len(doc.text)), max=_num(settings.max_source_chars)))
         chunks = chunk_text(doc.text, doc.page_map)
         if not chunks:
-            raise IngestError("Không tìm thấy nội dung chữ trong nguồn.")
+            raise IngestError(tr("Không tìm thấy nội dung chữ trong nguồn."))
     except IngestError as exc:
         _fail(conn, row, exc.message)
         return
     except Exception as exc:  # lỗi lạ trong thư viện trích xuất
         log.exception("Lỗi khi xử lý nguồn %s", source_id)
-        _fail(conn, row, f"Lỗi không xác định khi xử lý nguồn ({exc.__class__.__name__}).")
+        _fail(conn, row, tr("Lỗi không xác định khi xử lý nguồn ({name}).", name=exc.__class__.__name__))
         return
 
     # Nguồn URL: thay tiêu đề tạm (= URL) bằng tiêu đề trang, nhưng chỉ khi
@@ -256,13 +261,13 @@ def _process(conn, source_id: str) -> None:
         )
         conn.execute(
             "UPDATE sources SET status = 'ready', error = NULL, char_count = ?, token_estimate = ?,"
-            " page_count = ?, ocr_model = ?, lang_note = ?,"
+            " page_count = ?, ocr_model = ?, lang_note = ?, doc_lang = ?,"
             " title = CASE WHEN title = url THEN COALESCE(?, title) ELSE title END,"
             " url = COALESCE(?, url), updated_at = ?"
             " WHERE id = ?",
             (
                 len(doc.text), estimate_tokens(doc.text), doc.page_count, doc.meta.get("ocr_model"),
-                foreign_script(doc.text) or "",
+                foreign_script(doc.text) or "", detect_doc(doc.text),
                 title_update,
                 doc.meta.get("final_url") if row["type"] == "url" else None,
                 now_iso(), source_id,

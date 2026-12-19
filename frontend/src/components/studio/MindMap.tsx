@@ -4,6 +4,7 @@ import type { IPureNode } from "markmap-common";
 import { Markmap } from "markmap-view";
 import { Minus, Plus, Scan } from "lucide-react";
 import type { Citation } from "../../api/types";
+import { t } from "../../i18n";
 
 /**
  * Sơ đồ tư duy (kiểu Obsidian / Markmap) vẽ từ dàn ý Markdown AI viết: "# trung tâm", "## nhánh",
@@ -129,29 +130,29 @@ export function MindMap({
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
-    let t = 0;
+    let timer = 0;
     const ro = new ResizeObserver(() => {
-      window.clearTimeout(t);
-      t = window.setTimeout(() => void mmRef.current?.fit(), 120);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void mmRef.current?.fit(), 120);
     });
     ro.observe(svg);
     return () => {
-      window.clearTimeout(t);
+      window.clearTimeout(timer);
       ro.disconnect();
     };
   }, []);
 
   return (
     <div className="rb-mindmap relative overflow-hidden rounded-xl border border-line bg-surface" style={{ height }}>
-      <svg ref={svgRef} className="block size-full" aria-label={`Sơ đồ tư duy: ${title}`} role="img" />
+      <svg ref={svgRef} className="block size-full" aria-label={t("Sơ đồ tư duy: {title}", { title })} role="img" />
       <div className="absolute bottom-2 right-2 flex items-center gap-0.5 rounded-lg border border-line bg-raised/90 p-0.5 shadow-sm backdrop-blur">
-        <MapButton label="Thu nhỏ" onClick={() => void mmRef.current?.rescale(0.8)}>
+        <MapButton label={t("Thu nhỏ")} onClick={() => void mmRef.current?.rescale(0.8)}>
           <Minus className="size-3.5" />
         </MapButton>
-        <MapButton label="Vừa khung" onClick={() => void mmRef.current?.fit()}>
+        <MapButton label={t("Vừa khung")} onClick={() => void mmRef.current?.fit()}>
           <Scan className="size-3.5" />
         </MapButton>
-        <MapButton label="Phóng to" onClick={() => void mmRef.current?.rescale(1.25)}>
+        <MapButton label={t("Phóng to")} onClick={() => void mmRef.current?.rescale(1.25)}>
           <Plus className="size-3.5" />
         </MapButton>
       </div>

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardPaste, FileUp, Link2, Loader2, Upload } from "lucide-react";
 import { api } from "../../api/client";
 import { keys } from "../../api/hooks";
+import { t } from "../../i18n";
 import { Button, Dialog, toast } from "../common/ui";
 
 type Tab = "file" | "text" | "url";
@@ -17,7 +18,9 @@ export async function uploadSourceFiles(
   await qc.invalidateQueries({ queryKey: keys.sources(notebookId) });
   await qc.invalidateQueries({ queryKey: keys.notebook(notebookId) });
   if (r.rejected.length) throw new Error(r.rejected.map((x) => `${x.filename}: ${x.error}`).join("\n"));
-  return r.created.length === 1 ? `Đã thêm "${r.created[0].title}"` : `Đã thêm ${r.created.length} nguồn`;
+  return r.created.length === 1
+    ? t("Đã thêm \"{title}\"", { title: r.created[0].title })
+    : t("Đã thêm {n} nguồn", { n: r.created.length });
 }
 const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp";
 
@@ -69,13 +72,13 @@ export default function AddSourceDialog({
   };
 
   const tabs: { key: Tab; label: string; icon: typeof FileUp }[] = [
-    { key: "file", label: "Tải tệp", icon: FileUp },
-    { key: "text", label: "Dán văn bản", icon: ClipboardPaste },
-    { key: "url", label: "Trang web", icon: Link2 },
+    { key: "file", label: t("Tải tệp"), icon: FileUp },
+    { key: "text", label: t("Dán văn bản"), icon: ClipboardPaste },
+    { key: "url", label: t("Trang web"), icon: Link2 },
   ];
 
   return (
-    <Dialog open={open} onClose={onClose} title="Thêm nguồn tài liệu">
+    <Dialog open={open} onClose={onClose} title={t("Thêm nguồn tài liệu")}>
       <div className="mb-4 flex gap-1 rounded-xl border border-line bg-subtle/75 p-1" role="tablist">
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
@@ -120,12 +123,12 @@ export default function AddSourceDialog({
           <span className="flex size-11 items-center justify-center rounded-xl border border-accent/25 bg-accent-soft text-accent-text">
             <Upload className="size-5" />
           </span>
-          <p className="text-sm font-medium text-fg">Kéo thả tệp vào đây hoặc bấm để chọn</p>
+          <p className="text-sm font-medium text-fg">{t("Kéo thả tệp vào đây hoặc bấm để chọn")}</p>
           <p className="text-xs text-fg-2">
-            PDF, Word, PowerPoint, Excel, TXT, MD, ảnh (PNG/JPG/WebP) · tối đa 50 MB mỗi tệp
+            {t("PDF, Word, PowerPoint, Excel, TXT, MD, ảnh (PNG/JPG/WebP) · tối đa 50 MB mỗi tệp")}
           </p>
           <p className="max-w-sm text-[11px] leading-relaxed text-fg-3">
-            PDF scan và ảnh chụp tài liệu được AI đọc chữ (tính phí theo model có "vision"; xem chi phí ở trang Chi phí).
+            {t("PDF scan và ảnh chụp tài liệu được AI đọc chữ (tính phí theo model có \"vision\"; xem chi phí ở trang Chi phí).")}
           </p>
           <input
             ref={fileRef}
@@ -148,27 +151,27 @@ export default function AddSourceDialog({
             e.preventDefault();
             void run(async () => {
               const s = await api.addTextSource(notebookId, { text, title: title.trim() || null });
-              return `Đã thêm "${s.title}"`;
+              return t("Đã thêm \"{title}\"", { title: s.title });
             });
           }}
         >
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Tiêu đề (không bắt buộc)"
+            placeholder={t("Tiêu đề (không bắt buộc)")}
             maxLength={200}
             className="w-full rounded-xl border border-line-strong/75 bg-surface px-3.5 py-2 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent-soft"
           />
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Dán nội dung vào đây…"
+            placeholder={t("Dán nội dung vào đây…")}
             rows={10}
             className="w-full resize-y rounded-xl border border-line-strong/75 bg-surface px-3.5 py-2.5 text-sm leading-relaxed text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent-soft"
           />
           <div className="flex justify-end">
             <Button type="submit" variant="primary" disabled={busy || !text.trim()}>
-              Thêm nguồn
+              {t("Thêm nguồn")}
             </Button>
           </div>
         </form>
@@ -181,7 +184,7 @@ export default function AddSourceDialog({
             e.preventDefault();
             void run(async () => {
               await api.addUrlSource(notebookId, url);
-              return "Đang tải trang web…";
+              return t("Đang tải trang web…");
             });
           }}
         >
@@ -193,12 +196,12 @@ export default function AddSourceDialog({
             className="w-full rounded-xl border border-line-strong/75 bg-surface px-3.5 py-2 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent-soft"
           />
           <p className="text-xs leading-relaxed text-fg-3">
-            Lấy nội dung chính của trang, bỏ menu và quảng cáo. Trang cần đăng nhập hoặc chặn công cụ tự động
-            thì hãy sao chép nội dung và dùng "Dán văn bản".
+            {t("Lấy nội dung chính của trang, bỏ menu và quảng cáo.")}{" "}
+            {t("Trang cần đăng nhập hoặc chặn công cụ tự động thì hãy sao chép nội dung và dùng \"Dán văn bản\".")}
           </p>
           <div className="flex justify-end">
             <Button type="submit" variant="primary" disabled={busy || !url.trim()}>
-              Thêm nguồn
+              {t("Thêm nguồn")}
             </Button>
           </div>
         </form>
@@ -206,7 +209,7 @@ export default function AddSourceDialog({
 
       {busy && (
         <p className="mt-3 flex items-center gap-2 text-sm text-fg-2">
-          <Loader2 className="size-4 animate-spin text-accent-text" /> Đang gửi…
+          <Loader2 className="size-4 animate-spin text-accent-text" /> {t("Đang gửi…")}
         </p>
       )}
       {error && (

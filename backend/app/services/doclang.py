@@ -1,17 +1,23 @@
 """Nguồn nào có chữ nước ngoài (tiếng Nhật, Trung, Hàn, Nga...)? - để gợi ý bộ đọc hiểu đa ngôn ngữ đúng lúc.
 
 Tính khi nguồn xử lý xong (ingestion: sources.lang_note); nguồn có từ trước bản 1.8.5 thì tính bù ở đây, lần đầu cần.
+Nhãn đã lưu không còn trong retrieval/vien.py (đổi tên / đổi cách tính, vd. từ khi bộ Việt–Anh đọc được cả tiếng Pháp:
+nhãn cũ "chữ Latin có dấu khác tiếng Việt (Đức, Pháp...)") thì cũng tính lại.
 """
 
 from __future__ import annotations
 
 import sqlite3
 
-from ..retrieval.vien import SCAN_CHARS, foreign_script
+from ..retrieval.vien import SCAN_CHARS, foreign_script, labels
 
 
 def _backfill(conn: sqlite3.Connection) -> None:
-    rows = conn.execute("SELECT id FROM sources WHERE status = 'ready' AND lang_note IS NULL").fetchall()
+    known = sorted(labels())
+    marks = ",".join("?" for _ in known)
+    rows = conn.execute(
+        f"SELECT id FROM sources WHERE status = 'ready' AND (lang_note IS NULL"
+        f" OR (lang_note <> '' AND lang_note NOT IN ({marks})))", known).fetchall()
     for (sid,) in rows:
         row = conn.execute("SELECT substr(text, 1, ?) FROM source_contents WHERE source_id = ?",
                            (SCAN_CHARS, sid)).fetchone()

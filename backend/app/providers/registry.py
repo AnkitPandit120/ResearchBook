@@ -21,10 +21,12 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Protocol
 
+from .. import i18n
 from ..config import settings
+from ..i18n import N_, tr
 from .anthropic import AnthropicProvider
 from .base import LLMProvider
-from .errors import friendly_message
+from .errors import Msg, friendly_message, render
 from .gemini import GeminiProvider
 from .model_info import LEVELS, ModelInfo, nearest_level
 from .openai import OpenAIProvider
@@ -55,7 +57,7 @@ PROVIDER_CLASSES: dict[str, type[LLMProvider]] = {
     "mistral": MistralProvider,
 }
 MAX_MODELS_PER_PROVIDER = 20
-SETTINGS_HINT = "Cài đặt (biểu tượng bánh răng) → AI & API key"
+SETTINGS_HINT = N_("Cài đặt (biểu tượng bánh răng) → AI & API key")  # dịch lúc dùng: tr(SETTINGS_HINT)
 
 
 class ConfigStore(Protocol):
@@ -105,10 +107,11 @@ def _parse_model(item: dict, where: str, providers: set[str], errors: list[str])
     provider = str(item.get("provider", "")).strip().lower()
     model = str(item.get("model", "")).strip()
     if provider not in providers:
-        errors.append(f'{where}: provider "{provider}" không hợp lệ ({", ".join(sorted(providers))}).')
+        errors.append(Msg(N_('{where}: provider "{provider}" không hợp lệ ({allowed}).'), where=where,
+                          provider=provider, allowed=", ".join(sorted(providers))))
         return None
     if not model:
-        errors.append(f'{where}: thiếu "model" (tên model của nhà cung cấp).')
+        errors.append(Msg(N_('{where}: thiếu "model" (tên model của nhà cung cấp).'), where=where))
         return None
     mid = str(item.get("id") or f"{provider}:{model}").strip()
 
@@ -123,11 +126,12 @@ def _parse_model(item: dict, where: str, providers: set[str], errors: list[str])
         if raw_levels is None:
             raw_levels = list(LEVELS)
         if not isinstance(raw_levels, list):
-            errors.append(f'{where}: "reasoning_levels" phải là một mảng.')
+            errors.append(Msg(N_('{where}: "reasoning_levels" phải là một mảng.'), where=where))
             raw_levels = []
         bad = [lv for lv in raw_levels if lv not in LEVELS]
         if bad:
-            errors.append(f"{where}: mức suy luận không hợp lệ {bad} (chỉ off, low, medium, high).")
+            errors.append(Msg(N_("{where}: mức suy luận không hợp lệ {bad} (chỉ off, low, medium, high)."),
+                              where=where, bad=bad))
         levels = [lv for lv in LEVELS if lv in raw_levels]  # chuẩn hoá thứ tự
         if not levels:
             supports = False
@@ -135,15 +139,16 @@ def _parse_model(item: dict, where: str, providers: set[str], errors: list[str])
     reasoning_map: dict[str, Any] = {}
     raw_map = item.get("reasoning_map") or {}
     if not isinstance(raw_map, dict):
-        errors.append(f'{where}: "reasoning_map" phải là một object.')
+        errors.append(Msg(N_('{where}: "reasoning_map" phải là một object.'), where=where))
         raw_map = {}
     for lv, native in raw_map.items():
         if lv not in LEVELS:
-            errors.append(f'{where}: reasoning_map có mức "{lv}" không hợp lệ.')
+            errors.append(Msg(N_('{where}: reasoning_map có mức "{level}" không hợp lệ.'), where=where, level=lv))
             continue
         problem = validate_native(provider, native)
         if problem:
-            errors.append(f'{where}: reasoning_map["{lv}"] = {native!r}: {problem}.')
+            errors.append(Msg(N_('{where}: reasoning_map["{level}"] = {value}: {problem}.'), where=where, level=lv,
+                              value=repr(native), problem=problem))
             continue
         reasoning_map[lv] = native
 
@@ -167,7 +172,7 @@ def _parse_model(item: dict, where: str, providers: set[str], errors: list[str])
     price = item.get("price_note")
     price_obj, price_err = parse_price(item.get("price"))
     if price_err:
-        errors.append(f"{where}: {price_err}.")
+        errors.append(Msg(N_("{where}: {problem}."), where=where, problem=price_err))
     return ModelInfo(
         id=mid,
         provider=provider,
@@ -191,28 +196,30 @@ def _parse_model(item: dict, where: str, providers: set[str], errors: list[str])
 def parse_models(raw: Any, providers: set[str]) -> tuple[list[ModelInfo], dict[str, str | None], list[str]]:
     """Trả về (danh sách model, {"chat": id mặc định, "studio": id mặc định}, lỗi)."""
     if not isinstance(raw, dict) or not isinstance(raw.get("models"), list):
-        return [], {}, ['models.json phải là một object có mảng "models".']
+        return [], {}, [Msg(N_('models.json phải là một object có mảng "models".'))]
     errors: list[str] = []
     models: list[ModelInfo] = []
     seen: set[str] = set()
     per_provider: dict[str, int] = {}
     for i, item in enumerate(raw["models"], start=1):
-        where = f"models.json, model thứ {i}"
+        where = Msg(N_("models.json, model thứ {index}"), index=i)
         if not isinstance(item, dict):
-            errors.append(f"{where}: phải là một object.")
+            errors.append(Msg(N_("{where}: phải là một object."), where=where))
             continue
         info = _parse_model(item, where, providers, errors)
         if info is None:
             continue
         if info.id in seen:
-            errors.append(f'{where}: trùng id "{info.id}", bỏ qua.')
+            errors.append(Msg(N_('{where}: trùng id "{id}", bỏ qua.'), where=where, id=info.id))
             continue
         if not info.streaming:
-            errors.append(f'{where}: ResearchBook cần model hỗ trợ streaming, bỏ qua "{info.id}".')
+            errors.append(Msg(N_('{where}: ResearchBook cần model hỗ trợ streaming, bỏ qua "{id}".'), where=where,
+                              id=info.id))
             continue
         if per_provider.get(info.provider, 0) >= MAX_MODELS_PER_PROVIDER:
-            errors.append(f'{where}: mỗi nhà cung cấp tối đa {MAX_MODELS_PER_PROVIDER} model, bỏ qua "{info.id}" '
-                          "(thêm bằng \"model tuỳ chỉnh\" trong Cài đặt nếu cần).")
+            errors.append(Msg(N_('{where}: mỗi nhà cung cấp tối đa {max} model, bỏ qua "{id}" '
+                                 "(thêm bằng \"model tuỳ chỉnh\" trong Cài đặt nếu cần)."),
+                              where=where, max=MAX_MODELS_PER_PROVIDER, id=info.id))
             continue
         per_provider[info.provider] = per_provider.get(info.provider, 0) + 1
         seen.add(info.id)
@@ -246,10 +253,13 @@ class ModelRegistry:
         self._defaults: dict[str, str | None] = {}
         self._file_errors: list[str] = []
         self._custom_errors: list[str] = []
+        # ngôn ngữ -> (danh sách gốc, bản có tên / ghi chú giá đã dịch)
+        self._translated: dict[str, tuple[list[ModelInfo], list[ModelInfo]]] = {}
 
     @property
     def errors(self) -> list[str]:
-        return self._file_errors + self._custom_errors
+        """Lỗi models.json / model tuỳ chỉnh, dịch theo ngôn ngữ của request đang đọc."""
+        return [render(e) for e in self._file_errors + self._custom_errors]
 
     def _reload_if_changed(self) -> None:
         try:
@@ -269,14 +279,15 @@ class ModelRegistry:
     def _load_file(self, mtime: int) -> None:
         if mtime == -1:
             self._models, self._defaults = [], {}
-            self._file_errors = [f"Không tìm thấy file {self.models_file.name}."]
+            self._file_errors = [Msg(N_("Không tìm thấy file {name}."), name=self.models_file.name)]
             return
         try:
             raw = json.loads(self.models_file.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as exc:
             line = getattr(exc, "lineno", None)
-            where = f" (dòng {line})" if line else ""
-            self._file_errors = [f"models.json bị lỗi cú pháp{where}: {exc.__class__.__name__}."]
+            error = exc.__class__.__name__
+            self._file_errors = [Msg(N_("models.json bị lỗi cú pháp (dòng {line}): {error}."), line=line, error=error)
+                                 if line else Msg(N_("models.json bị lỗi cú pháp: {error}."), error=error)]
             log.warning("Không đọc được %s: %s", self.models_file, exc)
             return
         self._models, self._defaults, self._file_errors = parse_models(raw, set(self.providers))
@@ -297,7 +308,7 @@ class ModelRegistry:
         errors: list[str] = []
         custom: list[ModelInfo] = []
         for i, item in enumerate(raw_custom, start=1):
-            info = _parse_model(item, f"Model tuỳ chỉnh thứ {i}", set(self.providers), errors)
+            info = _parse_model(item, Msg(N_("Model tuỳ chỉnh thứ {index}"), index=i), set(self.providers), errors)
             if info is not None:
                 if info.provider in self._custom_provider_ids:
                     # Nhà cung cấp tuỳ chỉnh: không có mức suy luận (không gửi tham số suy luận).
@@ -342,8 +353,21 @@ class ModelRegistry:
         """Model trong models.json (trừ model người dùng đã xoá) + model tuỳ chỉnh."""
         self._reload_if_changed()
         ids = {m.id for m in self._models}
-        base = [m for m in self._models if include_hidden or m.id not in self._hidden]
+        base = [m for m in self._localized() if include_hidden or m.id not in self._hidden]
         return base + [m for m in self._custom if m.id not in ids and m.provider in self.providers]
+
+    def _localized(self) -> list[ModelInfo]:
+        """Model của models.json với tên / ghi chú giá theo ngôn ngữ của request (dịch một lần mỗi ngôn ngữ)."""
+        models, lang = self._models, i18n.current()
+        if lang == i18n.DEFAULT:
+            return models
+        hit = self._translated.get(lang)
+        if hit is None or hit[0] is not models:
+            hit = (models, [dataclasses.replace(m, label=tr(m.label),
+                                                price_note=tr(m.price_note) if m.price_note else None)
+                            for m in models])
+            self._translated[lang] = hit
+        return hit[1]
 
     def hidden_count(self, provider_id: str) -> int:
         """Số model có sẵn của hãng đã bị người dùng xoá (để hiện nút "Khôi phục")."""
@@ -465,7 +489,8 @@ class ModelRegistry:
             if info is None:
                 raise ModelError(
                     "no_models",
-                    f"Chưa có model nào dùng được. Hãy thêm ít nhất một API key trong {SETTINGS_HINT}.",
+                    tr("Chưa có model nào dùng được. Hãy thêm ít nhất một API key trong {place}.",
+                       place=tr(SETTINGS_HINT)),
                 )
             return info, self.providers[info.provider]
         # Model đã bị ẩn trong Cài đặt vẫn dùng được nếu gọi thẳng (tin nhắn cũ, notebook đã lưu).
@@ -473,7 +498,7 @@ class ModelRegistry:
         if info is None:
             raise ModelError(
                 "unknown_model",
-                f'Không tìm thấy model "{model_id}". Hãy chọn model khác.',
+                tr('Không tìm thấy model "{model}". Hãy chọn model khác.', model=model_id),
             )
         provider = self.providers[info.provider]
         if not provider.available:
@@ -482,7 +507,8 @@ class ModelRegistry:
         if info.provider in self._disabled:
             raise ModelError(
                 "provider_disabled",
-                f"{provider.label} đang tạm tắt. Hãy bật lại trong {SETTINGS_HINT} hoặc chọn model khác.",
+                tr("{provider} đang tạm tắt. Hãy bật lại trong {place} hoặc chọn model khác.",
+                   provider=provider.label, place=tr(SETTINGS_HINT)),
             )
         return info, provider
 

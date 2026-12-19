@@ -4,22 +4,30 @@ import { Link } from "react-router-dom";
 import { Lightbulb, Mic, Users } from "lucide-react";
 import { api } from "../../api/client";
 import type { StudioOptions, StudioTaskKey } from "../../api/types";
+import { t } from "../../i18n";
 import { Spinner } from "../common/Status";
 import { Button, Dialog } from "../common/ui";
 import { Field, INPUT_CLASS } from "../notebook/PasswordInput";
+import { OutputLangNote, useStudioLang } from "./OutputLang";
 
 /**
  * Hộp thoại Tóm tắt âm thanh (kiểu podcast): hỏi yêu cầu trước khi tạo - nội dung muốn nghe, độ dài 2 / 5 / 10 phút,
  * kiểu (trò chuyện 2 người / một người đọc), giọng, model đọc của Gemini - và ước tính tiền đọc giọng.
+ * Kịch bản viết theo Ngôn ngữ trả lời của notebook; tên hai người dẫn theo ngôn ngữ đó (Minh / Lan, James / Emma,
+ * Hugo / Léa) - giọng chọn theo VAI (khoá "Minh" = người dẫn nam, "Lan" = người giải thích nữ) nên không đổi.
  */
 export function AudioDialog({
+  notebookId,
   onClose,
   onRun,
 }: {
+  notebookId: string;
   onClose: () => void;
   onRun: (task: StudioTaskKey, label: string, options: StudioOptions) => void;
 }) {
   const opts = useQuery({ queryKey: ["studio-audio"], queryFn: api.audioOptions, staleTime: 30_000 });
+  const outLang = useStudioLang(notebookId);
+  const host = (role: "Minh" | "Lan") => outLang.data?.hosts[role] ?? role;
   const [topic, setTopic] = useState("");
   const [minutes, setMinutes] = useState(5);
   const [style, setStyle] = useState<"dialogue" | "narration">("dialogue");
@@ -35,7 +43,7 @@ export function AudioDialog({
     if (!data?.available) return;
     const chosen: Record<string, string> =
       style === "dialogue" ? { Minh: voice("Minh"), Lan: voice("Lan") } : { narrator: voice("narrator") };
-    onRun("audio", `Tóm tắt âm thanh ${minutes} phút`, {
+    onRun("audio", t("Tóm tắt âm thanh {n} phút", { n: minutes }), {
       topic: topic.trim() || null,
       minutes,
       audio_style: style,
@@ -55,14 +63,14 @@ export function AudioDialog({
     <Dialog
       open
       onClose={onClose}
-      title="Tóm tắt âm thanh"
+      title={t("Tóm tắt âm thanh")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Huỷ
+            {t("Huỷ")}
           </Button>
           <Button variant="primary" onClick={submit} disabled={!data?.available}>
-            Tạo
+            {t("Tạo")}
           </Button>
         </>
       }
@@ -70,54 +78,65 @@ export function AudioDialog({
       {opts.isPending ? (
         <Spinner />
       ) : opts.isError || !data ? (
-        <p className="text-sm text-danger">{opts.error?.message ?? "Không tải được tuỳ chọn."}</p>
+        <p className="text-sm text-danger">{opts.error?.message ?? t("Không tải được tuỳ chọn.")}</p>
       ) : (
         <div className="space-y-4">
           {!data.available && (
             <p className="rounded-xl border border-warn-line bg-warn-soft px-3 py-2.5 text-sm text-warn">
               {data.reason}{" "}
               <Link to="/settings" className="font-medium underline">
-                Mở Cài đặt
+                {t("Mở Cài đặt")}
               </Link>
             </p>
           )}
 
-          <Field label="Bạn muốn nghe gì" htmlFor="audio-topic" optional hint="Để trống: tóm tắt toàn bộ nguồn đang bật.">
+          <Field label={t("Bạn muốn nghe gì")} htmlFor="audio-topic" optional hint={t("Để trống: tóm tắt toàn bộ nguồn đang bật.")}>
             <textarea
               id="audio-topic"
               rows={3}
               maxLength={1000}
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              placeholder="Ví dụ: Giải thích chương 2 cho người mới bắt đầu, nhấn mạnh các ví dụ thực tế."
+              placeholder={t("Ví dụ: Giải thích chương 2 cho người mới bắt đầu, nhấn mạnh các ví dụ thực tế.")}
               className={`${INPUT_CLASS} resize-y py-2.5 leading-relaxed`}
             />
           </Field>
+          {outLang.data && (
+            <div className="-mt-2">
+              <OutputLangNote info={outLang.data} />
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Độ dài" htmlFor="audio-length">
+            <Field label={t("Độ dài")} htmlFor="audio-length">
               <div id="audio-length" role="radiogroup" className="flex gap-1 rounded-xl bg-subtle p-1">
                 {data.lengths.map((n) => (
                   <button key={n} type="button" role="radio" aria-checked={minutes === n} onClick={() => setMinutes(n)} className={seg(minutes === n)}>
-                    {n} phút
+                    {t("{n} phút", { n })}
                   </button>
                 ))}
               </div>
             </Field>
-            <Field label="Kiểu" htmlFor="audio-style">
+            <Field label={t("Kiểu")} htmlFor="audio-style">
               <div id="audio-style" role="radiogroup" className="flex gap-1 rounded-xl bg-subtle p-1">
                 <button type="button" role="radio" aria-checked={style === "dialogue"} onClick={() => setStyle("dialogue")} className={seg(style === "dialogue")}>
-                  <Users className="mr-1 inline size-3.5" /> 2 người
+                  <Users className="mr-1 inline size-3.5" /> {t("2 người")}
                 </button>
                 <button type="button" role="radio" aria-checked={style === "narration"} onClick={() => setStyle("narration")} className={seg(style === "narration")}>
-                  <Mic className="mr-1 inline size-3.5" /> 1 người
+                  <Mic className="mr-1 inline size-3.5" /> {t("1 người")}
                 </button>
               </div>
             </Field>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {(style === "dialogue" ? [["Minh", "Giọng Minh (dẫn dắt)"], ["Lan", "Giọng Lan (giải thích)"]] : [["narrator", "Giọng đọc"]]).map(
+            {(style === "dialogue"
+              ? [
+                  ["Minh", t("Giọng {name} (dẫn dắt)", { name: host("Minh") })],
+                  ["Lan", t("Giọng {name} (giải thích)", { name: host("Lan") })],
+                ]
+              : [["narrator", t("Giọng đọc")]]
+            ).map(
               ([role, label]) => (
                 <Field key={role} label={label} htmlFor={`voice-${role}`}>
                   <select
@@ -137,7 +156,7 @@ export function AudioDialog({
             )}
           </div>
 
-          <Field label="Model đọc giọng (Google Gemini)" htmlFor="audio-model">
+          <Field label={t("Model đọc giọng (Google Gemini)")} htmlFor="audio-model">
             <div id="audio-model" role="radiogroup" className="grid gap-2 sm:grid-cols-2">
               {data.models.map((m) => {
                 const on = m.id === modelId;
@@ -154,7 +173,7 @@ export function AudioDialog({
                   >
                     <span className={`text-[13px] font-medium ${on ? "text-accent-text" : "text-fg"}`}>{m.label}</span>
                     <span className="text-[11.5px] text-fg-3">
-                      {m.hint} · ~${m.estimates[String(minutes)].toFixed(3)} / {minutes} phút
+                      {m.hint} · ~${m.estimates[String(minutes)].toFixed(3)} / {t("{n} phút", { n: minutes })}
                     </span>
                   </button>
                 );
@@ -164,14 +183,15 @@ export function AudioDialog({
 
           <div className="rounded-xl border border-line bg-subtle/45 px-3.5 py-3">
             <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-fg-2">
-              <Lightbulb className="size-3.5 text-accent-text" /> Cách hoạt động
+              <Lightbulb className="size-3.5 text-accent-text" /> {t("Cách hoạt động")}
             </p>
             <ul className="space-y-1 text-xs leading-relaxed text-fg-3">
-              <li>• AI viết kịch bản nói từ các nguồn đang bật, rồi Gemini đọc thành giọng nói (thường 1-3 phút).</li>
+              <li>• {t("AI viết kịch bản nói từ các nguồn đang bật, rồi Gemini đọc thành giọng nói (thường 1-3 phút).")}</li>
               <li>
-                • Tiền đọc giọng ước tính ~${est?.toFixed(3) ?? "?"}, chưa gồm phần AI viết kịch bản. {data.price_note}
+                • {t("Tiền đọc giọng ước tính ~${cost}, chưa gồm phần AI viết kịch bản.", { cost: est?.toFixed(3) ?? "?" })}{" "}
+                {data.price_note}
               </li>
-              <li>• Kết quả là tệp MP3 nghe ngay trong ghi chú, tải về được; kịch bản hiện bên dưới, có trích dẫn.</li>
+              <li>• {t("Kết quả là tệp MP3 nghe ngay trong ghi chú, tải về được; kịch bản hiện bên dưới, có trích dẫn.")}</li>
             </ul>
           </div>
         </div>
