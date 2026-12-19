@@ -776,6 +776,9 @@ class EmbeddingRetriever:
         local = isinstance(self.embedder, LocalEmbedder)
         if local and not self.embedder.ready():
             return []
+        if not local and self._over_budget(conn):
+            log.info("Đã chạm hạn mức chi tiêu: bỏ qua nhúng câu hỏi qua API, chỉ dùng từ khoá.")
+            return []
         try:
             [qv], self.last_tokens = self.embedder.embed([query], query=True)
         except (EmbeddingError, LocalEmbedError, httpx.HTTPError) as exc:
@@ -786,6 +789,15 @@ class EmbeddingRetriever:
         scored = _cosine_scores(qv, rows)
         scored.sort(reverse=True)
         return [Hit(cid, round(s, 4), {"cosine": round(s, 4)}) for s, cid in scored[:limit]]
+
+    def _over_budget(self, conn: sqlite3.Connection) -> bool:
+        from ..services import budget
+
+        try:
+            return bool(budget.status(conn).blocked_for(self.embedder.provider))
+        except Exception:
+            log.debug("Không đọc được hạn mức chi tiêu", exc_info=True)
+            return False
 
     def _record(self, notebook_id: str) -> None:
         from ..services import budget

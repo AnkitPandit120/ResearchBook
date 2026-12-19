@@ -1033,7 +1033,44 @@ async function serve(py, uv, opts) {
 }
 
 /** Tạo thư mục dữ liệu (kèm tệp đánh dấu để rsbook uninstall biết là thư mục của ResearchBook). */
+const MANAGED_ENTRIES = new Set([".env", ".researchbook-home", ".version", ".python", ".lang", ".lang-web", "data", "logs",
+  "pycache", "python", "run.json", "venv", "models", "copilot-runtime", "bin"]);
+
+function isManagedEntry(name) {
+  return MANAGED_ENTRIES.has(name) || name.startsWith("tmp-");
+}
+
+function unsafeHome(dir) {
+  const real = (() => {
+    try {
+      return fs.realpathSync(dir);
+    } catch {
+      return path.resolve(dir);
+    }
+  })();
+  const norm = (x) => (IS_WIN ? x.toLowerCase() : x).replace(/[\\/]+$/, "");
+  const target = norm(real);
+  const home = norm(path.resolve(os.homedir()));
+  if (target === norm(path.parse(real).root) || target === home) return true;
+  const rel = path.relative(target, home);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+function foreignEntries(dir) {
+  try {
+    return fs.readdirSync(dir).filter((n) => !isManagedEntry(n));
+  } catch {
+    return [];
+  }
+}
+
 function ensureHome() {
+  if (unsafeHome(HOME)) {
+    fail(t("{path} không dùng làm thư mục dữ liệu được (thư mục người dùng hoặc ổ đĩa). Đặt RESEARCHBOOK_HOME là một thư mục con riêng.", { path: HOME }));
+  }
+  if (fs.existsSync(HOME) && !fs.existsSync(MARKER) && foreignEntries(HOME).length) {
+    fail(t("{path} đã có tệp khác nên không dùng làm thư mục dữ liệu của ResearchBook. Chọn một thư mục trống.", { path: HOME }));
+  }
   fs.mkdirSync(HOME, { recursive: true });
   if (!fs.existsSync(MARKER)) fs.writeFileSync(MARKER, "Thư mục dữ liệu của ResearchBook (rsbook uninstall xoá thư mục này).\n");
 }
@@ -1153,9 +1190,10 @@ function ask(question) {
 
 async function uninstall(opts) {
   const exists = fs.existsSync(HOME);
-  if (exists && !fs.existsSync(MARKER)) {
+  if (exists && (!fs.existsSync(MARKER) || unsafeHome(HOME))) {
     fail(t("{path} không phải thư mục dữ liệu do ResearchBook tạo, nên không xoá.", { path: HOME }));
   }
+  const foreign = exists ? foreignEntries(HOME) : [];
   console.log(bold(t("Gỡ ResearchBook khỏi máy")));
   if (exists) {
     console.log(`  ${t("Sẽ xoá: {path} ({size})", { path: HOME, size: formatSize(dirSize(HOME)) })}`);
@@ -1182,7 +1220,14 @@ async function uninstall(opts) {
   if (exists) {
     say(t("Đang xoá dữ liệu..."));
     try {
-      fs.rmSync(HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
+      for (const name of fs.readdirSync(HOME).filter(isManagedEntry)) {
+        fs.rmSync(path.join(HOME, name), { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
+      }
+      if (foreign.length) {
+        warn(t("Giữ lại {n} mục không phải của ResearchBook trong {path}: {names}", { n: foreign.length, path: HOME, names: foreign.slice(0, 5).join(", ") }));
+      } else {
+        fs.rmSync(HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
+      }
     } catch (err) {
       fail(t("Chưa xoá hết được ({error}). Tắt ResearchBook ở mọi cửa sổ rồi chạy lại lệnh này.", { error: err.code || err.message }));
     }
@@ -1244,6 +1289,7 @@ const SECRET_PATTERNS = [
   [/\bAIza[0-9A-Za-z_-]{30,}/g, false],
   [/\b(?:xai|gsk|pa|jina|hf|ghp|gho|github_pat|nvapi)[_-][A-Za-z0-9_-]{20,}/g, false],
   [/\bbearer\s+[A-Za-z0-9._-]{8,}/gi, false],
+  [/([?&](?:unlock|ticket|dl)=)[^\s&"'#]+/gi, true],
   [/((?:api[_-]?key|x-api-key|token|password|passwd|secret|authorization|cookie|session)["']?\s*[:=]\s*["']?)[^\s"',;&]{6,}/gi, true],
 ];
 
@@ -1414,8 +1460,6 @@ async function main(argv) {
     case "language":
       return langCommand(rest[1]);
     case "mcp":
-      // Máy chủ MCP cho trợ lý AI (Claude, Codex, Antigravity...): stdout chỉ dành cho JSON-RPC.
-      // rsbook mcp config [ứng dụng]: in cấu hình dán sẵn cho Claude, Codex, Antigravity...
       if (rest[1] === "config") return require("./mcp.js").printConfig(rest[2]);
       // Không process.exit() khi xong: trên Windows, thoát ngay lúc kết nối fetch còn đang đóng làm Node sập
       // ("Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)"). Đặt mã thoát rồi để Node tự kết thúc khi hết việc.
@@ -1452,6 +1496,24 @@ if (require.main === module) {
  */
 function messages() {
   return {
+    "{path} không dùng làm thư mục dữ liệu được (thư mục người dùng hoặc ổ đĩa). Đặt RESEARCHBOOK_HOME là một thư mục con riêng.": {
+      en: "{path} cannot be the data folder (it is your user folder or a drive). Set RESEARCHBOOK_HOME to a dedicated subfolder.",
+      fr: "{path} ne peut pas servir de dossier de données (dossier utilisateur ou lecteur). Définissez RESEARCHBOOK_HOME sur un sous-dossier dédié.",
+      zh: "{path} 不能用作数据文件夹（这是用户文件夹或磁盘根目录）。请把 RESEARCHBOOK_HOME 设为一个专用子文件夹。",
+      es: "{path} no puede ser la carpeta de datos (es tu carpeta de usuario o una unidad). Pon RESEARCHBOOK_HOME en una subcarpeta propia.",
+    },
+    "{path} đã có tệp khác nên không dùng làm thư mục dữ liệu của ResearchBook. Chọn một thư mục trống.": {
+      en: "{path} already contains other files, so it cannot be ResearchBook's data folder. Choose an empty folder.",
+      fr: "{path} contient déjà d'autres fichiers et ne peut pas servir de dossier de données ResearchBook. Choisissez un dossier vide.",
+      zh: "{path} 中已有其他文件，不能用作 ResearchBook 的数据文件夹。请选择一个空文件夹。",
+      es: "{path} ya contiene otros archivos, así que no puede ser la carpeta de datos de ResearchBook. Elige una carpeta vacía.",
+    },
+    "Giữ lại {n} mục không phải của ResearchBook trong {path}: {names}": {
+      en: "Kept {n} items in {path} that do not belong to ResearchBook: {names}",
+      fr: "{n} éléments de {path} n'appartenant pas à ResearchBook ont été conservés : {names}",
+      zh: "保留了 {path} 中 {n} 个不属于 ResearchBook 的项目：{names}",
+      es: "Se conservaron {n} elementos de {path} que no son de ResearchBook: {names}",
+    },
     // --- khung logo, cài lần đầu
     "Sổ tay nghiên cứu chạy trên máy của bạn": {
       en: "A research notebook that runs on your own computer",

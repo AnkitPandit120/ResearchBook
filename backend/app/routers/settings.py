@@ -433,6 +433,18 @@ def restore_models(provider_id: str, registry: ModelRegistry = Depends(get_regis
 # ------------------------------------------------------------------ nhà cung cấp tuỳ chỉnh (bên thứ 3)
 
 
+def _is_loopback_host(host: str) -> bool:
+    import ipaddress
+
+    host = (host or "").strip("[]").lower()
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def _check_base_url(url: str, kind: str) -> str:
     from urllib.parse import urlsplit
 
@@ -440,10 +452,28 @@ def _check_base_url(url: str, kind: str) -> str:
 
     clean = normalize_base_url(url, kind)
     parts = urlsplit(clean)
-    if parts.scheme not in ("http", "https") or not parts.netloc:
+    if parts.scheme not in ("http", "https") or not parts.hostname:
         raise HTTPException(422, tr("Base URL phải bắt đầu bằng http:// hoặc https://, ví dụ "
                                     "https://api.example.com/v1"))
+    if "@" in parts.netloc:
+        raise HTTPException(422, tr("Base URL không được chứa tên đăng nhập hay mật khẩu; nhập API key ở ô riêng."))
+    if parts.scheme == "http" and not _is_loopback_host(parts.hostname):
+        raise HTTPException(422, tr("Cổng API ngoài máy này phải dùng https:// để API key không bị lộ trên đường "
+                                    "truyền. http:// chỉ dùng cho model chạy ngay trên máy (localhost, 127.0.0.1)."))
     return clean
+
+
+def _saved_key_for(pid: str | None, kind: str, base: str, registry: ModelRegistry) -> str | None:
+    from ..providers.custom import normalize_base_url
+
+    if not pid or not registry.is_custom_provider(pid):
+        return None
+    saved = next((p for p in ai_config.load_providers() if p.get("id") == pid), None)
+    if not saved or saved.get("kind") != kind:
+        return None
+    if normalize_base_url(str(saved.get("base_url") or ""), kind) != base:
+        return None
+    return registry.provider(pid).api_key or None
 
 
 async def _try_model(provider, model_name: str) -> tuple[bool, str]:
@@ -508,14 +538,19 @@ def _temp_provider(body, registry: ModelRegistry):
 
     base = _check_base_url(body.base_url, body.kind)
     key = body.api_key.strip()
-    pid = getattr(body, "provider_id", None) or "custom-probe00"
-    if not key and pid in registry.providers:
-        key = registry.provider(pid).api_key
+    asked_pid = getattr(body, "provider_id", None)
+    pid = asked_pid if asked_pid and registry.is_custom_provider(asked_pid) else "custom-probe00"
+    if not key:
+        key = _saved_key_for(asked_pid, body.kind, base, registry) or ""
+        if not key and asked_pid and registry.is_custom_provider(asked_pid):
+            raise HTTPException(422, tr("Địa chỉ hoặc loại cổng đã đổi: hãy nhập lại API key. Key đã lưu chỉ được gửi "
+                                        "tới đúng địa chỉ cũ."))
     if not key:
         raise HTTPException(422, tr("Hãy nhập API key của cổng."))
     cls = CustomAnthropicProvider if body.kind == "anthropic" else CustomOpenAIProvider
     p = cls(pid, tr("Cổng API"), key, base, timeout=VERIFY_TIMEOUT + 40)
-    transport = getattr(registry.providers.get(pid), "transport", None) or _TEST_TRANSPORT.get("value")
+    transport = (getattr(registry.providers.get(pid), "transport", None) if pid != "custom-probe00" else None) \
+        or _TEST_TRANSPORT.get("value")
     if transport is not None:
         p.transport = transport
     return p
@@ -589,6 +624,7 @@ async def update_custom_provider(provider_id: str, body: CustomProviderIn,
         keystore.write(key_env_for(provider_id), body.api_key)
     ai_config.save_provider({"id": provider_id, "kind": body.kind, "label": body.label.strip(),
                              "base_url": _check_base_url(body.base_url, body.kind)})
+    registry.is_custom_provider(provider_id)
     return _provider_out(registry, provider_id)
 
 

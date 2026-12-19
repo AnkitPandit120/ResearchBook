@@ -69,15 +69,15 @@ def migrate(db_path: Path | None = None, target: int | None = None) -> int:
                 conn.execute("PRAGMA foreign_keys = OFF")
             # executescript tự COMMIT trước khi chạy, nên tự bọc BEGIN/COMMIT.
             try:
-                conn.executescript(
-                    f"BEGIN;\n{sql}\nPRAGMA user_version = {version};\nCOMMIT;"
-                )
+                conn.executescript(f"BEGIN;\n{sql}\nPRAGMA user_version = {version};")
                 if fk_off:
                     broken = conn.execute("PRAGMA foreign_key_check").fetchall()
                     if broken:
                         raise RuntimeError(f"vi phạm khoá ngoại sau migration: {broken[:5]}")  # i18n-ignore: lỗi khởi động, chỉ vào log
+                conn.execute("COMMIT")
             except Exception as exc:
-                conn.rollback()
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
                 raise RuntimeError(f"Migration {path.name} thất bại: {exc}") from exc  # i18n-ignore: lỗi khởi động, chỉ vào log
             finally:
                 if fk_off:

@@ -100,6 +100,8 @@ class LocalOnlyMiddleware:
                 ]
                 if not is_api:
                     extra.append((b"content-security-policy", self.csp.encode()))
+                elif not any(k.lower() == b"cache-control" for k, _ in message.get("headers", [])):
+                    extra.append((b"cache-control", b"no-store"))
                 message["headers"] = list(message.get("headers", [])) + extra
             await send(message)
 

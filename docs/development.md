@@ -347,6 +347,7 @@ Giá ghi sẵn lấy từ trang giá của các hãng **tháng 11/2026**. Hãng 
 | `MAX_FILES_PER_UPLOAD` | 10 | Số file tối đa mỗi lần tải |
 | `INGEST_WORKERS` | 2 | Số nguồn xử lý song song (máy yếu để 1) |
 | `URL_TIMEOUT`, `URL_MAX_MB` | 20 giây, 15 MB | Giới hạn khi tải trang web |
+| `URL_ALLOW_HOSTS` | (trống) | Máy chủ trong mạng nội bộ được phép làm nguồn web, cách nhau bằng dấu phẩy (`tên` hoặc `tên:cổng`). Mặc định chỉ nhận địa chỉ Internet công khai |
 | `RETRIEVAL_TOP_K` | 8 | Số đoạn gửi cho AI ở chế độ "chỉ đoạn liên quan" |
 | `FULL_CONTEXT_MAX_TOKENS` | 100000 | Ngưỡng để gửi toàn bộ nguồn; 0 = luôn chỉ gửi đoạn liên quan |
 | `AI_TIMEOUT` | 300 giây | Thời gian chờ tối đa giữa hai lần nhận dữ liệu từ AI |
@@ -411,7 +412,7 @@ ResearchBook là ứng dụng **một người dùng, chạy trên máy cá nhâ
 - **Chống trang web lạ gọi vào app** (CSRF, DNS rebinding): server chỉ chấp nhận request có `Host` là `127.0.0.1` / `localhost` và từ chối request ghi dữ liệu đến từ trang web khác. Giới hạn 10 MB cho body JSON.
 - **Kiểm tra file tải lên**: giới hạn dung lượng và số file; kiểm tra phần mở rộng **và** nội dung thật (file `.exe` đổi tên thành `.pdf` bị từ chối); tên file được làm sạch và file được lưu bằng mã ngẫu nhiên, nên tên kiểu `..\..\Windows\x.pdf` không thể ghi ra ngoài thư mục dữ liệu.
 - **Chống path traversal** khi phục vụ giao diện và khi đọc/xoá file nguồn.
-- **Trang web làm nguồn**: chặn địa chỉ nội bộ (localhost, 192.168.x.x, 10.x…) để tránh bị lợi dụng dò mạng nội bộ; giới hạn thời gian và dung lượng tải.
+- **Trang web làm nguồn**: chỉ nhận địa chỉ Internet công khai (chặn localhost, 169.254.x, mạng LAN 192.168.x.x / 10.x / 172.16–31.x, CGNAT, IPv6 nội bộ) trừ máy chủ khai báo trong `URL_ALLOW_HOSTS`; localhost và 169.254.x luôn bị chặn. Kiểm tra lại cả từng lần chuyển hướng và IP thật khi kết nối (chống DNS rebinding); giới hạn thời gian và dung lượng tải.
 - **Chống chèn lệnh từ tài liệu**: nội dung nguồn được bọc trong thẻ `<source>` và escape; AI được dặn coi nguồn là dữ liệu, không phải chỉ thị. Đây là giảm thiểu, không phải bảo đảm tuyệt đối.
 - Header bảo mật: CSP chặn script lạ, không cho nhúng trong iframe, `nosniff`, `no-referrer`.
 - **Mật khẩu notebook** (không bắt buộc): lưu dạng mã băm PBKDF2-SHA256 có muối (600.000 vòng), không lưu mật khẩu gốc. Nhập đúng thì máy chủ cấp một vé mở khoá ngẫu nhiên (chỉ nằm trong bộ nhớ máy chủ, hết hạn sau 12 giờ không dùng, mất khi tắt máy chủ). Một middleware chặn mọi API của notebook đang khoá khi thiếu vé (mã 423). Sai 5 lần liên tiếp thì phải chờ 30 giây. Đây là khoá truy cập, **không mã hoá** dữ liệu trên ổ đĩa.
@@ -565,6 +566,15 @@ cd backend
 cd frontend
 npm run typecheck
 ```
+
+Máy chủ MCP và lệnh `rsbook` (Node, không cần Python; backend giả, không gọi mạng):
+
+```bat
+node scripts\test_mcp.js
+node scripts\test_cli.js
+```
+
+Workflow `.github/workflows/ci.yml` chạy tất cả (build giao diện, `npm audit`, bản dịch, pytest, hai tệp trên) cho mỗi PR và mỗi lần đẩy lên `main`; Actions được ghim theo mã commit.
 
 Test dùng provider giả, không gọi API thật và không tốn tiền. Muốn tạo lại file PDF mẫu: `.venv\Scripts\python tests\make_fixtures.py`.
 

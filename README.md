@@ -124,7 +124,7 @@ Muốn tự viết cấu hình thì dùng lệnh `rsbook mcp`. Trên Windows, `r
 
 | Công cụ | Việc | Phí |
 |---|---|---|
-| `search_notebook` | Tìm đoạn liên quan (theo từ khoá và ý nghĩa) trong một notebook, hoặc **mọi notebook** cùng lúc | Miễn phí |
+| `search_notebook` | Tìm đoạn liên quan trong một notebook hoặc **mọi notebook** cùng lúc; chạy hoàn toàn trên máy (từ khoá + bộ đọc hiểu chạy trên máy), không gửi gì cho hãng AI | Miễn phí |
 | `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models` | Xem notebook, đọc toàn văn nguồn theo trang, đọc ghi chú | Miễn phí |
 | `add_file_source`, `add_url_source`, `add_text_source` | Thêm tệp trên máy (nhiều tệp một lần), trang web, văn bản; chờ xử lý xong rồi mới báo | Miễn phí* |
 | `create_notebook`, `create_note` | Tạo notebook, lưu ghi chú Markdown | Miễn phí |
@@ -140,17 +140,28 @@ cũng dừng gọi AI ngay.
 
 - Notebook có mật khẩu **không** dùng được qua MCP: mật khẩu không đi qua trợ lý AI.
 - Chỉ cho đọc / tìm (ẩn các việc thêm, ghi và tốn phí): đặt `RESEARCHBOOK_MCP_READONLY=1` trong mục `env` của cấu hình.
+- `add_file_source` chỉ lấy tệp trong Documents, Downloads, Desktop, OneDrive (không bao giờ lấy thư mục ẩn như `.ssh`),
+  tối đa 10 tệp, 50 MB mỗi tệp. Thư mục khác: đặt `RESEARCHBOOK_MCP_FILE_DIRS` (nhiều thư mục cách nhau bằng `;` trên
+  Windows, `:` trên macOS / Linux).
+- Máy chủ MCP chỉ nói chuyện với ResearchBook trên chính máy này.
 - Thử: hỏi trợ lý *"Trong ResearchBook có những notebook nào?"* hoặc *"Tìm trong mọi notebook đoạn nói về phương pháp
   nghiên cứu, trích số trang"*.
 
 ## Dữ liệu và quyền riêng tư
 
 - Mọi thứ nằm trong thư mục `.researchbook` ở thư mục người dùng (Windows: `%USERPROFILE%\.researchbook`, macOS / Linux:
-  `~/.researchbook`). Cập nhật không làm mất dữ liệu; gỡ bằng `rsbook uninstall` thì xoá hết.
-- Khi bạn hỏi, ResearchBook chỉ gửi **câu hỏi và các đoạn tài liệu liên quan** tới hãng AI bạn đã chọn. API key không
-  bao giờ rời khỏi máy bạn (giao diện chỉ hiện 4 ký tự cuối).
+  `~/.researchbook`). Cập nhật không làm mất dữ liệu; `rsbook uninstall` chỉ xoá những gì ResearchBook tạo ra.
+- **Nơi lưu khác nơi xử lý.** ResearchBook lưu sổ tay và cấu hình trên máy. Khi dùng dịch vụ AI bên ngoài, ứng dụng gửi
+  thông tin xác thực (API key) và dữ liệu cần cho từng tác vụ tới đúng nhà cung cấp đó: câu hỏi và các đoạn liên quan khi
+  hỏi đáp / Studio, trang scan khi AI đọc chữ, văn bản các đoạn khi đọc hiểu bằng API của một hãng. Muốn tài liệu không
+  rời khỏi máy, dùng **Bộ đọc hiểu chạy trên máy** và tránh OCR qua API cho tài liệu nhạy cảm. Giao diện chỉ hiện 4 ký tự
+  cuối của key; key lưu cho cổng tuỳ chỉnh chỉ được gửi tới đúng địa chỉ đã lưu (cổng ngoài máy phải dùng `https://`).
+- Mật khẩu notebook bảo vệ thao tác trong ứng dụng, **không mã hoá** tệp dữ liệu. Bản sao lưu `.zip` chứa cả nội dung
+  notebook có mật khẩu: hãy cất giữ cẩn thận, và bảo vệ thư mục dữ liệu bằng tài khoản máy riêng / mã hoá ổ đĩa.
 - ResearchBook chỉ mở cho chính máy tính đó (`127.0.0.1`); điện thoại chỉ truy cập được khi bạn bật **Mở từ điện thoại**
-  và nhập mật khẩu.
+  và nhập mật khẩu. Bản sao lưu không mang theo phiên đăng nhập của điện thoại.
+- Trang web làm nguồn: chỉ địa chỉ Internet công khai. Máy chủ tài liệu nội bộ tin cậy thì khai báo trong
+  `URL_ALLOW_HOSTS` (tệp `.env`, vd. `URL_ALLOW_HOSTS=wiki.congty.local,192.168.1.10:8080`).
 - Không cần tài khoản, không quảng cáo. Ngoài hãng AI bạn chọn, ResearchBook chỉ dùng Internet để: tải Python ở lần chạy
   đầu, kiểm tra và tải bản mới, tải các mục bạn cài trong **Bộ cài**, và đọc trang web bạn thêm làm nguồn.
 

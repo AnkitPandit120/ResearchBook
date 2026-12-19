@@ -43,6 +43,7 @@ COOKIE = "rb_remote"
 DEFAULT_PORT = 8443
 PORT_TRIES = 10
 SESSION_DAYS = 30
+IDLE_DAYS = 14
 SEEN_EVERY = 300                # giây: cập nhật "lần cuối dùng" của phiên tối đa chừng này một lần
 MIN_PASSWORD = 8
 MAX_PASSWORD = 128
@@ -214,6 +215,10 @@ def session_for(conn: sqlite3.Connection, token: str | None) -> str | None:
         seen = dt.datetime.fromisoformat(row["last_seen"].replace("Z", "+00:00"))
     except ValueError:
         seen = now - dt.timedelta(days=1)
+    if now - seen > dt.timedelta(days=IDLE_DAYS):
+        with conn:
+            conn.execute("DELETE FROM remote_sessions WHERE id = ?", (row["id"],))
+        return None
     if (now - seen).total_seconds() > SEEN_EVERY:
         with conn:
             conn.execute("UPDATE remote_sessions SET last_seen = ? WHERE id = ?", (_iso(now), row["id"]))

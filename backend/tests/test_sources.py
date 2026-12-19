@@ -478,6 +478,7 @@ def web(monkeypatch):
 
     monkeypatch.setattr(url_mod, "resolve_host", fake_resolve)
     monkeypatch.setattr(url_mod, "make_client", fake_client)
+    monkeypatch.setattr(url_mod, "_connected_ip", lambda resp: "93.184.216.34")
     yield "http://bao-mau.test"
     server.shutdown()
 

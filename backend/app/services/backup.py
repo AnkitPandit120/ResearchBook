@@ -20,6 +20,7 @@ import json
 import logging
 import re
 import sqlite3
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -67,10 +68,24 @@ def _snapshot(dest: Path) -> None:
         dst = sqlite3.connect(dest)
         try:
             src.backup(dst)
+            _strip_remote_access(dst)
         finally:
             dst.close()
     finally:
         src.close()
+
+
+def _strip_remote_access(conn: sqlite3.Connection) -> None:
+    from . import remote
+
+    conn.row_factory = sqlite3.Row
+    try:
+        if remote.load(conn)["enabled"]:
+            remote.set_enabled(conn, False)
+        else:
+            remote.revoke_all(conn)
+    except sqlite3.OperationalError:
+        pass
 
 RESTORE_NOTE = (
     "Khoi phuc: tat ResearchBook, doi ten thu muc data cu (de phong), giai nen file nay "
@@ -78,25 +93,43 @@ RESTORE_NOTE = (
     "neu co, roi mo lai ResearchBook.\n"
 )
 
+_backup_lock = threading.Lock()
+
+
+def _free_backup_name() -> Path:
+    for _ in range(5):
+        out = backups_dir() / f"researchbook-backup-{time.strftime('%Y-%m-%d_%H%M%S')}.zip"
+        if not out.exists():
+            return out
+        time.sleep(1.05)
+    raise BackupError(tr("Đang có bản sao lưu khác được tạo, hãy thử lại sau ít giây."))
+
+
 def create_full_backup() -> Path:
-    stamp = time.strftime("%Y-%m-%d_%H%M%S")
-    out = backups_dir() / f"researchbook-backup-{stamp}.zip"
-    tmp_db = backups_dir() / f".snapshot-{stamp}.db"
-    connect().close()  # tạo database nếu chưa có (bật WAL như mọi kết nối của app)
-    _snapshot(tmp_db)
-    try:
-        with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-            z.write(tmp_db, "researchbook.db")
-            uploads = settings.uploads_dir
-            if uploads.is_dir():
-                for f in uploads.rglob("*"):
-                    if f.is_file():
-                        z.write(f, f"uploads/{f.relative_to(uploads).as_posix()}")
-            z.writestr("README.txt", "Ban sao luu ResearchBook.\n" + RESTORE_NOTE)
-    finally:
-        tmp_db.unlink(missing_ok=True)
-    _prune()
-    return out
+    with _backup_lock:
+        out = _free_backup_name()
+        part = out.with_name(out.name + ".part")
+        tmp_db = backups_dir() / f".snapshot-{out.stem}.db"
+        connect().close()  # tạo database nếu chưa có (bật WAL như mọi kết nối của app)
+        try:
+            _snapshot(tmp_db)
+            with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+                z.write(tmp_db, "researchbook.db")
+                uploads = settings.uploads_dir
+                if uploads.is_dir():
+                    for f in uploads.rglob("*"):
+                        if f.is_file():
+                            z.write(f, f"uploads/{f.relative_to(uploads).as_posix()}")
+                z.writestr("README.txt", "Ban sao luu ResearchBook.\n" + RESTORE_NOTE)
+            with zipfile.ZipFile(part) as z:
+                if z.testzip() is not None:
+                    raise BackupError(tr("Bản sao lưu vừa tạo bị hỏng, hãy thử lại."))
+            part.replace(out)
+        finally:
+            tmp_db.unlink(missing_ok=True)
+            part.unlink(missing_ok=True)
+        _prune()
+        return out
 
 def _prune() -> None:
     for pattern, keep in ((MANUAL_GLOB, KEEP_BACKUPS), (AUTO_GLOB, KEEP_AUTO)):

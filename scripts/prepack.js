@@ -58,7 +58,6 @@ if (cliText.includes("\r")) {
   console.log("bin/rsbook.js: đã đổi xuống dòng CRLF -> LF (cho Mac / Linux).");
 }
 
-// server.json (khai báo cho MCP Registry) phải trỏ đúng phiên bản npm sắp phát hành.
 const serverFile = path.join(ROOT, "server.json");
 if (fs.existsSync(serverFile)) {
   const server = JSON.parse(fs.readFileSync(serverFile, "utf8"));

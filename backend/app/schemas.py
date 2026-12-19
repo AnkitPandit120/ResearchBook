@@ -447,6 +447,7 @@ class RetrieveRequest(BaseModel):
     top_k: int | None = Field(default=None, ge=1, le=50)
     context_window: int | None = Field(default=None, ge=1000)
     source_ids: list[str] | None = None
+    local_only: bool = False
 
 
 class RetrievedChunkOut(BaseModel):

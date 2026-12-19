@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import mimetypes
+import os
 
 from contextlib import asynccontextmanager
 
@@ -97,12 +98,13 @@ app = FastAPI(
 app.add_middleware(NotebookLockMiddleware)
 # Chỉ cần cho chế độ dev (Vite ở cổng 5173). Ở chế độ start.bat, frontend được
 # phục vụ cùng cổng nên không cần CORS.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+if os.environ.get("RESEARCHBOOK_DEV") == "1":
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 # Chặn trang web lạ trong trình duyệt gọi API (CSRF, DNS rebinding), giới hạn body, header bảo mật.
 app.add_middleware(LocalOnlyMiddleware)
 # Ngôn ngữ giao diện (header X-RB-Lang): lớp ngoài cùng để cả lỗi của các lớp trên cũng được dịch.

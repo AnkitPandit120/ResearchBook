@@ -5,6 +5,7 @@ HOST/PORT đọc từ backend/.env.
 
 from __future__ import annotations
 
+import os
 import sys
 
 import uvicorn
@@ -16,6 +17,7 @@ from .services import system
 def main() -> None:
     reload = "--reload" in sys.argv[1:]
     if reload:
+        os.environ["RESEARCHBOOK_DEV"] = "1"
         uvicorn.run(
             "app.main:app",
             host=settings.host,

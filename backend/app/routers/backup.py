@@ -29,7 +29,10 @@ def list_backups():
 
 @router.post("/backups", status_code=status.HTTP_201_CREATED)
 async def create_backup():
-    path = await asyncio.to_thread(backup.create_full_backup)
+    try:
+        path = await asyncio.to_thread(backup.create_full_backup)
+    except backup.BackupError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, exc.message) from exc
     return {"name": path.name, "size_bytes": path.stat().st_size, "folder": str(path.parent)}
 
 

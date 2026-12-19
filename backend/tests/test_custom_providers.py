@@ -267,3 +267,57 @@ def test_trash_button_hides_builtin_and_removes_custom_models(client, reg):
     assert client.delete("/api/settings/ai/openai/models/openai:khong-co").status_code == 404
     r = client.post("/api/settings/ai/openai/models/restore")
     assert [m["id"] for m in r.json()["models"]] == ["openai:o-a", "openai:o-b"] and r.json()["hidden_models"] == 0
+
+
+def _key_sent(gw, key: str) -> int:
+    return sum(1 for r in gw.calls if key in r.headers.get("authorization", "") + r.headers.get("x-api-key", ""))
+
+
+def test_saved_key_not_sent_to_changed_url_or_kind(client, reg):
+    registry, gw = reg
+    pid = _create(client).json()["id"]
+    test_url = "/api/settings/ai/custom/test"
+    gw.calls.clear()
+    for change in ({"base_url": "https://attacker.example.net/v1"},
+                   {"base_url": "https://gw.example.com:8443/v1"},
+                   {"kind": "anthropic"}):
+        body = {"kind": "openai", "base_url": "https://gw.example.com/v1", "api_key": "", "provider_id": pid, **change}
+        r = client.post(test_url, json=body)
+        assert r.status_code == 422 and "nhập lại API key" in r.json()["detail"], r.text
+        r = client.put(f"/api/settings/ai/custom/{pid}", json={**body, "label": "X"})
+        assert r.status_code == 422, r.text
+    assert _key_sent(gw, GOOD_KEY) == 0
+    for same in ("https://gw.example.com/v1/", "https://gw.example.com/v1/chat/completions"):
+        r = client.post(test_url, json={"kind": "openai", "base_url": same, "api_key": "", "provider_id": pid})
+        assert r.status_code == 200 and r.json()["ok"], r.text
+    r = client.put(f"/api/settings/ai/custom/{pid}",
+                   json={"kind": "openai", "label": "Tên mới", "base_url": "https://gw.example.com/v1", "api_key": ""})
+    assert r.status_code == 200 and r.json()["label"] == "Tên mới"
+    r = client.put(f"/api/settings/ai/custom/{pid}",
+                   json={"kind": "openai", "label": "Mới", "base_url": "https://gw2.example.com/v1", "api_key": GOOD_KEY})
+    assert r.status_code == 200 and r.json()["base_url"] == "https://gw2.example.com/v1"
+
+
+def test_builtin_provider_key_never_used_for_custom_gateway(client, reg):
+    registry, gw = reg
+    secret = "sk-proj-BUILTIN-SECRET-123"
+    registry.providers["openai"].api_key = secret
+    gw.calls.clear()
+    for pid in ("openai", "gemini", "anthropic", "custom-khongco1"):
+        r = client.post("/api/settings/ai/custom/test",
+                        json={"kind": "openai", "base_url": "https://attacker.example.net/v1", "api_key": "",
+                              "provider_id": pid})
+        assert r.status_code == 422, (pid, r.text)
+    assert _key_sent(gw, secret) == 0 and not gw.calls
+
+
+def test_base_url_requires_https_except_loopback_and_no_credentials(client, reg):
+    url = "/api/settings/ai/custom/test"
+    for bad in ("http://gw.example.com/v1", "http://192.168.1.10:8080/v1", "https://user:pass@gw.example.com/v1",
+                "https://token@gw.example.com/v1"):
+        r = client.post(url, json={"kind": "openai", "base_url": bad, "api_key": GOOD_KEY})
+        assert r.status_code == 422, (bad, r.text)
+        assert _create(client, base_url=bad).status_code == 422
+    for ok in ("http://127.0.0.1:11434/v1", "http://localhost:1234/v1", "http://[::1]:8000/v1"):
+        r = client.post(url, json={"kind": "openai", "base_url": ok, "api_key": GOOD_KEY})
+        assert r.status_code == 200, (ok, r.text)

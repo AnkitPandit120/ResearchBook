@@ -3,14 +3,16 @@
 - Hỗ trợ HTML, text/plain và cả PDF qua URL (giữ số trang).
 - Giới hạn dung lượng tải về, thời gian chờ và số lần chuyển hướng.
 - Chặn địa chỉ nội bộ của chính máy (localhost, 169.254.x.x...) để một URL
-  không thể dùng để đọc dịch vụ nội bộ. Mạng LAN (192.168.x.x...) vẫn cho phép.
+  không thể dùng để đọc dịch vụ nội bộ.
 """
 
 from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 import re
+import urllib.request
 import socket
 import time
 import warnings
@@ -76,11 +78,42 @@ def resolve_host(host: str) -> list[str]:
     return sorted({info[4][0] for info in infos})
 
 
-def _is_forbidden(ip_text: str) -> bool:
+def _ip(ip_text: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
     ip = ipaddress.ip_address(ip_text.split("%", 1)[0])
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
+    return ip
+
+
+def _is_forbidden(ip_text: str) -> bool:
+    ip = _ip(ip_text)
     return ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast or ip.is_reserved
+
+
+def _is_non_public(ip_text: str) -> bool:
+    return _is_forbidden(ip_text) or not _ip(ip_text).is_global
+
+
+def allowed_hosts() -> set[str]:
+    return {h.strip().lower() for h in os.environ.get("URL_ALLOW_HOSTS", "").split(",") if h.strip()}
+
+
+def _host_exempt(url: str) -> bool:
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    port = parts.port or (443 if parts.scheme.lower() == "https" else 80)
+    allow = allowed_hosts()
+    return host in allow or f"{host}:{port}" in allow
+
+
+def _blocked(ip_text: str, url: str) -> str | None:
+    if _is_forbidden(ip_text):
+        return tr("Không thể thêm địa chỉ nội bộ của máy này (localhost, 127.x, 169.254.x...).")
+    if _is_non_public(ip_text) and not _host_exempt(url):
+        host = urlsplit(url).hostname or ""
+        return tr("Không thể thêm địa chỉ trong mạng nội bộ ({host}). Nếu đây là máy chủ tài liệu nội bộ tin cậy, "
+                  "thêm {host} vào URL_ALLOW_HOSTS trong tệp cấu hình.", host=host)
+    return None
 
 
 def check_url_allowed(url: str) -> None:
@@ -88,10 +121,23 @@ def check_url_allowed(url: str) -> None:
     if host.lower() in ("localhost", "localhost.localdomain") or host.lower().endswith(".localhost"):
         raise IngestError(tr("Không thể thêm địa chỉ nội bộ của máy này (localhost)."))
     for ip in resolve_host(host):
-        if _is_forbidden(ip):
-            raise IngestError(tr(
-                "Không thể thêm địa chỉ nội bộ của máy này (localhost, 127.x, 169.254.x...)."
-            ))
+        message = _blocked(ip, url)
+        if message:
+            raise IngestError(message)
+
+
+def _connected_ip(resp: httpx.Response) -> str | None:
+    stream = resp.extensions.get("network_stream")
+    addr = stream.get_extra_info("server_addr") if stream is not None else None
+    return str(addr[0]) if addr else None
+
+
+def _check_connected(resp: httpx.Response, url: str) -> None:
+    if urllib.request.getproxies():
+        return
+    ip = _connected_ip(resp)
+    if ip and _blocked(ip, url):
+        raise IngestError(tr("Trang web trỏ tới địa chỉ nội bộ khi kết nối nên đã bị chặn."))
 
 
 # ------------------------------------------------------------- tải trang
@@ -135,6 +181,7 @@ def fetch(url: str) -> FetchResult:
             for _ in range(MAX_REDIRECTS + 1):
                 check_url_allowed(url)
                 with client.stream("GET", url) as resp:
+                    _check_connected(resp, url)
                     if resp.is_redirect:
                         location = resp.headers.get("location")
                         if not location:

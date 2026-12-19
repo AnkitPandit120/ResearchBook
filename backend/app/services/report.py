@@ -50,6 +50,16 @@ def _keep(record: logging.LogRecord) -> bool:
     return True
 
 
+_TICKET_PARAM = re.compile(r"(?i)([?&](?:unlock|ticket|dl)=)[^\s&\"'#]+")
+
+
+def _scrub_access(record: logging.LogRecord) -> bool:
+    args = record.args
+    if isinstance(args, tuple) and len(args) > 2 and isinstance(args[2], str) and "=" in args[2]:
+        record.args = (*args[:2], _TICKET_PARAM.sub(r"\1" + REDACTED, args[2]), *args[3:])
+    return True
+
+
 class RecentLogs(logging.Handler):
     def __init__(self, capacity: int = MAX_LOG_LINES) -> None:
         super().__init__(level=logging.INFO)
@@ -83,6 +93,7 @@ def install_log_buffer() -> RecentLogs:
         # chuyển tiếp nên gắn riêng (giữ các yêu cầu ghi dữ liệu và yêu cầu lỗi - xem _keep).
         for name in ("", "uvicorn", "uvicorn.access"):
             logging.getLogger(name).addHandler(_buffer)
+        logging.getLogger("uvicorn.access").addFilter(_scrub_access)
         if logging.getLogger().level > logging.INFO or logging.getLogger().level == logging.NOTSET:
             logging.getLogger("researchbook").setLevel(logging.INFO)
     return _buffer
@@ -97,6 +108,7 @@ _PATTERNS: list[tuple[re.Pattern[str], bool]] = [
     (re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"), False),                            # Google
     (re.compile(r"\b(?:xai|gsk|pa|jina|hf|ghp|gho|github_pat|nvapi)[_-][A-Za-z0-9_\-]{20,}"), False),
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}"), False),
+    (_TICKET_PARAM, True),
     (re.compile(r"(?i)((?:api[_-]?key|x-api-key|token|password|passwd|secret|authorization|cookie|session)"
                 r"[\"']?\s*[:=]\s*[\"']?)[^\s\"',;&]{6,}"), True),
 ]
