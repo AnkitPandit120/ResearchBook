@@ -1,0 +1,27 @@
+name: Đề xuất tính năng
+description: Gợi ý tính năng mới hoặc cải thiện ResearchBook (kể cả máy chủ MCP cho trợ lý AI)
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Bạn muốn làm được gì?
+      description: Mô tả việc bạn đang cố làm và chỗ ResearchBook chưa đáp ứng.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Ý tưởng của bạn
+      description: Nên hoạt động thế nào (giao diện, lệnh rsbook, công cụ MCP...).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Phần liên quan
+      options:
+        - Hỏi đáp / trích dẫn
+        - Nguồn (PDF, Word, web...)
+        - Studio (tóm tắt, quiz, thẻ ghi nhớ...)
+        - Trợ lý AI qua MCP (Claude, Codex, Antigravity...)
+        - Cài đặt / cập nhật / lệnh rsbook
+        - Khác

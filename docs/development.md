@@ -501,7 +501,8 @@ Nhật ký lỗi hiện trong cửa sổ `start.bat`. Khi báo lỗi, hãy chụ
 start.bat, dev.bat      khởi động từ mã nguồn (logic trong scripts/launcher.py)
 bin/rsbook.js           lệnh rsbook của bản cài bằng npm (tải Python; uv chỉ tải khi cần cài thư viện rồi xoá;
                         menu, stop/status/update/uninstall)
-bin/mcp.js              rsbook mcp: máy chủ MCP (stdio, không thư viện ngoài) gọi API của ResearchBook đang chạy;
+bin/mcp.js              rsbook mcp: máy chủ MCP (stdio, không thư viện ngoài) gọi API của ResearchBook đang chạy:
+                        tools (+ structuredContent), prompts, báo tiến độ, huỷ; rsbook mcp config in cấu hình dán sẵn;
                         biến RESEARCHBOOK_MCP_READONLY / _AUTOSTART / RESEARCHBOOK_URL
 package.json            gói npm "researchbook" (scripts/prepack.js chạy trước khi đóng gói)
 server.json             khai báo cho MCP Registry (prepack tự đồng bộ phiên bản với package.json)

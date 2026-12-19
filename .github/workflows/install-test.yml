@@ -59,12 +59,16 @@ jobs:
             '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
             '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_notebook","arguments":{"title":"CI MCP"}}}' \
             '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_notebooks","arguments":{}}}' \
+            '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"search_notebook","arguments":{"query":"test"}}}' \
+            '{"jsonrpc":"2.0","id":6,"method":"prompts/list"}' \
             | rsbook mcp > mcp.out
           cat mcp.out
           grep -q '"name":"search_notebook"' mcp.out
           grep -q '"id":4,"result"' mcp.out
           grep -q 'CI MCP' mcp.out
           if grep -q '"isError":true' mcp.out; then exit 1; fi
+          grep -q '"id":6,"result":{"prompts"' mcp.out
+          rsbook mcp config codex | grep -q 'mcp_servers.researchbook'
       - name: Báo lỗi và tắt
         shell: bash
         run: |

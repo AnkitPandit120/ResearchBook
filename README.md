@@ -91,7 +91,7 @@ chi phí (**Cài đặt → Chi phí & sao lưu**) để không bị bất ngờ
 | `rsbook status` | Đang chạy không, phiên bản, dung lượng, có bản mới không |
 | `rsbook update` | Cập nhật lên bản mới nhất (hoặc bấm **Cập nhật** góc dưới trang đầu) |
 | `rsbook lang en` | Đổi ngôn ngữ cửa sổ lệnh: `vi`, `en`, `fr`, `zh`, `es` |
-| `rsbook mcp` | Máy chủ MCP cho trợ lý AI (xem [bên dưới](#dùng-với-trợ-lý-ai-mcp)); ứng dụng AI tự chạy, không cần gõ tay |
+| `rsbook mcp config` | In cấu hình dán sẵn để nối Claude, Codex, Antigravity… với ResearchBook (xem [bên dưới](#dùng-với-trợ-lý-ai-mcp)) |
 | `rsbook report` | Tạo tệp báo lỗi để gửi người hỗ trợ (không chứa tài liệu hay API key) |
 | `rsbook uninstall` | **Xoá toàn bộ** dữ liệu (notebook, ghi chú, API key) rồi gỡ chương trình; có hỏi xác nhận |
 | `rsbook --port 8080` | Chạy ở cổng khác |
@@ -100,23 +100,14 @@ chi phí (**Cài đặt → Chi phí & sao lưu**) để không bị bất ngờ
 
 ResearchBook có sẵn máy chủ **MCP** (Model Context Protocol): **Claude Code / Claude Desktop**, **OpenAI Codex**,
 **Google Antigravity**, Cursor, VS Code, Gemini CLI… đọc được notebook của bạn, tìm đoạn liên quan kèm số trang để trích
-dẫn, thêm tài liệu, lưu ghi chú. Không cần cài thêm gì; ResearchBook chưa mở thì tự bật ngầm.
+dẫn, thêm tài liệu, lưu ghi chú, tạo tóm tắt / FAQ / bài kiểm tra bằng Studio. Không cần cài thêm gì; ResearchBook chưa
+mở thì tự bật ngầm.
 
-- `search_notebook` tìm ngay trên máy, **miễn phí**. Chỉ `ask_notebook` gọi AI bằng API key của bạn (**tốn phí**, có
-  áp hạn mức chi tiêu; câu hỏi được lưu vào lịch sử chat).
-- Notebook có mật khẩu **không** dùng được qua MCP: mật khẩu không đi qua trợ lý AI.
-- Công cụ: `list_notebooks`, `list_sources`, `search_notebook`, `read_source`, `get_chunk`, `list_notes`,
-  `read_note`, `list_models`, `ask_notebook`, `create_notebook`, `create_note`, `add_file_source`, `add_url_source`,
-  `add_text_source`.
+**Cách nối nhanh nhất**: gõ `rsbook mcp config`. Lệnh in sẵn cấu hình cho từng ứng dụng (Claude Code, Claude Desktop,
+Codex, Antigravity, Cursor, VS Code, Gemini CLI) với đúng đường dẫn trên máy bạn, chỉ việc dán vào. Chỉ cần một ứng dụng:
+`rsbook mcp config codex`. Ví dụ với Claude Code: chạy dòng `claude mcp add ...` mà lệnh in ra.
 
-**Claude Code** (trên Windows):
-
-```
-claude mcp add researchbook --scope user -- cmd /c rsbook mcp
-```
-
-**Claude Desktop** (Settings → Developer → Edit Config), **Antigravity** (khung Agent → `...` → MCP Servers → Manage
-MCP Servers → View raw config), **Cursor** (`~/.cursor/mcp.json`), **Gemini CLI** (`~/.gemini/settings.json`):
+Muốn tự viết cấu hình thì dùng lệnh `rsbook mcp`. Trên Windows, `rsbook` là tệp `.cmd` nên phải chạy qua `cmd /c`:
 
 ```json
 {
@@ -126,20 +117,31 @@ MCP Servers → View raw config), **Cursor** (`~/.cursor/mcp.json`), **Gemini CL
 }
 ```
 
-**OpenAI Codex** (`~/.codex/config.toml`, dùng chung cho CLI, tiện ích IDE và app):
+(macOS / Linux: `"command": "rsbook", "args": ["mcp"]`. Codex dùng `~/.codex/config.toml`, mục
+`[mcp_servers.researchbook]` với `command` / `args` như trên, nên thêm `tool_timeout_sec = 300`.)
 
-```toml
-[mcp_servers.researchbook]
-command = "cmd"
-args = ["/c", "rsbook", "mcp"]
-tool_timeout_sec = 300   # ask_notebook có thể cần vài phút
-```
+**Trợ lý AI dùng được gì**
 
-**VS Code** (`.vscode/mcp.json`): `{"servers": {"researchbook": {"type": "stdio", "command": "cmd", "args": ["/c", "rsbook", "mcp"]}}}`
+| Công cụ | Việc | Phí |
+|---|---|---|
+| `search_notebook` | Tìm đoạn liên quan (theo từ khoá và ý nghĩa) trong một notebook, hoặc **mọi notebook** cùng lúc | Miễn phí |
+| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models` | Xem notebook, đọc toàn văn nguồn theo trang, đọc ghi chú | Miễn phí |
+| `add_file_source`, `add_url_source`, `add_text_source` | Thêm tệp trên máy (nhiều tệp một lần), trang web, văn bản; chờ xử lý xong rồi mới báo | Miễn phí* |
+| `create_notebook`, `create_note` | Tạo notebook, lưu ghi chú Markdown | Miễn phí |
+| `ask_notebook` | AI của ResearchBook trả lời có trích dẫn (lưu vào lịch sử chat) | **Tốn phí** |
+| `create_studio_note` | Studio tạo tóm tắt, FAQ, mục lục chủ đề, dòng thời gian, ôn tập, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ | **Tốn phí** |
 
-Trên **macOS / Linux** dùng thẳng `"command": "rsbook", "args": ["mcp"]` (Claude Code: `claude mcp add researchbook
---scope user -- rsbook mcp`). Chỉ cho đọc / tìm, không thêm hay hỏi AI tốn phí: đặt biến môi trường
-`RESEARCHBOOK_MCP_READONLY=1` trong mục `env` của cấu hình. Thử: hỏi trợ lý *"Trong ResearchBook có những notebook nào?"*.
+\* PDF scan / ảnh cần AI đọc chữ thì tốn phí như khi thêm trên giao diện. Các việc tốn phí đều áp hạn mức chi tiêu
+ngày / tháng; ứng dụng AI huỷ lệnh giữa chừng (vd. bấm dừng) thì ResearchBook
+cũng dừng gọi AI ngay.
+
+**Lệnh tắt (prompts)**: `research_question` (trả lời có trích dẫn từ notebook), `summarize_notebook`,
+`literature_review` (tổng quan tài liệu theo chủ đề). Trong Claude Code gõ `/mcp__researchbook__research_question`.
+
+- Notebook có mật khẩu **không** dùng được qua MCP: mật khẩu không đi qua trợ lý AI.
+- Chỉ cho đọc / tìm (ẩn các việc thêm, ghi và tốn phí): đặt `RESEARCHBOOK_MCP_READONLY=1` trong mục `env` của cấu hình.
+- Thử: hỏi trợ lý *"Trong ResearchBook có những notebook nào?"* hoặc *"Tìm trong mọi notebook đoạn nói về phương pháp
+  nghiên cứu, trích số trang"*.
 
 ## Dữ liệu và quyền riêng tư
 
@@ -187,8 +189,9 @@ Click the flag button at the top to switch the interface to English, French, Chi
 
 **Use it from AI assistants (MCP):** `rsbook mcp` is a local MCP server, so Claude Code / Claude Desktop, OpenAI Codex,
 Google Antigravity, Cursor, VS Code or Gemini CLI can list your notebooks, search passages with page numbers, read
-sources, add files or URLs and save notes. Configure `"command": "rsbook", "args": ["mcp"]` (on Windows:
-`"command": "cmd", "args": ["/c", "rsbook", "mcp"]`); see [the MCP section](#dùng-với-trợ-lý-ai-mcp) for examples.
+sources, add files or URLs and save notes. Run `rsbook mcp config` to print a ready-to-paste config for each app, or configure
+`"command": "rsbook", "args": ["mcp"]` yourself (on Windows: `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`).
+It can also search all notebooks at once and run Studio (summaries, FAQs, quizzes) — see [the MCP section](#dùng-với-trợ-lý-ai-mcp).
 
 ## Dành cho người phát triển
 

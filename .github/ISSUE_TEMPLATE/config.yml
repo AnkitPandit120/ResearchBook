@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Hướng dẫn cài đặt và xử lý sự cố
+    url: https://github.com/researchbook-team/ResearchBook#gặp-sự-cố
+    about: Xem bảng "Gặp sự cố?" trong README trước khi báo lỗi.
+  - name: Nối ResearchBook với Claude, Codex, Antigravity (MCP)
+    url: https://github.com/researchbook-team/ResearchBook#dùng-với-trợ-lý-ai-mcp
+    about: Cách lấy cấu hình bằng lệnh rsbook mcp config.
