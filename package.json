@@ -1,21 +1,49 @@
 {
   "name": "researchbook",
   "version": "1.9.5",
-  "description": "Sổ tay nghiên cứu chạy trên máy: hỏi đáp có trích dẫn trên chính tài liệu của bạn. Gõ rsbook để mở.",
+  "description": "Local NotebookLM alternative: chat with your PDF, Word, PowerPoint and web pages with clickable citations, plus an MCP server for Claude, Codex, Antigravity. Sổ tay nghiên cứu AI chạy trên máy, hỏi đáp có trích dẫn. Gõ rsbook để mở.",
   "keywords": [
-    "notebook",
+    "notebooklm",
+    "notebooklm-alternative",
     "research",
+    "research-assistant",
+    "notebook",
     "rag",
     "ai",
+    "llm",
+    "chat-with-pdf",
+    "pdf",
+    "ocr",
+    "citations",
+    "knowledge-base",
+    "local-first",
+    "self-hosted",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "claude",
+    "openai",
+    "gemini",
     "vietnamese",
-    "notebooklm"
+    "tieng-viet"
   ],
-  "license": "UNLICENSED",
+  "author": "huyquang4925 (https://github.com/huyquang4925)",
+  "homepage": "https://github.com/huyquang4925/ResearchBook#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huyquang4925/ResearchBook.git"
+  },
+  "bugs": {
+    "url": "https://github.com/huyquang4925/ResearchBook/issues"
+  },
+  "license": "MIT",
+  "mcpName": "io.github.huyquang4925/researchbook",
   "bin": {
     "rsbook": "bin/rsbook.js"
   },
   "files": [
     "bin/rsbook.js",
+    "bin/mcp.js",
     "scripts/launcher.py",
     "backend/app/",
     "backend/models.json",

@@ -1,0 +1,35 @@
+name: Báo lỗi
+description: ResearchBook chạy sai, báo lỗi hoặc không mở được
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã báo lỗi. Cách nhanh nhất để được hỗ trợ: gõ `rsbook report` trong Terminal / Command Prompt,
+        rồi kéo tệp `.txt` vừa tạo trên Desktop vào ô bên dưới. Tệp **không chứa** tài liệu hay API key; mở xem trước nếu muốn.
+  - type: textarea
+    id: what
+    attributes:
+      label: Chuyện gì xảy ra?
+      description: Bạn đã làm gì, mong đợi gì, và thực tế ra sao.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Tệp báo lỗi (rsbook report)
+      description: Kéo thả tệp vào đây, hoặc dán nội dung.
+  - type: input
+    id: version
+    attributes:
+      label: Phiên bản
+      description: Gõ `rsbook --version`.
+      placeholder: "1.9"
+  - type: dropdown
+    id: os
+    attributes:
+      label: Hệ điều hành
+      options:
+        - Windows
+        - macOS
+        - Linux

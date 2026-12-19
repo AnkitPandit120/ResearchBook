@@ -50,6 +50,21 @@ jobs:
           done
           echo "$st"
           echo "$st" | grep -q '"id":"local-embed","title":[^}]*"installed":true'
+      - name: Thử máy chủ MCP (rsbook mcp)
+        shell: bash
+        run: |
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_notebook","arguments":{"title":"CI MCP"}}}' \
+            '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_notebooks","arguments":{}}}' \
+            | rsbook mcp > mcp.out
+          cat mcp.out
+          grep -q '"name":"search_notebook"' mcp.out
+          grep -q '"id":4,"result"' mcp.out
+          grep -q 'CI MCP' mcp.out
+          if grep -q '"isError":true' mcp.out; then exit 1; fi
       - name: Báo lỗi và tắt
         shell: bash
         run: |

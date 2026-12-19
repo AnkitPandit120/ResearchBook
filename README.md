@@ -1,12 +1,17 @@
 # ResearchBook
 
 [![npm](https://img.shields.io/npm/v/researchbook?color=CA7A5E&label=npm)](https://www.npmjs.com/package/researchbook)
+[![npm downloads](https://img.shields.io/npm/dm/researchbook?color=CA7A5E&label=t%E1%BA%A3i%2Fth%C3%A1ng)](https://www.npmjs.com/package/researchbook)
+[![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-CA7A5E)](#cài-đặt)
+[![MCP](https://img.shields.io/badge/MCP-Claude%20%C2%B7%20Codex%20%C2%B7%20Antigravity-CA7A5E)](#dùng-với-trợ-lý-ai-mcp)
+[![License: MIT](https://img.shields.io/badge/license-MIT-CA7A5E)](LICENSE)
 
 **Sổ tay nghiên cứu chạy ngay trên máy của bạn.** Đưa tài liệu vào, hỏi đáp với AI và nhận câu trả lời có trích dẫn
 trỏ đúng đoạn gốc; tạo tóm tắt, bài kiểm tra, thẻ ghi nhớ, sơ đồ tư duy, podcast. Giống NotebookLM, nhưng dữ liệu nằm
 trên máy bạn và bạn dùng API key AI của chính mình.
 
-*English: a NotebookLM-style research notebook that runs on your own computer — see [English](#english) below.*
+*English: a local NotebookLM alternative — chat with your PDFs and documents with citations, plus an MCP server for
+Claude, Codex and Antigravity. See [English](#english) below.*
 
 - 📚 **Nguồn đa dạng**: PDF (kể cả bản scan), Word, PowerPoint, Excel, ảnh, TXT/Markdown, văn bản dán, trang web.
 - 💬 **Hỏi đáp có trích dẫn**: mỗi ý có số `[1]`, bấm vào là thấy đúng đoạn trong tài liệu. AI chỉ trả lời trong phạm
@@ -17,6 +22,7 @@ trên máy bạn và bạn dùng API key AI của chính mình.
 - 🌍 **5 ngôn ngữ giao diện** (Tiếng Việt, English, Français, 简体中文, Español). AI trả lời bằng tiếng Việt, tiếng Anh
   hoặc tiếng Pháp.
 - 🪶 **Nhẹ**: bản cài khoảng 90 MB, chạy được trên máy cấu hình thấp; Windows, macOS và Linux.
+- 🤖 **Kết nối trợ lý AI** (MCP): Claude, Codex, Antigravity, Cursor… tìm và trích dẫn ngay trong sổ tay của bạn.
 
 ## Cài đặt
 
@@ -85,9 +91,55 @@ chi phí (**Cài đặt → Chi phí & sao lưu**) để không bị bất ngờ
 | `rsbook status` | Đang chạy không, phiên bản, dung lượng, có bản mới không |
 | `rsbook update` | Cập nhật lên bản mới nhất (hoặc bấm **Cập nhật** góc dưới trang đầu) |
 | `rsbook lang en` | Đổi ngôn ngữ cửa sổ lệnh: `vi`, `en`, `fr`, `zh`, `es` |
+| `rsbook mcp` | Máy chủ MCP cho trợ lý AI (xem [bên dưới](#dùng-với-trợ-lý-ai-mcp)); ứng dụng AI tự chạy, không cần gõ tay |
 | `rsbook report` | Tạo tệp báo lỗi để gửi người hỗ trợ (không chứa tài liệu hay API key) |
 | `rsbook uninstall` | **Xoá toàn bộ** dữ liệu (notebook, ghi chú, API key) rồi gỡ chương trình; có hỏi xác nhận |
 | `rsbook --port 8080` | Chạy ở cổng khác |
+
+## Dùng với trợ lý AI (MCP)
+
+ResearchBook có sẵn máy chủ **MCP** (Model Context Protocol): **Claude Code / Claude Desktop**, **OpenAI Codex**,
+**Google Antigravity**, Cursor, VS Code, Gemini CLI… đọc được notebook của bạn, tìm đoạn liên quan kèm số trang để trích
+dẫn, thêm tài liệu, lưu ghi chú. Không cần cài thêm gì; ResearchBook chưa mở thì tự bật ngầm.
+
+- `search_notebook` tìm ngay trên máy, **miễn phí**. Chỉ `ask_notebook` gọi AI bằng API key của bạn (**tốn phí**, có
+  áp hạn mức chi tiêu; câu hỏi được lưu vào lịch sử chat).
+- Notebook có mật khẩu **không** dùng được qua MCP: mật khẩu không đi qua trợ lý AI.
+- Công cụ: `list_notebooks`, `list_sources`, `search_notebook`, `read_source`, `get_chunk`, `list_notes`,
+  `read_note`, `list_models`, `ask_notebook`, `create_notebook`, `create_note`, `add_file_source`, `add_url_source`,
+  `add_text_source`.
+
+**Claude Code** (trên Windows):
+
+```
+claude mcp add researchbook --scope user -- cmd /c rsbook mcp
+```
+
+**Claude Desktop** (Settings → Developer → Edit Config), **Antigravity** (khung Agent → `...` → MCP Servers → Manage
+MCP Servers → View raw config), **Cursor** (`~/.cursor/mcp.json`), **Gemini CLI** (`~/.gemini/settings.json`):
+
+```json
+{
+  "mcpServers": {
+    "researchbook": { "command": "cmd", "args": ["/c", "rsbook", "mcp"] }
+  }
+}
+```
+
+**OpenAI Codex** (`~/.codex/config.toml`, dùng chung cho CLI, tiện ích IDE và app):
+
+```toml
+[mcp_servers.researchbook]
+command = "cmd"
+args = ["/c", "rsbook", "mcp"]
+tool_timeout_sec = 300   # ask_notebook có thể cần vài phút
+```
+
+**VS Code** (`.vscode/mcp.json`): `{"servers": {"researchbook": {"type": "stdio", "command": "cmd", "args": ["/c", "rsbook", "mcp"]}}}`
+
+Trên **macOS / Linux** dùng thẳng `"command": "rsbook", "args": ["mcp"]` (Claude Code: `claude mcp add researchbook
+--scope user -- rsbook mcp`). Chỉ cho đọc / tìm, không thêm hay hỏi AI tốn phí: đặt biến môi trường
+`RESEARCHBOOK_MCP_READONLY=1` trong mục `env` của cấu hình. Thử: hỏi trợ lý *"Trong ResearchBook có những notebook nào?"*.
 
 ## Dữ liệu và quyền riêng tư
 
@@ -133,13 +185,18 @@ Click the flag button at the top to switch the interface to English, French, Chi
 **Customize → Answer language** makes the AI answer in English or French. The terminal menu has a **Language** item too
 (or run `rsbook lang en`).
 
+**Use it from AI assistants (MCP):** `rsbook mcp` is a local MCP server, so Claude Code / Claude Desktop, OpenAI Codex,
+Google Antigravity, Cursor, VS Code or Gemini CLI can list your notebooks, search passages with page numbers, read
+sources, add files or URLs and save notes. Configure `"command": "rsbook", "args": ["mcp"]` (on Windows:
+`"command": "cmd", "args": ["/c", "rsbook", "mcp"]`); see [the MCP section](#dùng-với-trợ-lý-ai-mcp) for examples.
+
 ## Dành cho người phát triển
 
 Chạy từ mã nguồn (`start.bat`), cấu hình nâng cao, bảo mật chi tiết, cấu trúc mã, kiểm thử và phát hành:
 [docs/development.md](docs/development.md). Quy ước đa ngôn ngữ: [docs/i18n.md](docs/i18n.md).
 
-## Bản quyền
+## Giấy phép
 
-Mã nguồn được công khai để xem, nhưng **chưa cấp giấy phép sử dụng lại** (UNLICENSED): mọi quyền thuộc tác giả. Bạn
-được cài và dùng ResearchBook miễn phí qua npm; sao chép, sửa đổi hay phân phối lại mã nguồn cần được tác giả đồng ý.
-*Source code is public for reading only; no license is granted (all rights reserved).*
+ResearchBook là phần mềm mã nguồn mở theo giấy phép [MIT](LICENSE): bạn được dùng, sao chép, sửa đổi và phân phối lại
+miễn phí (kể cả cho mục đích thương mại), chỉ cần giữ thông báo bản quyền và nội dung giấy phép.
+*Open source under the [MIT License](LICENSE).*

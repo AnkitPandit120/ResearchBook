@@ -1344,6 +1344,7 @@ function help() {
     ["rsbook update", t("cập nhật lên bản mới nhất")],
     ["rsbook uninstall", t("xoá toàn bộ dữ liệu rồi gỡ chương trình")],
     ["rsbook report", t("tạo tệp báo lỗi để gửi người hỗ trợ (không có tài liệu hay API key)")],
+    ["rsbook mcp", t("máy chủ MCP cho trợ lý AI (Claude, Codex, Antigravity...)")],
     [`rsbook lang ${t("[mã]")}`, t("xem / đổi ngôn ngữ ({codes})", { codes: LANGS.map((l) => l.code).join(", ") })],
   ];
   const width = Math.max(21, ...rows.map(([cmd]) => displayWidth(cmd) + 2));
@@ -1412,6 +1413,9 @@ async function main(argv) {
     case "lang":
     case "language":
       return langCommand(rest[1]);
+    case "mcp":
+      // Máy chủ MCP cho trợ lý AI (Claude, Codex, Antigravity...): stdout chỉ dành cho JSON-RPC.
+      return require("./mcp.js").run();
     case "help":
       return help();
     default:
@@ -1864,6 +1868,12 @@ function messages() {
       fr: "supprimer toutes les données, puis désinstaller le programme",
       zh: "删除所有数据，然后卸载程序",
       es: "borrar todos los datos y desinstalar el programa",
+    },
+    "máy chủ MCP cho trợ lý AI (Claude, Codex, Antigravity...)": {
+      en: "MCP server for AI assistants (Claude, Codex, Antigravity...)",
+      fr: "serveur MCP pour assistants IA (Claude, Codex, Antigravity...)",
+      zh: "供 AI 助手使用的 MCP 服务器（Claude、Codex、Antigravity 等）",
+      es: "servidor MCP para asistentes de IA (Claude, Codex, Antigravity...)",
     },
     "tạo tệp báo lỗi để gửi người hỗ trợ (không có tài liệu hay API key)": {
       en: "create a bug report to send to whoever helps you (no documents or API keys)",

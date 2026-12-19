@@ -58,4 +58,17 @@ if (cliText.includes("\r")) {
   console.log("bin/rsbook.js: đã đổi xuống dòng CRLF -> LF (cho Mac / Linux).");
 }
 
+// server.json (khai báo cho MCP Registry) phải trỏ đúng phiên bản npm sắp phát hành.
+const serverFile = path.join(ROOT, "server.json");
+if (fs.existsSync(serverFile)) {
+  const server = JSON.parse(fs.readFileSync(serverFile, "utf8"));
+  const stale = server.version !== pkg.version || (server.packages || []).some((p) => p.version !== pkg.version);
+  if (stale) {
+    server.version = pkg.version;
+    for (const p of server.packages || []) p.version = pkg.version;
+    fs.writeFileSync(serverFile, `${JSON.stringify(server, null, 2)}\n`);
+    console.log(`server.json: đã đổi phiên bản thành ${pkg.version} (nhớ commit).`);
+  }
+}
+
 console.log(`researchbook ${pkg.version}: sẵn sàng đóng gói.`);

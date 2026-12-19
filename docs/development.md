@@ -501,7 +501,10 @@ Nhật ký lỗi hiện trong cửa sổ `start.bat`. Khi báo lỗi, hãy chụ
 start.bat, dev.bat      khởi động từ mã nguồn (logic trong scripts/launcher.py)
 bin/rsbook.js           lệnh rsbook của bản cài bằng npm (tải Python; uv chỉ tải khi cần cài thư viện rồi xoá;
                         menu, stop/status/update/uninstall)
+bin/mcp.js              rsbook mcp: máy chủ MCP (stdio, không thư viện ngoài) gọi API của ResearchBook đang chạy;
+                        biến RESEARCHBOOK_MCP_READONLY / _AUTOSTART / RESEARCHBOOK_URL
 package.json            gói npm "researchbook" (scripts/prepack.js chạy trước khi đóng gói)
+server.json             khai báo cho MCP Registry (prepack tự đồng bộ phiên bản với package.json)
 scripts/chat.py         thử chat từ dòng lệnh
 scripts/eval_*.py       đo chất lượng tìm đoạn (một notebook / nhiều loại tài liệu)
 backend/
@@ -543,6 +546,7 @@ Người dùng cài bằng `npm i -g researchbook` (lệnh `rsbook`, mã trong `
 2. Thử trên máy trước khi phát hành: ở thư mục gốc gõ `npm i -g .` rồi `rsbook`. Lệnh này tạo liên kết tới thư mục mã nguồn (chạy thẳng mã đang có, nhớ build giao diện trước), dữ liệu thử nằm ở `%USERPROFILE%\.researchbook`. Thử xong gõ `rsbook uninstall`: xoá dữ liệu thử và liên kết, thư mục mã nguồn giữ nguyên. Muốn thử đúng y gói sẽ phát hành thì dùng `npm pack` rồi `npm i -g .\researchbook-1.9.0.tgz`.
 3. Phát hành: `npm login` (một lần), rồi `npm publish` ở thư mục gốc. Gói mô hình **Đa ngôn ngữ** là gói npm riêng `researchbook-e5-multi` (thư mục `packages/researchbook-e5-multi`, bản gốc không sửa, ~82 MB nén): chuẩn bị bằng `backend\.venv\Scripts\python scripts\pack_multi_model.py backend\.models\multilingual-e5-small` rồi `npm publish` trong thư mục gói; npm lỗi thì app tự tải từ Hugging Face. Gói mô hình **Cơ bản** (Việt–Anh–Pháp) là gói npm riêng `researchbook-e5-vien` (thư mục `packages/researchbook-e5-vien`); chỉ cần phát hành lại khi đổi mô hình: chạy `uv run --no-project --with onnx --with numpy python scripts/prune_vocab.py backend/.models/multilingual-e5-small packages/researchbook-e5-vien`, đổi `NPM_VERSION` và mã SHA-256 trong `backend/app/retrieval/local_embed.py` theo `manifest.json` (thêm một mục `Legacy` ghi kích thước tệp của bản cũ để máy đã cài bản cũ tự lên bản mới), rồi `npm publish` trong thư mục gói **trước** khi phát hành ResearchBook dùng bản đó. Trước khi đóng gói, `scripts/prepack.js` tự kiểm tra hai phiên bản khớp, build lại giao diện và dọn `__pycache__`.
 4. Máy người dùng hỏi npm ~6 giờ một lần (hoặc ngay khi rê chuột vào số phiên bản ở góc dưới trái): thấy bản mới thì hiện nút **Cập nhật bản mới**; bấm là `rsbook` tự cài bản mới bằng npm rồi chạy lại. Dữ liệu ở `~/.researchbook` không bị đụng tới; migration database tự chạy khi khởi động.
+5. MCP Registry (sau khi `npm publish`, để trợ lý AI tìm thấy ResearchBook): `prepack` đã đổi phiên bản trong `server.json` cho khớp (commit tệp này). Chủ repo cài [`mcp-publisher`](https://github.com/modelcontextprotocol/registry), chạy `mcp-publisher login github` (tài khoản huyquang4925, vì tên là `io.github.huyquang4925/researchbook`, khớp `mcpName` trong `package.json`) rồi `mcp-publisher publish` ở thư mục gốc.
 
 Thử cài thật trên Linux, Mac (chip Apple) và Windows: workflow `.github/workflows/install-test.yml` (tab **Actions** trên GitHub → *Run workflow*, hoặc tự chạy khi đẩy tag `v*`): đóng gói, `npm i -g`, chạy `rsbook`, cài Bộ đọc hiểu Cơ bản, `rsbook report`, tắt.
 

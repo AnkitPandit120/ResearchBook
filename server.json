@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.huyquang4925/researchbook",
+  "title": "ResearchBook",
+  "description": "Local NotebookLM-style notebooks: search, read and cite your own PDFs, Word files and web pages.",
+  "repository": {
+    "url": "https://github.com/huyquang4925/ResearchBook",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/huyquang4925/ResearchBook#readme",
+  "version": "1.9.5",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "researchbook",
+      "version": "1.9.5",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}
