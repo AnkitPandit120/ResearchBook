@@ -229,6 +229,9 @@ def _process(conn, source_id: str) -> None:
     # Nguồn URL: thay tiêu đề tạm (= URL) bằng tiêu đề trang, nhưng chỉ khi
     # người dùng chưa đổi tên (kiểm tra ngay trong câu UPDATE để tránh tranh chấp).
     title_update = doc.title if row["type"] == "url" else None
+    from .storage import keep_originals
+
+    drop_file = bool(row["file_path"]) and not keep_originals(conn)
 
     with conn:
         if conn.execute("SELECT 1 FROM sources WHERE id = ?", (source_id,)).fetchone() is None:
@@ -263,26 +266,21 @@ def _process(conn, source_id: str) -> None:
             "UPDATE sources SET status = 'ready', error = NULL, char_count = ?, token_estimate = ?,"
             " page_count = ?, ocr_model = ?, lang_note = ?, doc_lang = ?,"
             " title = CASE WHEN title = url THEN COALESCE(?, title) ELSE title END,"
-            " url = COALESCE(?, url), updated_at = ?"
+            " url = COALESCE(?, url), updated_at = ?,"
+            " file_path = CASE WHEN ? AND file_path = ? THEN NULL ELSE file_path END"
             " WHERE id = ?",
             (
                 len(doc.text), estimate_tokens(doc.text), doc.page_count, doc.meta.get("ocr_model"),
                 foreign_script(doc.text) or "", detect_doc(doc.text),
                 title_update,
                 doc.meta.get("final_url") if row["type"] == "url" else None,
-                now_iso(), source_id,
+                now_iso(), int(drop_file), row["file_path"], source_id,
             ),
         )
     log.info("Nguồn %s: %d ký tự, %d đoạn", source_id, len(doc.text), len(chunks))
-    if row["file_path"]:
+    if drop_file:
         # Cài đặt "không giữ file gốc": chữ đã nằm trong database, bỏ file để đỡ tốn ổ đĩa.
-        from .storage import keep_originals
-
-        if not keep_originals(conn):
-            with conn:
-                conn.execute("UPDATE sources SET file_path = NULL WHERE id = ? AND file_path = ?",
-                             (source_id, row["file_path"]))
-            remove_file_quietly(upload_path(row["file_path"]))
+        remove_file_quietly(upload_path(row["file_path"]))
     # Tự đặt tên sổ tay 1 lần duy nhất nếu đây là nguồn đầu tiên và người dùng chưa đổi tên.
     from .autotitle import maybe_autotitle_in_background
 
