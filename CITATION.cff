@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use ResearchBook in your research, please cite it as below."
+type: software
+title: "ResearchBook: a local-first research notebook with cited answers"
+abstract: "ResearchBook is an open-source, local-first alternative to NotebookLM. It indexes PDFs, Office files, web pages and text on the user's machine with hybrid lexical and embedding search, answers questions with clickable citations, and exposes the library to AI assistants through an MCP server."
+authors:
+  - alias: huyquang4925
+  - given-names: Thành Tâm
+    family-names: Đặng
+    alias: tamdt131005
+version: 1.9.8
+date-released: "2026-12-19"
+license: MIT
+repository-code: "https://github.com/researchbook-team/ResearchBook"
+url: "https://www.npmjs.com/package/researchbook"
+keywords:
+  - retrieval-augmented generation
+  - research notebook
+  - citations
+  - local-first
+  - model context protocol
+  - notebooklm alternative

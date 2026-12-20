@@ -245,6 +245,12 @@ Documentación para desarrolladores (ejecutar desde el código fuente, configura
 
 ---
 
+## 🤝 Contribuir
+
+Se agradecen reportes de errores, traducciones, documentación y código. Empieza por [CONTRIBUTING.md](https://github.com/researchbook-team/ResearchBook/blob/main/CONTRIBUTING.md) y los [good first issues](https://github.com/researchbook-team/ResearchBook/labels/good%20first%20issue); haz preguntas en [Discussions](https://github.com/researchbook-team/ResearchBook/discussions). Informa de problemas de seguridad en privado según [SECURITY.md](https://github.com/researchbook-team/ResearchBook/blob/main/SECURITY.md).
+
+---
+
 ## 📄 Licencia
 
 [MIT](https://github.com/researchbook-team/ResearchBook/blob/main/LICENSE) - puedes usarlo, copiarlo, modificarlo y distribuirlo libremente, incluso con fines comerciales, siempre que conserves el aviso de copyright y la licencia.

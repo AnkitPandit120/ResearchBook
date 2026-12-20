@@ -246,6 +246,12 @@ Tài liệu cho người phát triển (chạy từ mã nguồn, cấu hình, b�
 
 ---
 
+## 🤝 Đóng góp
+
+Mọi đóng góp đều quý: báo lỗi, dịch, tài liệu, mã nguồn. Bắt đầu từ [CONTRIBUTING.md](https://github.com/researchbook-team/ResearchBook/blob/main/CONTRIBUTING.md) và các [issue cho người mới](https://github.com/researchbook-team/ResearchBook/labels/good%20first%20issue); hỏi đáp ở [Discussions](https://github.com/researchbook-team/ResearchBook/discussions). Lỗi bảo mật xin báo riêng theo [SECURITY.md](https://github.com/researchbook-team/ResearchBook/blob/main/SECURITY.md).
+
+---
+
 ## 📄 Giấy phép
 
 [MIT](https://github.com/researchbook-team/ResearchBook/blob/main/LICENSE) - được dùng, sao chép, sửa đổi và phân phối lại miễn phí, kể cả cho mục đích thương mại, chỉ cần giữ thông báo bản quyền và nội dung giấy phép.

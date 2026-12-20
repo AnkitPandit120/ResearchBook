@@ -245,6 +245,12 @@ FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwi
 
 ---
 
+## 🤝 参与贡献
+
+欢迎提交错误报告、翻译、文档和代码。请先阅读 [CONTRIBUTING.md](https://github.com/researchbook-team/ResearchBook/blob/main/CONTRIBUTING.md) 和 [good first issues](https://github.com/researchbook-team/ResearchBook/labels/good%20first%20issue)；问题可在 [Discussions](https://github.com/researchbook-team/ResearchBook/discussions) 讨论。安全问题请按 [SECURITY.md](https://github.com/researchbook-team/ResearchBook/blob/main/SECURITY.md) 私下报告。
+
+---
+
 ## 📄 许可证
 
 [MIT](https://github.com/researchbook-team/ResearchBook/blob/main/LICENSE) - 可免费使用、复制、修改和分发（包括商业用途），只需保留版权声明和许可证。

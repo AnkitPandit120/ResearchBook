@@ -482,7 +482,7 @@ Nhật ký lỗi hiện trong cửa sổ `start.bat`. Khi báo lỗi, hãy chụ
 - Câu trả lời không có trích dẫn hoặc trích dẫn chưa sát vẫn có thể xảy ra (do AI); app chỉ bảo đảm chip `[n]` trỏ đúng đoạn đã gửi.
 - Khôi phục bản sao lưu toàn bộ phải làm bằng tay (giải nén vào `data`), không làm trong app để tránh ghi đè dữ liệu đang mở.
 - Chưa có đăng nhập/nhiều người dùng; không đồng bộ giữa các máy.
-- Không đổi được độ rộng các cột; chưa có tìm kiếm trong ghi chú, chưa sắp xếp/kéo thả nguồn; xoá là xoá hẳn, không có thùng rác.
+- Không đổi được độ rộng các cột; chưa có tìm kiếm trong ghi chú, chưa kéo thả để đổi thứ tự nguồn; xoá là xoá hẳn, không có thùng rác.
 - Gói JavaScript của giao diện khoảng 575 KB (chưa nén); mở lần đầu trên máy yếu có thể mất 1–2 giây.
 
 **Đã sửa trong các đợt rà soát**: cho phép trang web khác gửi request ghi dữ liệu vào app; chấp nhận Host lạ (DNS rebinding); thiếu header bảo mật; launcher hiện sai cổng khi đặt `PORT` bằng biến môi trường; trang `/docs` bị CSP chặn.

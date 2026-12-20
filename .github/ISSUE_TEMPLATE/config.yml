@@ -6,3 +6,9 @@ contact_links:
   - name: Nối ResearchBook với Claude, Codex, Antigravity (MCP)
     url: https://github.com/researchbook-team/ResearchBook#-use-with-ai-assistants-mcp
     about: Cách lấy cấu hình bằng lệnh rsbook mcp config.
+  - name: Hỏi đáp và ý tưởng (Discussions)
+    url: https://github.com/researchbook-team/ResearchBook/discussions
+    about: Câu hỏi cách dùng, chia sẻ cách làm, góp ý chưa thành tính năng cụ thể.
+  - name: Báo lỗ hổng bảo mật (riêng tư)
+    url: https://github.com/researchbook-team/ResearchBook/security/advisories/new
+    about: Đừng mở issue công khai cho lỗi bảo mật. Xem SECURITY.md.

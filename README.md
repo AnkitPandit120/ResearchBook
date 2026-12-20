@@ -245,6 +245,12 @@ Developer docs (run from source, configuration, security, tests, releases): [doc
 
 ---
 
+## 🤝 Contributing
+
+Bug reports, translations, docs and code are all welcome. Start with [CONTRIBUTING.md](https://github.com/researchbook-team/ResearchBook/blob/main/CONTRIBUTING.md) and the [good first issues](https://github.com/researchbook-team/ResearchBook/labels/good%20first%20issue); ask questions in [Discussions](https://github.com/researchbook-team/ResearchBook/discussions). Please report security problems privately as described in [SECURITY.md](https://github.com/researchbook-team/ResearchBook/blob/main/SECURITY.md).
+
+---
+
 ## 📄 License
 
 [MIT](https://github.com/researchbook-team/ResearchBook/blob/main/LICENSE) - free to use, copy, modify and distribute, including commercially, as long as the copyright notice and license are kept.
