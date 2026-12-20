@@ -8,8 +8,8 @@ authors:
   - given-names: Thành Tâm
     family-names: Đặng
     alias: tamdt131005
-version: 1.9.8
-date-released: "2026-12-19"
+version: 1.9.9
+date-released: "2026-12-21"
 license: MIT
 repository-code: "https://github.com/researchbook-team/ResearchBook"
 url: "https://www.npmjs.com/package/researchbook"

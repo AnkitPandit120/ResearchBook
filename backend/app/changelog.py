@@ -11,10 +11,19 @@ from .i18n import N_
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.9",
+        "title": N_("Sắp xếp nguồn theo ngôn ngữ giao diện"),
+        "items": [
+            N_("Sắp xếp nguồn theo tên hoặc theo loại giờ theo đúng ngôn ngữ giao diện đang dùng, và áp dụng cả cho nguồn "
+               "trong từng thư mục."),
+            N_("Chạy ResearchBook từ mã nguồn trên macOS và Linux dễ như trên Windows."),
+            N_("Sửa một số lỗi và tối ưu hóa trải nghiệm người dùng."),
+        ],
+    },
+    {
         "version": "1.9.8",
         "title": N_("Trả lời bằng tiếng Trung và tiếng Tây Ban Nha"),
         "items": [
-            N_("Tên nguồn được sắp xếp theo ngôn ngữ giao diện, kể cả khi nhóm theo loại nguồn."),
             N_("Ngôn ngữ trả lời có thêm tiếng Trung và tiếng Tây Ban Nha: trò chuyện, câu hỏi gợi ý, Studio và tóm tắt "
                "âm thanh đều dùng được cả 5 ngôn ngữ. Chế độ Mặc định trả lời theo ngôn ngữ của câu hỏi."),
             N_("Tìm theo từ khoá trong tài liệu tiếng Trung và tiếng Tây Ban Nha chính xác hơn, kể cả hỏi theo chương / "
