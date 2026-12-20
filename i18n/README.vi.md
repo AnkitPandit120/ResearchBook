@@ -11,6 +11,7 @@
   [![Downloads](https://img.shields.io/npm/dm/researchbook?color=CA7A5E&label=t%E1%BA%A3i%2Fth%C3%A1ng)](https://www.npmjs.com/package/researchbook)
   [![GHCR](https://img.shields.io/badge/GHCR-researchbook-blue?logo=github)](https://github.com/researchbook-team/ResearchBook/pkgs/container/researchbook)
   [![MCP](https://img.shields.io/badge/MCP-Claude%20%C2%B7%20Codex%20%C2%B7%20Antigravity-8A2BE2)](#-dùng-với-trợ-lý-ai-mcp)
+  [![ResearchBook MCP server](https://glama.ai/mcp/servers/researchbook-team/ResearchBook/badges/score.svg)](https://glama.ai/mcp/servers/researchbook-team/ResearchBook)
   [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/researchbook-team/ResearchBook/blob/main/LICENSE)
 
   [🚀 Bắt đầu nhanh](#-bắt-đầu-nhanh) • [💡 Tính năng](#-tính-năng-chính) • [🤖 MCP](#-dùng-với-trợ-lý-ai-mcp) • [🐳 Docker](#-docker) • [❓ Hỏi đáp](#-câu-hỏi-thường-gặp)

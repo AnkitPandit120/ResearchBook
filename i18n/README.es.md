@@ -11,6 +11,7 @@
   [![Downloads](https://img.shields.io/npm/dm/researchbook?color=CA7A5E&label=downloads)](https://www.npmjs.com/package/researchbook)
   [![GHCR](https://img.shields.io/badge/GHCR-researchbook-blue?logo=github)](https://github.com/researchbook-team/ResearchBook/pkgs/container/researchbook)
   [![MCP](https://img.shields.io/badge/MCP-Claude%20%C2%B7%20Codex%20%C2%B7%20Antigravity-8A2BE2)](#-uso-con-asistentes-de-ia-mcp)
+  [![ResearchBook MCP server](https://glama.ai/mcp/servers/researchbook-team/ResearchBook/badges/score.svg)](https://glama.ai/mcp/servers/researchbook-team/ResearchBook)
   [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/researchbook-team/ResearchBook/blob/main/LICENSE)
 
   [🚀 Inicio rápido](#-inicio-rápido) • [💡 Funciones](#-funciones-principales) • [🤖 MCP](#-uso-con-asistentes-de-ia-mcp) • [🐳 Docker](#-docker) • [❓ Preguntas frecuentes](#-preguntas-frecuentes)
