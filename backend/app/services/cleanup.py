@@ -8,6 +8,10 @@
 - Phần thừa của bộ cài thêm đã cài từ bản cũ (thư mục test, công cụ cho người phát triển - addons._prune).
 - Thư mục không còn dùng: phần chạy (runtime) của GitHub Copilot cũ (~200 MB), thư mục tạm.
 - Cơ sở dữ liệu: nếu có nhiều chỗ trống (vd. vừa xoá vector bản mã hoá cũ sau khi đọc lại) thì nén lại (VACUUM).
+- Mô hình bản 1.9.10 tự tải lúc khởi động (BGE-M3 ~560 MB, Granite ~118 MB - người dùng không hề chọn): xoá các mô
+  hình không sổ tay nào chọn, không phải bộ mặc định / bộ cho sổ tay mới, không phải bộ xếp hạng lại đang bật. Mô hình
+  được giữ thì hiện "Đã cài" ở Cài đặt → Bộ cài. CHỈ MỘT LẦN (đánh dấu riêng onnx-cleaned.txt): từ bản này mô hình chỉ
+  có khi người dùng tự cài, các lần cập nhật sau không được xoá.
 
 Đánh dấu đã dọn cho phiên bản nào trong <thư mục dữ liệu>/addons/cleaned.txt: mỗi phiên bản chỉ dọn một lần.
 """
@@ -67,6 +71,56 @@ def _stale_dirs() -> list[Path]:
     return [d for d in dirs if d.exists()]
 
 
+def _onnx_marker() -> Path:
+    return _marker().with_name("onnx-cleaned.txt")
+
+
+def _kept_onnx_models() -> set[str]:
+    """Mã các mô hình ONNX đang được dùng / chọn: sổ tay tự chọn, bộ mặc định, bộ cho sổ tay mới, bộ xếp hạng lại."""
+    from ..db import connect
+    from ..retrieval import choice, onnx_models
+    from .ai_config import load_new_notebook_embedding, load_rerank
+
+    conn = connect()
+    try:
+        specs = {r[0] for r in conn.execute(
+            "SELECT DISTINCT embedding FROM notebooks WHERE embedding IS NOT NULL AND embedding != ''")}
+    finally:
+        conn.close()
+    specs |= {s for s in (choice.default_spec(), load_new_notebook_embedding(), load_rerank()) if s}
+    prefix = f"{onnx_models.ONNX}:"
+    return {s[len(prefix):] for s in specs if s.startswith(prefix)}
+
+
+def drop_unused_onnx_models() -> int:
+    """Một lần duy nhất (lên từ bản 1.9.10): xoá mô hình ONNX đã tự tải mà không ai dùng. Trả về số byte lấy lại.
+    Thư mục mô hình do bên ngoài chỉ định (ONNX_MODELS_DIR - bộ kiểm thử, công cụ đo) thì không đụng tới."""
+    from ..retrieval import onnx_models
+    from . import addons
+
+    if onnx_models.env_root() is not None or _onnx_marker().exists():
+        return 0
+    keep = _kept_onnx_models()
+    busy = {a.onnx for a in addons.ADDONS if a.onnx and (addons._jobs.get(a.id) or {}).get("running")}
+    freed = 0
+    for m in onnx_models.MODELS:
+        d = onnx_models.model_dir(m)
+        if m.id in keep or m.id in busy or not d.exists():
+            continue
+        size = addons._dir_size(d)
+        shutil.rmtree(d, ignore_errors=True)
+        freed += size
+        log.info("Đã xoá mô hình %s (bản 1.9.10 tự tải, không sổ tay nào dùng): %d MB", m.id, size // MB)
+    for model_id in sorted(keep):
+        if model_id in onnx_models.BY_ID and onnx_models.downloaded(onnx_models.BY_ID[model_id]):
+            log.info("Giữ mô hình %s (đang được dùng): hiện là đã cài ở Cài đặt → Bộ cài", model_id)
+    try:
+        _onnx_marker().write_text(__version__, encoding="utf-8")
+    except OSError:
+        pass
+    return freed
+
+
 def compact_database(conn: sqlite3.Connection | None = None) -> int:
     """VACUUM khi có nhiều chỗ trống. Trả về số byte lấy lại được (0 = không cần)."""
     from ..db import connect
@@ -115,6 +169,8 @@ def run_after_update() -> None:
             shutil.rmtree(d, ignore_errors=True)
             freed += size
             log.info("Đã xoá thư mục không còn dùng: %s", d)
+        # Cả bản chạy từ thư mục mã nguồn: bản 1.9.10 tự tải mô hình vào backend/.models.
+        freed += drop_unused_onnx_models()
         freed += compact_database()
     except Exception:  # noqa: BLE001 - dọn dẹp không được làm hỏng ResearchBook; lần sau thử lại
         log.exception("Chưa dọn xong rác của phiên bản cũ")
@@ -131,4 +187,4 @@ def start() -> None:
     threading.Thread(target=run_after_update, daemon=True, name="cleanup").start()
 
 
-__all__ = ["compact_database", "orphan_packages", "run_after_update", "start"]
+__all__ = ["compact_database", "drop_unused_onnx_models", "orphan_packages", "run_after_update", "start"]

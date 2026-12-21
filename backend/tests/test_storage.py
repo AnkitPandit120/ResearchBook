@@ -399,3 +399,22 @@ def test_usage_groups_retired_models_into_unknown(client):
     assert len(unknown) == 1 and rows[-1]["unknown"] is True
     assert unknown[0]["label"] == "Không rõ/Đã xóa" and unknown[0]["calls"] >= 2
     assert all("khai-tu" not in (r.get("model_id") or "") for r in rows)
+
+def test_models_are_listed_per_engine(client):
+    """Mô hình AI local: tổng đúng, kèm dung lượng từng bộ chạy trên máy đã có trên máy (Cài đặt → Bộ cài)."""
+    import shutil
+
+    from app.retrieval import onnx_models
+
+    d = onnx_models.model_dir(onnx_models.BY_ID["granite-97m-r2"])
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "model.onnx").write_bytes(b"x" * 300_000)
+    try:
+        info = client.get("/api/storage").json()
+        items = {i["id"]: i for i in info["models"]["items"]}
+        assert items["onnx-granite-97m-r2"]["label"] == "Granite 97M · Nhẹ"
+        assert items["onnx-granite-97m-r2"]["bytes"] == 300_000 <= info["models"]["models_bytes"]
+        cat = {c["key"]: c["bytes"] for c in info["categories"]}
+        assert cat["models"] >= 300_000
+    finally:
+        shutil.rmtree(d, ignore_errors=True)

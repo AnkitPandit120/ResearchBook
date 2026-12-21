@@ -14,6 +14,7 @@ import {
   EyeOff,
   Loader2,
   Lock,
+  PackagePlus,
   Repeat,
   Sparkles,
   Trash2,
@@ -30,8 +31,11 @@ import { Button, askConfirm, toast } from "../common/ui";
 export const EMBEDDING_SETTINGS_KEY = ["settings", "embedding"] as const;
 const STORAGE_KEY = ["settings", "embedding", "storage"] as const;
 
-/** Đổi key / bộ mặc định: tải lại Cài đặt, danh sách dữ liệu đã lưu và trạng thái đọc hiểu của các sổ tay. */
-function refreshEmbedding(qc: QueryClient) {
+/**
+ * Đổi key / bộ mặc định / cài hoặc gỡ bộ chạy trên máy: tải lại Cài đặt, danh sách dữ liệu đã lưu và trạng thái đọc
+ * hiểu của các sổ tay.
+ */
+export function refreshEmbedding(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: EMBEDDING_SETTINGS_KEY });
   void qc.invalidateQueries({
     predicate: (q) => q.queryKey[0] === "notebooks" && (q.queryKey[2] === "index-status" || q.queryKey[2] === "embeddings"),
@@ -122,7 +126,13 @@ function NewNotebookChoice({ data }: { data: EmbeddingSettings }) {
     : undefined;
 
   const rows: { id: string | null; label: string; meta: string; provider: string; disabled?: string | null }[] = [
-    { id: null, label: t("Bộ mặc định"), meta: `${defaultLabel}${data.default === "local" ? ` · ${t("miễn phí")}` : ""}`, provider: data.default?.split(":")[0] ?? "local" },
+    {
+      id: null,
+      label: t("Bộ mặc định"),
+      // Bộ chạy trên máy (E5 Small, hoặc BGE-M3 / Granite khi chưa cài E5): miễn phí.
+      meta: `${defaultLabel}${data.default === "local" || data.default?.startsWith("onnx:") ? ` · ${t("miễn phí")}` : ""}`,
+      provider: data.default?.split(":")[0] ?? "local",
+    },
     ...(data.local_available && data.default !== "local"
       ? [{ id: "local", label: data.local.label, meta: t("Miễn phí · tài liệu không rời khỏi máy"), provider: "local" }]
       : []),
@@ -196,10 +206,38 @@ function NewNotebookChoice({ data }: { data: EmbeddingSettings }) {
           );
         })}
       </div>
+      <NotInstalled items={data.choices.filter((c) => !c.available && c.addon && c.id !== current)} />
       {available.length === 0 && (
         <p className="mt-2 px-1 text-xs text-fg-3">{t("Thêm key của một hãng bên dưới để có thêm lựa chọn.")}</p>
       )}
     </section>
+  );
+}
+
+/**
+ * Bộ chạy trên máy chưa cài: hiện kèm dung lượng tải (lý do từ máy chủ) và lối tắt sang tab Bộ cài. Không bao giờ tự
+ * tải: chỉ cài khi người dùng bấm ở Bộ cài.
+ */
+function NotInstalled({ items }: { items: { id: string; label: string; provider: string; reason: string | null }[] }) {
+  const [, setParams] = useSearchParams();
+  const location = useLocation();
+  if (!items.length) return null;
+  return (
+    <div className="mt-2 overflow-hidden rounded-2xl border border-dashed border-line">
+      <p className="px-4 pt-2.5 text-[11px] font-medium uppercase tracking-wide text-fg-3 sm:px-5">{t("Chạy trên máy, chưa cài")}</p>
+      {items.map((c) => (
+        <div key={c.id} className="flex items-center gap-3 px-4 py-2 sm:px-5">
+          <ProviderLogo id={c.provider} label={c.label} size="sm" decorative />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] font-medium text-fg-2">{c.label}</span>
+            {c.reason && <span className="block text-[11px] leading-snug text-fg-3">{c.reason}</span>}
+          </span>
+          <Button size="sm" className="shrink-0" onClick={() => setParams({ tab: "addons" }, { replace: true, state: location.state })}>
+            <PackagePlus className="size-3.5" aria-hidden /> {t("Mở Bộ cài")}
+          </Button>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -295,6 +333,7 @@ function RerankChoice({ data }: { data: EmbeddingSettings }) {
           );
         })}
       </div>
+      <NotInstalled items={data.rerank_choices.filter((c) => !c.available && c.addon && c.id !== current)} />
       {available.length === 0 && (
         <p className="mt-2 px-1 text-xs text-fg-3">{t("Thêm key Voyage AI, Cohere hoặc Jina AI bên dưới để bật.")}</p>
       )}

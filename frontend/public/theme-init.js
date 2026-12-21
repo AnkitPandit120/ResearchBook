@@ -6,6 +6,6 @@
     var dark = t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     if (dark) document.documentElement.classList.add("dark");
     var f = localStorage.getItem("rb-font");
-    if (f === "vietnam" || f === "lora" || f === "system") document.documentElement.setAttribute("data-font", f);
+    if (f === "vietnam" || f === "lora" || f === "times" || f === "arial" || f === "system") document.documentElement.setAttribute("data-font", f);
   } catch (e) {}
 })();

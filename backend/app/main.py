@@ -66,9 +66,8 @@ async def lifespan(app: FastAPI):
     from .retrieval.embedding import embed_in_background
 
     embed_in_background()
-    from .retrieval import onnx_models
-
-    onnx_models.auto_download()
+    # Bộ chạy trên máy (E5 Small, BGE-M3, Granite, bộ xếp hạng lại) KHÔNG tự tải: chỉ cài khi người dùng bấm ở
+    # Cài đặt → Bộ cài (services/addons.py).
     # Đã bật "Mở từ điện thoại": mở cổng HTTPS cho điện thoại (services/remote_server.py).
     from .services import remote_server
 

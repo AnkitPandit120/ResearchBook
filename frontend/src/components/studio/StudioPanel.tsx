@@ -6,6 +6,7 @@ import {
   CalendarClock,
   ClipboardCheck,
   Download,
+  FileChartColumn,
   FileText,
   Headphones,
   HelpCircle,
@@ -18,6 +19,7 @@ import {
   Network,
   NotebookPen,
   Plus,
+  Presentation,
   RotateCcw,
   Sparkles,
   Square,
@@ -30,12 +32,13 @@ import {
 import { api } from "../../api/client";
 import { keys, useNotes, useSourceGate, useSources } from "../../api/hooks";
 import { EV_TEMPLATE_ON_SOURCE } from "../../lib/shortcuts";
-import type { Citation, Note, NoteKind, StudioOptions, StudioTaskKey } from "../../api/types";
+import type { Citation, Note, NoteExportFormat, NoteKind, StudioOptions, StudioTaskKey } from "../../api/types";
 import { N, fmtDate, t } from "../../i18n";
 import { ModelPicker } from "../ai/ModelPicker";
 import { useAISelection } from "../ai/useAISelection";
 import { AnswerMarkdown, CitationList } from "../chat/MessageView";
 import { InlineError } from "../common/Status";
+import { Popover } from "../common/Popover";
 import { Button, IconButton, PanelToggleButton, askConfirm, toast } from "../common/ui";
 import { SourceGateNotice } from "../sources/SourceGateNotice";
 import { MindMap } from "./MindMap";
@@ -43,30 +46,31 @@ import { QuizView } from "./Quiz";
 import { AudioDialog } from "./AudioDialog";
 import { AudioNoteView } from "./AudioNote";
 import { FlashcardsView } from "./Flashcards";
+import { PresentationView } from "./PresentationView";
 import { StudioTaskDialog, type StudioDialogKind } from "./StudioTaskDialog";
 import { TemplatesDialog } from "./TemplatesDialog";
 import { useStudioRun, type StudioRun } from "./useStudioRun";
 
 /**
- * Các ô tác vụ Studio (lưới 2 cột). Ô có `dialog` mở hộp thoại hỏi thêm (chủ đề, số câu...) trước khi chạy;
- * "Ôn tập & Câu hỏi" gộp Câu hỏi thường gặp + Hướng dẫn ôn tập.
+ * Các ô tác vụ Studio (lưới 2 cột, số ô chẵn; ô rộng "Mẫu prompt" luôn ở cuối). Mọi ô mở hộp thoại hỏi yêu cầu
+ * (chủ đề, số câu, nguồn dùng cho lần này...) trước khi chạy - không ô nào chạy ngay, tránh tốn token khi bấm nhầm.
+ * "Ôn tập & Câu hỏi" gộp Câu hỏi thường gặp + Hướng dẫn ôn tập. Mục lục chủ đề / Dòng thời gian đã bỏ ở 1.9.11
+ * (ghi chú cũ loại đó vẫn mở và hiện bình thường).
  */
 const ACTIONS: {
-  key: string;
+  dialog: StudioDialogKind | "audio";
   label: string;
   hint: string;
   icon: typeof FileText;
-  task?: StudioTaskKey;
-  dialog?: StudioDialogKind | "audio";
 }[] = [
-  { key: "summary", task: "summary", label: N("Tóm tắt nguồn"), hint: N("Ý chính của các nguồn"), icon: FileText },
-  { key: "review", dialog: "review", label: N("Ôn tập & Câu hỏi"), hint: N("FAQ / hướng dẫn ôn theo chủ đề"), icon: BookOpenCheck },
-  { key: "outline", task: "outline", label: N("Mục lục chủ đề"), hint: N("Nhóm nội dung theo chủ đề"), icon: ListTree },
-  { key: "timeline", task: "timeline", label: N("Dòng thời gian"), hint: N("Sự kiện theo trình tự"), icon: CalendarClock },
-  { key: "quiz", dialog: "quiz", label: N("Bài kiểm tra"), hint: N("Trắc nghiệm A-B-C-D, 5-50 câu"), icon: ClipboardCheck },
-  { key: "mindmap", dialog: "mindmap", label: N("Sơ đồ tư duy"), hint: N("Vẽ nhánh ý theo chủ đề"), icon: Network },
-  { key: "flashcards", dialog: "flashcards", label: N("Thẻ ghi nhớ"), hint: N("Hỏi - đáp lật thẻ, 5-50 thẻ"), icon: Layers },
-  { key: "audio", dialog: "audio", label: N("Tóm tắt âm thanh"), hint: N("Nghe như podcast, 2-10 phút"), icon: Headphones },
+  { dialog: "summary", label: N("Tóm tắt nguồn"), hint: N("Ý chính của các nguồn"), icon: FileText },
+  { dialog: "review", label: N("Ôn tập & Câu hỏi"), hint: N("FAQ / hướng dẫn ôn theo chủ đề"), icon: BookOpenCheck },
+  { dialog: "report", label: N("Báo cáo"), hint: N("Báo cáo chi tiết theo yêu cầu"), icon: FileChartColumn },
+  { dialog: "presentation", label: N("Bản trình bày"), hint: N("Slide PowerPoint theo yêu cầu"), icon: Presentation },
+  { dialog: "quiz", label: N("Bài kiểm tra"), hint: N("Trắc nghiệm A-B-C-D, 5-50 câu"), icon: ClipboardCheck },
+  { dialog: "mindmap", label: N("Sơ đồ tư duy"), hint: N("Vẽ nhánh ý theo chủ đề"), icon: Network },
+  { dialog: "flashcards", label: N("Thẻ ghi nhớ"), hint: N("Hỏi - đáp lật thẻ, 5-50 thẻ"), icon: Layers },
+  { dialog: "audio", label: N("Tóm tắt âm thanh"), hint: N("Nghe như podcast, 2-10 phút"), icon: Headphones },
 ];
 
 const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
@@ -80,24 +84,80 @@ const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   mindmap: Network,
   flashcards: Layers,
   audio: Headphones,
+  report: FileChartColumn,
+  presentation: Presentation,
   custom: Wand2,
 };
 
 const DATE_OPTS: Intl.DateTimeFormatOptions = { dateStyle: "short", timeStyle: "short" };
 
-/** Tải ghi chú về máy dạng .md (server ghép kèm danh sách nguồn trích dẫn). */
-export function downloadNote(id: string) {
+/** Tải ghi chú về máy (.md / .txt / .docx; Bản trình bày: .pptx). Máy chủ ghép kèm danh sách nguồn trích dẫn. */
+export function downloadNote(id: string, format: NoteExportFormat = "md") {
   const a = document.createElement("a");
-  a.href = api.noteExportUrl(id);
+  a.href = api.noteExportUrl(id, format);
   a.download = "";
   document.body.appendChild(a);
   a.click();
   a.remove();
 }
 
+/** Ghi chú mà ô nhập trong hộp thoại là "Yêu cầu" (dặn AI làm gì), không phải "Mô tả chủ đề". */
+const REQUEST_KINDS = new Set<NoteKind>(["summary", "report", "presentation", "flashcards", "audio"]);
+
+/** Dạng tải về của ghi chú văn bản (Bản trình bày chỉ tải .pptx; Bài kiểm tra không tải về - không lộ đáp án). */
+const TEXT_DOWNLOADS: { format: NoteExportFormat; label: string; hint: string }[] = [
+  { format: "md", label: "Markdown (.md)", hint: N("Giữ định dạng, mở bằng Obsidian, Notion, VS Code") },
+  { format: "txt", label: N("Văn bản thuần (.txt)"), hint: N("Chữ không định dạng, mở được ở mọi nơi") },
+  { format: "docx", label: "Word (.docx)", hint: N("Mở bằng Word, Google Docs, LibreOffice") },
+];
+
+function NoteDownload({ note }: { note: Note }) {
+  if (note.kind === "quiz") return null;
+  if (note.kind === "presentation") {
+    return (
+      <IconButton label={t("Tải về PowerPoint (.pptx)")} onClick={() => downloadNote(note.id, "pptx")}>
+        <Download className="size-4" />
+      </IconButton>
+    );
+  }
+  return (
+    <Popover
+      align="right"
+      side="bottom"
+      trigger={(open, toggle) => (
+        <IconButton label={t("Tải về")} onClick={toggle} aria-haspopup="menu" aria-expanded={open} className={open ? "bg-subtle text-fg" : ""}>
+          <Download className="size-4" />
+        </IconButton>
+      )}
+    >
+      {(close) => (
+        <div className="w-64">
+          <p className="px-2.5 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-fg-3">{t("Tải về dạng")}</p>
+          {TEXT_DOWNLOADS.map((d) => (
+            <button
+              key={d.format}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                downloadNote(note.id, d.format);
+              }}
+              className="flex w-full cursor-pointer flex-col items-start rounded-lg px-2.5 py-1.5 text-left transition hover:bg-subtle"
+            >
+              <span className="text-[13px] font-medium text-fg">{t(d.label)}</span>
+              <span className="text-[11px] leading-snug text-fg-3">{t(d.hint)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Popover>
+  );
+}
+
 /**
- * Cột Studio: tạo nội dung từ các nguồn đang bật (tóm tắt, ôn tập & câu hỏi, mục lục, dòng thời gian,
- * bài kiểm tra, sơ đồ tư duy) và quản lý ghi chú. Kết quả mỗi tác vụ được lưu thành một ghi chú.
+ * Cột Studio: tạo nội dung từ các nguồn đang bật - hoặc các nguồn chọn riêng cho lần chạy (tóm tắt, ôn tập & câu hỏi,
+ * báo cáo, bản trình bày, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ, tóm tắt âm thanh) và quản lý ghi chú. Kết quả mỗi
+ * tác vụ được lưu thành một ghi chú.
  * Ghi chú đang mở có nút "Mở rộng": cột Studio rộng ra phủ cả khung trò chuyện (expanded / onExpand).
  */
 export default function StudioPanel({
@@ -220,13 +280,13 @@ export default function StudioPanel({
           <SourceGateNotice gate={gate} onOpenSources={onOpenSources} sourcesOpen={sourcesOpen} />
 
           <div className="grid grid-cols-2 gap-1.5">
-            {ACTIONS.map(({ key, task, dialog: dlg, label, hint, icon: Icon }) => (
+            {ACTIONS.map(({ dialog: dlg, label, hint, icon: Icon }) => (
               <button
-                key={key}
+                key={dlg}
                 type="button"
                 disabled={studio.busy || !ai.model || !gate.ready}
                 title={gate.ready ? t(hint) : (gate.reason ?? undefined)}
-                onClick={() => (dlg ? setDialog(dlg) : task && runTask(task, t(label)))}
+                onClick={() => setDialog(dlg)}
                 className="group flex min-w-0 cursor-pointer flex-col items-start gap-1.5 rounded-xl border border-line/85 bg-raised/60 p-2.5 text-left transition hover:border-accent/55 hover:bg-accent-soft/35 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line/85 disabled:hover:bg-raised/60"
               >
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent-soft/85 text-accent-text transition group-hover:bg-accent group-hover:text-accent-fg">
@@ -456,9 +516,7 @@ function NoteEditor({
             </IconButton>
           </span>
         )}
-        <IconButton label={t("Tải về Markdown (.md)")} onClick={() => downloadNote(note.id)}>
-          <Download className="size-4" />
-        </IconButton>
+        <NoteDownload note={note} />
         <IconButton
           label={t("Xoá ghi chú")}
           onClick={async () => {
@@ -485,7 +543,14 @@ function NoteEditor({
         {!editing && (
           <p className="mb-3 text-[11px] text-fg-3">
             {t("Cập nhật {date}", { date: fmtDate(note.updated_at, DATE_OPTS) })}
-            {note.meta?.topic ? <> · {t("Chủ đề: {topic}", { topic: note.meta.topic })}</> : null}
+            {note.meta?.topic ? (
+              <>
+                {" · "}
+                {REQUEST_KINDS.has(note.kind)
+                  ? t("Yêu cầu: {topic}", { topic: note.meta.topic })
+                  : t("Chủ đề: {topic}", { topic: note.meta.topic })}
+              </>
+            ) : null}
           </p>
         )}
         {editing ? (
@@ -506,6 +571,15 @@ function NoteEditor({
               <FlashcardsView content={content} citations={note.citations} onCite={onCite} />
             ) : note.kind === "audio" ? (
               <AudioNoteView note={note} onCite={onCite} onChanged={onSaved} />
+            ) : note.kind === "presentation" ? (
+              <PresentationView
+                content={content}
+                title={note.title}
+                citations={note.citations}
+                onCite={onCite}
+                onDownload={() => downloadNote(note.id, "pptx")}
+                expanded={expanded}
+              />
             ) : (
               <AnswerMarkdown content={content} citations={note.citations} onCite={onCite} />
             )}
@@ -591,6 +665,18 @@ function runProgress(run: StudioRun): { pct: number | null; message: string } {
           : t("Đang soạn thẻ…"),
     };
   }
+  // Bản trình bày: đếm số slide đã soạn (tiêu đề "## " trong luồng chữ, không hiện nội dung).
+  if (run.task === "presentation" && run.options.count) {
+    const done = Math.min(run.options.count, run.quizDone);
+    const share = 100 - readShare;
+    return {
+      pct: readShare + Math.round((done / run.options.count) * share),
+      message: done
+        ? t("Đang soạn slide {done}/{total}…", { done, total: run.options.count })
+        : t("Đang soạn slide…"),
+    };
+  }
+  if (run.task === "report") return { pct: null, message: t("Đang viết báo cáo…") };
   return { pct: null, message: run.task === "mindmap" ? t("Đang vẽ sơ đồ…") : t("Đang viết kết quả…") };
 }
 

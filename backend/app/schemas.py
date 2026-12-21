@@ -163,6 +163,13 @@ class AddonStatus(BaseModel):
     error: str | None = None
     switch_from: str | None = None  # đang cài bộ thay thế này (cài bộ này = chuyển sang, bộ kia được gỡ)
     hint: str | None = None         # gợi ý theo tài liệu của người dùng (vd. có tài liệu tiếng Nhật)
+    kind: str = "embed"             # embed: bộ đọc hiểu | rerank: bộ xếp hạng lại
+    group: str | None = None        # các mục chung một thẻ, chọn một (E5 Small: Cơ bản / Nâng cao)
+    group_title: str | None = None
+    group_summary: str | None = None
+    option: str | None = None       # tên ngắn của mục trong thẻ chung ("Cơ bản")
+    used_by: list[str] = []         # tên các sổ tay đang dùng bộ này (hỏi lại trước khi gỡ)
+    rerank_on: bool = False         # đang là bộ xếp hạng lại được bật
 
 
 class AddonAction(BaseModel):
@@ -254,9 +261,16 @@ class StorageDatabase(BaseModel):
     content_bytes: int      # = file - chỗ trống - vector
 
 
+class StorageModelItem(BaseModel):
+    id: str                 # mã mục ở Cài đặt → Bộ cài
+    label: str
+    bytes: int
+
+
 class StorageModels(BaseModel):
     models_bytes: int
     libraries_bytes: int
+    items: list[StorageModelItem] = []   # dung lượng từng bộ chạy trên máy đã cài
 
 
 class StorageDisk(BaseModel):
@@ -691,6 +705,7 @@ class EmbeddingOption(BaseModel):
     available: bool
     reason: str | None = None        # vì sao chưa dùng được (thiếu key, hãng đang tắt...)
     needs_key: bool = False          # chưa có API key của hãng (gợi ý thêm key trong Cài đặt)
+    addon: str | None = None         # bộ chạy trên máy CHƯA CÀI: mã mục ở Cài đặt → Bộ cài (không bao giờ tự tải)
     hint: str | None = None          # gợi ý theo tài liệu (vd. có tài liệu tiếng Nhật: nên dùng bộ đa ngôn ngữ)
     selected: bool = False
     is_default: bool = False
@@ -734,6 +749,7 @@ class EmbeddingChoiceOut(BaseModel):
     price_per_m: float | None = None
     available: bool
     reason: str | None = None
+    addon: str | None = None         # bộ chạy trên máy chưa cài: mã mục ở Cài đặt → Bộ cài
 
 
 class RerankChoiceOut(BaseModel):
@@ -744,11 +760,12 @@ class RerankChoiceOut(BaseModel):
     note: str = ""
     available: bool
     reason: str | None = None
+    addon: str | None = None         # bộ chạy trên máy chưa cài: mã mục ở Cài đặt → Bộ cài
 
 
 class EmbeddingSettingsOut(BaseModel):
     local: EmbeddingModelOut
-    local_available: bool            # máy đã cài thành phần chạy bộ đọc hiểu tại chỗ
+    local_available: bool            # máy đã cài E5 Small (Cài đặt → Bộ cài)
     default: str | None = None       # bộ mặc định cho sổ tay chưa tự chọn (EMBEDDING_PROVIDER)
     new_notebooks: str | None = None  # bộ gán sẵn cho sổ tay MỚI tạo (None = bộ mặc định)
     choices: list[EmbeddingChoiceOut] = []
@@ -1013,7 +1030,10 @@ class ContextEstimate(BaseModel):
 
 # ------------------------------------------------------------------ ghi chú
 
-NOTE_KINDS = "^(manual|chat|summary|faq|outline|timeline|briefing|study_guide)$"
+# Loại ghi chú tạo được qua API (nội dung chỉ là Markdown). Không có "audio" (cần tệp MP3 + meta của Studio) và "custom"
+# (cần mẫu prompt); "chat" giữ cho tương thích.
+NOTE_KINDS = ("^(manual|chat|summary|faq|outline|timeline|briefing|study_guide|quiz|mindmap|flashcards|report"
+              "|presentation)$")
 
 
 class Note(BaseModel):

@@ -292,7 +292,7 @@ function UsageQuotaSection({ onNavigate }: { onNavigate: () => void }) {
 }
 
 /**
- * "Font chữ": thu gọn thành một dòng (hiện font đang dùng), bấm để mở 4 lựa chọn. Mỗi lựa chọn hiện
+ * "Font chữ": thu gọn thành một dòng (hiện font đang dùng), bấm để mở 6 lựa chọn. Mỗi lựa chọn hiện
  * mẫu chữ có dấu tiếng Việt bằng chính font đó để dễ so sánh.
  */
 function FontSection() {

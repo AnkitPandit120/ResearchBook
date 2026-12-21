@@ -9,6 +9,7 @@ import { InlineError } from "../common/Status";
 import { Button, Dialog, IconButton, askConfirm, toast } from "../common/ui";
 import { Field, INPUT_CLASS } from "../notebook/PasswordInput";
 import { OutputLangNote, useStudioLang } from "./OutputLang";
+import { SourcePickField, useSourcePick } from "./SourcePicker";
 
 const TEMPLATES_KEY = ["prompt-templates"] as const;
 const NAME_MAX = 120;
@@ -37,6 +38,8 @@ export function TemplatesDialog({
   const qc = useQueryClient();
   const templates = useQuery({ queryKey: TEMPLATES_KEY, queryFn: api.listPromptTemplates });
   const lang = useStudioLang(notebookId);
+  // Chạy trên một nguồn (menu ⋮ của nguồn): mặc định chỉ nguồn đó và luôn gửi kèm mã nguồn (nguồn có thể đang tắt).
+  const pick = useSourcePick(notebookId, source?.id ?? null);
   const [selected, setSelected] = useState<string | null>(null);
   const [topic, setTopic] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -86,11 +89,11 @@ export function TemplatesDialog({
   };
 
   const run = () => {
-    if (!current) return;
+    if (!current || pick.problem || pick.loading) return;
     onRun("custom", current.name, {
       template_id: current.id,
       topic: topic.trim() || null,
-      source_ids: source ? [source.id] : null,
+      source_ids: pick.payload,
     });
     onClose();
   };
@@ -169,7 +172,7 @@ export function TemplatesDialog({
           <Button variant="ghost" onClick={onClose}>
             {t("Đóng")}
           </Button>
-          <Button variant="primary" onClick={run} disabled={!current}>
+          <Button variant="primary" onClick={run} disabled={!current || !!pick.problem || pick.loading}>
             <Play className="size-3.5" /> {t("Chạy mẫu")}
           </Button>
         </>
@@ -251,6 +254,7 @@ export function TemplatesDialog({
             <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-fg-2">
               {current.prompt}
             </pre>
+            <SourcePickField notebookId={notebookId} pick={pick} />
             <Field label={t("Tập trung vào")} htmlFor="tpl-topic" optional>
               <input
                 id="tpl-topic"

@@ -126,6 +126,14 @@ export function StoragePanel() {
   );
 }
 
+/** Dòng của "Mô hình AI local": mỗi bộ chạy trên máy đã có một dòng; phần lẻ còn lại (>= 1 MB) gộp dòng "Khác". */
+function modelRows(models: StorageInfo["models"]): { id: string; label: string; bytes: number }[] {
+  const items = models.items ?? [];
+  if (!items.length) return [{ id: "models", label: t("Mô hình đọc hiểu"), bytes: models.models_bytes }];
+  const rest = models.models_bytes - items.reduce((sum, m) => sum + m.bytes, 0);
+  return rest >= 1024 * 1024 ? [...items, { id: "rest", label: t("Khác"), bytes: rest }] : items;
+}
+
 function Options({ data }: { data: StorageInfo }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState<"keep" | "compact" | null>(null);
@@ -364,10 +372,13 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
         <div>
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Mô hình AI local")}</h3>
           <ul className="divide-y divide-line rounded-xl border border-line text-sm">
-            <li className="flex items-center gap-2 px-3.5 py-2.5">
-              <span className="min-w-0 flex-1 text-fg-2">{t("Mô hình đọc hiểu")}</span>
-              <span className="tabular-nums text-fg">{fmtBytes(data.models.models_bytes)}</span>
-            </li>
+            {/* Từng bộ chạy trên máy đã có (E5 Small, BGE-M3, Granite, bộ xếp hạng lại); phần lẻ còn lại gộp một dòng. */}
+            {modelRows(data.models).map((m) => (
+              <li key={m.id} className="flex items-center gap-2 px-3.5 py-2.5">
+                <span className="min-w-0 flex-1 truncate text-fg-2">{m.label}</span>
+                <span className="tabular-nums text-fg">{fmtBytes(m.bytes)}</span>
+              </li>
+            ))}
             <li className="flex items-center gap-2 px-3.5 py-2.5">
               <span className="min-w-0 flex-1 text-fg-2">{t("Thư viện chạy mô hình")}</span>
               <span className="tabular-nums text-fg">{fmtBytes(data.models.libraries_bytes)}</span>

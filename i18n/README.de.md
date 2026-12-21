@@ -37,7 +37,7 @@
 - ✅ **Anklickbare Quellenangaben** - jede Aussage bekommt ein `[1]`; ein Klick öffnet genau die Textstelle und Seite.
 - ✅ **Deine eigene KI** - Gemini (kostenlose Stufe), OpenAI, Claude, DeepSeek, Grok, Mistral, Qwen und über 10 weitere, dazu jedes OpenAI- / Anthropic-kompatible Gateway. Tägliche und monatliche Ausgabenlimits inklusive.
 - ✅ **Echte Dokumente** - PDF (auch gescannt, per OCR), Word, PowerPoint, Excel, EPUB, OpenDocument (ODT/ODS/ODP), HTML, Bilder, Markdown, eingefügter Text, Webseiten, YouTube-Videos, Audio- und Videodateien.
-- ✅ **Studio** - Zusammenfassungen, FAQs, Themenübersichten, Zeitleisten, Lernhilfen, Quizze, Mindmaps, Lernkarten, Audio-Zusammenfassungen und deine eigenen Prompt-Vorlagen.
+- ✅ **Studio** - Zusammenfassungen, FAQs, Lernhilfen, ausführliche Berichte, PowerPoint-Präsentationen, Quizze, Mindmaps, Lernkarten, Audio-Zusammenfassungen und deine eigenen Prompt-Vorlagen.
 - ✅ **MCP-Server** - Claude Code, Codex, Antigravity, Cursor und VS Code können deine Notebooks durchsuchen und zitieren.
 
 ---
@@ -102,13 +102,19 @@ Klicke in der Antwort auf `[1]`, `[2]`, um die Originalstellen zu lesen. Die Obe
 
 - Die passenden Stellen werden gefunden, bevor irgendetwas an die KI geht: Die Stichwortsuche (BM25) kommt mit Akzenten, Tippfehlern, Plural und Abkürzungen auf Englisch, Französisch, Spanisch, Deutsch, Chinesisch und Vietnamesisch zurecht.
 - Die semantische Suche findet die richtige Stelle, auch wenn andere Wörter verwendet werden. Kostenlos und offline mit der lokalen Verständnis-Engine: [Basis](https://www.npmjs.com/package/researchbook-e5-vien) (Englisch, Vietnamesisch, Französisch) oder [Erweitert](https://www.npmjs.com/package/researchbook-e5-multi) (zusätzlich Chinesisch, Spanisch, Deutsch, Japanisch, Koreanisch, Russisch…; empfohlen für chinesische, spanische oder deutsche Dokumente), oder mit Embeddings von Gemini, OpenAI, Voyage AI, Cohere oder Jina AI.
-- Weitere lokale Modelle: BGE-M3 (beste Qualität, über 100 Sprachen) und Granite 97M (leicht), dazu optional ein lokales Reranking (BGE Reranker v2 M3).
+- Weitere lokale Modelle: BGE-M3 (beste Qualität, über 100 Sprachen) und Granite 97M (leicht), dazu optional ein lokales Reranking (BGE Reranker v2 M3). Jedes davon ist ein eigenes Add-on unter **Einstellungen → Add-ons**: Heruntergeladen wird erst, wenn du es installierst, und du kannst jedes wieder entfernen, um Speicherplatz freizugeben.
 - Kleine Notebooks werden vollständig gesendet; bei großen wird automatisch auf die Suche umgeschaltet.
 - **Alle Notebooks durchsuchen** auf einmal oder **die KI über alle Notebooks fragen**: Sie plant ein paar Suchen und schreibt daraus eine einzige Antwort mit Quellenangaben (passwortgeschützte Notebooks werden übersprungen).
 
 ### 🎓 Studio
 
-Mach aus deinen Quellen Zusammenfassungen, FAQs, Themenübersichten, Zeitleisten, Lernhilfen, Quizze, Mindmaps, Lernkarten und Audio-Zusammenfassungen (im Podcast-Stil, mit zwei Sprechern oder einer Erzählstimme). **Prompt-Vorlagen**: Wähle eine fertige Vorlage (Analyse wissenschaftlicher Artikel, Argumentation kritisch prüfen, Begriffe und Konzepte…) oder schreib deine eigene, führe sie für eine einzelne Quelle aus oder lass sie automatisch für jede neue Quelle laufen. Jedes Ergebnis wird als Notiz gespeichert und lässt sich als Markdown exportieren.
+Mach aus deinen Quellen Zusammenfassungen, FAQs, Lernhilfen, Quizze, Mindmaps, Lernkarten und Audio-Zusammenfassungen (im Podcast-Stil, mit zwei Sprechern oder einer Erzählstimme), außerdem:
+
+- **Bericht** - ein ausführlicher Bericht mit ordentlichem Titel, Abschnitten und Quellenangaben, geschrieben nach deinen Anweisungen.
+- **Präsentation** - Folien nach deinen Anweisungen, in der App als Vorschau angezeigt und als PowerPoint-Datei `.pptx` heruntergeladen (mit Sprechernotizen und einer Quellenfolie).
+- **Prompt-Vorlagen** - Wähle eine fertige Vorlage (Analyse wissenschaftlicher Artikel, Argumentation kritisch prüfen, Begriffe und Konzepte…) oder schreib deine eigene, führe sie für eine einzelne Quelle aus oder lass sie automatisch für jede neue Quelle laufen.
+
+Jede Aufgabe fragt dich zuerst nach deinen Anweisungen und lässt dich Quellen nur für diese Erstellung abwählen, damit die KI nur liest, was du brauchst (und weniger Tokens verbraucht). Ergebnisse werden als Notizen gespeichert und lassen sich als `.md`, `.txt` oder `.docx` herunterladen.
 
 ### 🎬 YouTube, Audio und Video
 
@@ -120,7 +126,7 @@ Du bezahlst die Anbieter direkt für das, was du nutzt. Tägliche und monatliche
 
 ### 🗂️ Organisieren und schützen
 
-Notebooks anheften, Symbole und Beschreibungen, Quellenordner, Quellen aktivieren / deaktivieren, passwortgeschützte Notebooks, Notebooks als `.zip` exportieren / importieren, Backups mit einem Klick (automatisch vor jedem Update), helles / dunkles Design, Tastenkürzel (`?`). Öffne deine Notebooks vom Smartphone im selben WLAN (verschlüsselt, passwortgeschützt).
+Notebooks anheften, Symbole und Beschreibungen, Quellenordner, Quellen aktivieren / deaktivieren, passwortgeschützte Notebooks, Notebooks als `.zip` exportieren / importieren, Backups mit einem Klick (automatisch vor jedem Update), helles / dunkles Design, sechs Schriftarten (darunter Times New Roman und Arial), Tastenkürzel (`?`). Öffne deine Notebooks vom Smartphone im selben WLAN (verschlüsselt, passwortgeschützt).
 
 ---
 
@@ -163,7 +169,7 @@ Unter Windows verwendest du `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`.
 | `delete_notebook`, `delete_source`, `delete_note` | Löschen, erst nach einer Vorschau und einem zweiten Aufruf mit der ID und `confirm=true` | Kostenlos |
 | `ask_notebook` | Die eigene KI von ResearchBook antwortet mit Quellenangaben; setzt eine Unterhaltung fort oder beginnt eine neue | **Kostenpflichtig** |
 | `ask_all_notebooks` | Eine Antwort mit Quellenangaben aus allen Notebooks auf einmal | **Kostenpflichtig** |
-| `create_studio_note` | Studio-Zusammenfassungen, FAQs, Übersichten, Zeitleisten, Quizze, Mindmaps, Lernkarten oder eigene Prompt-Vorlagen, für alle oder ausgewählte Quellen | **Kostenpflichtig** |
+| `create_studio_note` | Studio-Zusammenfassungen, FAQs, Quizze, Mindmaps, Lernkarten, Berichte, Präsentationen oder eigene Prompt-Vorlagen, für alle oder ausgewählte Quellen | **Kostenpflichtig** |
 | `task_status`, `cancel_task` | Mit `background=true` gestartete Arbeit verfolgen oder stoppen | Kostenlos |
 
 \* Gescannte PDFs und Bilder nutzen deinen KI-Schlüssel für die OCR. Kostenpflichtige Werkzeuge halten deine Ausgabenlimits ein und stoppen, wenn der Assistent abbricht. Lange Antworten und Studio können `background=true` nutzen, damit der Assistent nicht in eine Zeitüberschreitung läuft.
@@ -220,7 +226,7 @@ docker run -d --name researchbook --restart unless-stopped \
 - API-Schlüssel werden nie wieder vollständig angezeigt; ein gespeicherter Schlüssel für ein eigenes Gateway wird nur an die Adresse gesendet, für die er gespeichert wurde.
 - Notebook-Passwörter schützen den Zugriff in der App, verschlüsseln aber keine Dateien. Backups enthalten auch geschützte Notebooks, also bewahre sie sorgfältig auf.
 - Die App lauscht nur auf `127.0.0.1`. Webseiten als Quellen müssen öffentliche Internetadressen sein, sofern sie nicht in `URL_ALLOW_HOSTS` erlaubt sind.
-- Kein Konto, keine Werbung, keine Telemetrie. Außer mit deinem KI-Anbieter verbindet sich ResearchBook nur mit dem Internet, um beim ersten Start Python herunterzuladen, nach Updates zu suchen, Add-ons und lokale Modelle herunterzuladen und Webseiten sowie YouTube-Untertitel abzurufen, die du hinzufügst. Audio- und Videodateien, die du hinzufügst, werden zur Transkription an Gemini hochgeladen.
+- Kein Konto, keine Werbung, keine Telemetrie. Außer mit deinem KI-Anbieter verbindet sich ResearchBook nur mit dem Internet, um beim ersten Start Python herunterzuladen, nach Updates zu suchen, die Add-ons und lokalen Modelle herunterzuladen, die du installierst, und Webseiten sowie YouTube-Untertitel abzurufen, die du hinzufügst. Audio- und Videodateien, die du hinzufügst, werden zur Transkription an Gemini hochgeladen.
 
 ---
 

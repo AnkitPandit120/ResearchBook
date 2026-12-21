@@ -1,5 +1,6 @@
-"""Cài đặt → Bộ cài (services/addons.py): hai bộ đọc hiểu chạy trên máy (Việt–Anh–Pháp / Đa ngôn ngữ) dùng chung thư viện,
-chỉ giữ một; cài nền; gỡ (hẹn gỡ khi thư viện đang được dùng); gợi ý theo tài liệu.
+"""Cài đặt → Bộ cài (services/addons.py): ba bộ đọc hiểu chạy trên máy cài riêng - E5 Small (một thẻ, hai bản
+Cơ bản / Nâng cao, chỉ giữ một), BGE-M3, Granite - và bộ xếp hạng lại; dùng chung thư viện; cài nền; gỡ (hẹn gỡ khi thư
+viện đang được dùng; hỏi lại khi sổ tay đang dùng); gợi ý theo tài liệu.
 
 KHÔNG cài / gỡ / xoá thật: thay hàm gọi pip, hàm tải mô hình và thư mục mô hình bằng bản giả.
 """
@@ -11,10 +12,12 @@ import time
 import pytest
 from test_retrieval import insert_source
 
+from app.config import settings
 from app.db import connect
 from app.services import addons
 
 VIEN, MULTI = "local-embed", "local-embed-multi"
+BGE, GRANITE, RERANK = "onnx-bge-m3", "onnx-granite-97m-r2", "onnx-bge-reranker-v2-m3"
 
 
 def _wait(pred, timeout=3.0):
@@ -73,16 +76,29 @@ def _status(client):
     return {a["id"]: a for a in client.get("/api/addons").json()}
 
 
-def test_two_reading_addons_with_sizes(client, fake):
+def test_three_engines_and_reranker_with_sizes(client, fake):
     st = _status(client)
-    assert list(st) == [VIEN, MULTI]
+    assert list(st) == [VIEN, MULTI, BGE, GRANITE, RERANK]
+    # E5 Small: một thẻ, hai bản chọn một.
+    assert st[VIEN]["group"] == st[MULTI]["group"] == "e5" and st[VIEN]["group_title"] == "E5 Small"
+    assert (st[VIEN]["option"], st[MULTI]["option"]) == ("Cơ bản", "Nâng cao") and st[VIEN]["group_summary"]
+    assert all(st[a]["group"] is None for a in (BGE, GRANITE, RERANK))
+    assert [st[a]["kind"] for a in st] == ["embed"] * 4 + ["rerank"]
+    assert st[BGE]["title"] == "BGE-M3 · Tốt nhất" and "100 ngôn ngữ" in st[BGE]["summary"]
     assert st[VIEN]["download_mb"] < st[MULTI]["download_mb"] and st[VIEN]["disk_mb"] < st[MULTI]["disk_mb"]
+    assert st[GRANITE]["download_mb"] < st[VIEN]["download_mb"] * 3 < st[BGE]["download_mb"]
     assert not st[VIEN]["installed"] and st[VIEN]["switch_from"] is None and st[VIEN]["busy"] is None
+    # Chưa có thư viện: dung lượng tải gồm cả thư viện dùng chung; có rồi thì chỉ còn mô hình.
+    with_libs = st[BGE]["download_mb"]
+    fake["libs"] = True
+    st = _status(client)
+    assert st[BGE]["download_mb"] == with_libs - addons.LIBS_DOWNLOAD_MB
+    assert st[BGE]["download_mb"] == addons.download_mb(BGE) and addons.download_mb("khong-co") == 0
 
 
 def test_install_then_switch_keeps_only_one(client, fake):
     r = client.post(f"/api/addons/{VIEN}/install")
-    assert r.status_code == 202 and r.json()["message"].startswith("Đang cài Bộ đọc hiểu chạy trên máy · Cơ bản")
+    assert r.status_code == 202 and r.json()["message"].startswith("Đang cài E5 Small · Cơ bản")
     assert _wait(lambda: addons.status(addons.find(VIEN))["installed"])
     assert fake["pip"][0][:2] == ["install", "--no-deps"]
     st = _status(client)
@@ -202,6 +218,92 @@ def test_switch_from_old_vien_rereads_french_too(client, fake, monkeypatch):
     client.post(f"/api/addons/{MULTI}/install")
     assert _wait(lambda: not addons._jobs.get(MULTI, {}).get("running") and seen)
     assert seen == [(MULTI, {"exact_gen": 1})]
+
+
+def test_engines_install_separately_and_share_libraries(client, fake):
+    """BGE-M3 cài thêm cạnh E5 (không thay thế nhau, thư viện chỉ cài một lần); gỡ một bộ thì thư viện ở lại cho bộ
+    còn lại, gỡ bộ cuối cùng thì gỡ luôn thư viện."""
+    client.post(f"/api/addons/{VIEN}/install")
+    assert _wait(lambda: VIEN in fake["data"] and not addons._jobs[VIEN].get("running"))
+    client.post(f"/api/addons/{BGE}/install")
+    assert _wait(lambda: BGE in fake["data"] and not addons._jobs[BGE].get("running"))
+    assert len(fake["pip"]) == 1 and fake["data"] == {VIEN, BGE}
+    st = _status(client)
+    assert st[VIEN]["installed"] and st[BGE]["installed"] and st[BGE]["switch_from"] is None
+    client.post(f"/api/addons/{BGE}/uninstall")
+    assert _wait(lambda: BGE not in fake["data"] and not addons._jobs[BGE].get("running"))
+    assert fake["libs"] and not any(p[0] == "uninstall" for p in fake["pip"])
+    client.post(f"/api/addons/{VIEN}/uninstall")
+    assert _wait(lambda: not fake["libs"])
+    assert ["uninstall", "onnxruntime"] in fake["pip"]
+
+
+def test_used_by_lists_notebooks_and_reranker(client, fake, monkeypatch):
+    """Gỡ bộ đang có sổ tay dùng: giao diện hỏi lại kèm tên sổ tay; bộ xếp hạng lại đang bật cũng được báo."""
+    from app.retrieval import onnx_models
+
+    monkeypatch.setattr(settings, "embedding_provider", "auto")
+    monkeypatch.setattr(onnx_models, "packages_available", lambda: True)
+    monkeypatch.setattr(onnx_models, "downloaded", lambda m: m.id in ("granite-97m-r2", "bge-reranker-v2-m3"))
+    monkeypatch.setattr("app.retrieval.embedding.embed_pending", lambda *a, **kw: 0)   # không đọc nguồn thật ở nền
+    fake["libs"] = True
+    fake["data"] |= {GRANITE, RERANK}
+    nid = client.post("/api/notebooks", json={"title": "Luận văn"}).json()["id"]
+    try:
+        assert client.put(f"/api/notebooks/{nid}/embedding", json={"embedding": "onnx:granite-97m-r2"}).status_code == 200
+        assert client.put("/api/settings/embedding/rerank", json={"rerank": "onnx:bge-reranker-v2-m3"}).json()["ok"]
+        st = _status(client)
+        assert "Luận văn" in st[GRANITE]["used_by"] and st[BGE]["used_by"] == []
+        assert st[RERANK]["rerank_on"] and not st[GRANITE]["rerank_on"]
+    finally:
+        client.put("/api/settings/embedding/rerank", json={"rerank": None})
+        client.delete(f"/api/notebooks/{nid}")
+
+
+def test_onnx_download_reports_progress_and_errors(monkeypatch, tmp_path):
+    """Tải mô hình ONNX khi cài: báo tiến độ; lỗi mạng / ổ đĩa đầy thành câu dễ hiểu."""
+    from app.retrieval import onnx_models
+
+    addon = addons.find(GRANITE)
+    m = onnx_models.BY_ID["granite-97m-r2"]
+    steps: list = []
+
+    def ensure(model, transport=None):
+        onnx_models._set(model.id, downloaded=model.size // 2)
+        time.sleep(0.7)
+        return True
+
+    monkeypatch.setattr(onnx_models, "ensure", ensure)
+    addons._fetch_data(addon, lambda step, progress, **kw: steps.append((step, progress, kw)))
+    assert steps and steps[-1][0].startswith("Đang tải mô hình") and 0.4 < steps[-1][1] < 0.6
+    assert steps[-1][2]["total"] == m.size // addons.MB
+
+    monkeypatch.setattr(onnx_models, "ensure", lambda model, transport=None: onnx_models._set(
+        model.id, phase="error", no_space=True) or False)
+    with pytest.raises(addons.AddonError, match="không đủ chỗ trống"):
+        addons._fetch_data(addon, lambda *a, **kw: None)
+    monkeypatch.setattr(onnx_models, "ensure", lambda model, transport=None: onnx_models._set(
+        model.id, phase="error", no_space=False) or False)
+    with pytest.raises(addons.AddonError, match="kết nối mạng"):
+        addons._fetch_data(addon, lambda *a, **kw: None)
+    onnx_models.forget(m)
+
+
+def test_onnx_model_dir_is_removed_on_uninstall(monkeypatch, tmp_path):
+    """Gỡ bộ ONNX: xoá thư mục mô hình (lấy lại chỗ), bỏ phiên chạy trong bộ nhớ."""
+    from app.retrieval import onnx_models
+
+    monkeypatch.setenv("ONNX_MODELS_DIR", str(tmp_path))
+    addon = addons.find(BGE)
+    m = onnx_models.BY_ID["bge-m3"]
+    d = onnx_models.model_dir(m)
+    d.mkdir(parents=True)
+    (d / "model.onnx").write_bytes(b"x" * 10)
+    assert addons._data_dirs(addon) == [d]
+    onnx_models._runtime[m.id] = ("session", "tok", ())
+    monkeypatch.setattr(addons, "_removable", lambda a: [])
+    addons._remove(addon)
+    assert not d.exists() and m.id not in onnx_models._runtime
 
 
 def test_unknown_addon(client, fake):

@@ -37,7 +37,7 @@
 - ✅ **Citas en las que puedes hacer clic** - cada idea lleva un `[1]`; haz clic para abrir el pasaje y la página exactos.
 - ✅ **Usa tu propia IA** - Gemini (nivel gratuito), OpenAI, Claude, DeepSeek, Grok, Mistral, Qwen y más de 10 otros, además de cualquier pasarela compatible con OpenAI / Anthropic. Incluye límites de gasto diarios y mensuales.
 - ✅ **Documentos reales** - PDF (también escaneados, con OCR), Word, PowerPoint, Excel, EPUB, OpenDocument (ODT/ODS/ODP), HTML, imágenes, Markdown, texto pegado, páginas web, vídeos de YouTube y archivos de audio y vídeo.
-- ✅ **Studio** - resúmenes, preguntas frecuentes, índices temáticos, cronologías, guías de repaso, cuestionarios, mapas mentales, tarjetas de estudio, resúmenes en audio y tus propias plantillas de prompt.
+- ✅ **Studio** - resúmenes, preguntas frecuentes, guías de repaso, informes detallados, presentaciones de PowerPoint, cuestionarios, mapas mentales, tarjetas de estudio, resúmenes en audio y tus propias plantillas de prompt.
 - ✅ **Servidor MCP** - Claude Code, Codex, Antigravity, Cursor y VS Code pueden buscar en tus cuadernos y citarlos.
 
 ---
@@ -102,13 +102,19 @@ Haz clic en `[1]`, `[2]` en la respuesta para leer los pasajes originales. La in
 
 - Los pasajes se localizan antes de enviar nada a la IA: la búsqueda por palabras clave (BM25) gestiona tildes, erratas, plurales y abreviaturas en inglés, francés, español, alemán, chino y vietnamita.
 - La búsqueda semántica encuentra el pasaje correcto aunque las palabras no coincidan. Úsala gratis y sin conexión con el lector local: [Básico](https://www.npmjs.com/package/researchbook-e5-vien) (inglés, vietnamita, francés) o [Avanzado](https://www.npmjs.com/package/researchbook-e5-multi) (añade chino, español, alemán, japonés, coreano, ruso…; recomendado para documentos en chino, español o alemán), o usa embeddings de Gemini, OpenAI, Voyage AI, Cohere o Jina AI.
-- Más modelos locales: BGE-M3 (la mejor calidad, más de 100 idiomas) y Granite 97M (ligero), además de un reordenador local opcional (BGE Reranker v2 M3).
+- Más modelos locales: BGE-M3 (la mejor calidad, más de 100 idiomas) y Granite 97M (ligero), además de un reordenador local opcional (BGE Reranker v2 M3). Cada uno es un complemento independiente en **Ajustes → Complementos**: no se descarga nada hasta que lo instalas, y puedes quitar cualquiera para liberar espacio en disco.
 - Los cuadernos pequeños se envían completos; los grandes pasan automáticamente a la búsqueda.
 - **Buscar en todos los cuadernos** a la vez, o **Preguntar a la IA en todos los cuadernos**: planifica varias búsquedas y redacta una única respuesta con citas a partir de todos ellos (los cuadernos protegidos con contraseña se omiten).
 
 ### 🎓 Studio
 
-Convierte tus fuentes en resúmenes, preguntas frecuentes, índices temáticos, cronologías, guías de repaso, cuestionarios, mapas mentales, tarjetas de estudio y resúmenes en audio (estilo pódcast, con dos presentadores o un narrador). **Plantillas de prompt**: elige una predefinida (análisis de artículo científico, crítica de la argumentación, términos y conceptos…) o escribe la tuya, ejecútala sobre una sola fuente o deja que se ejecute automáticamente con cada fuente nueva. Cada resultado se guarda como nota y se puede exportar a Markdown.
+Convierte tus fuentes en resúmenes, preguntas frecuentes, guías de repaso, cuestionarios, mapas mentales, tarjetas de estudio y resúmenes en audio (estilo pódcast, con dos presentadores o un narrador), y además:
+
+- **Informe** - un informe detallado con un título como es debido, secciones y citas, redactado según tus indicaciones.
+- **Presentación** - diapositivas hechas según tus indicaciones, con vista previa en la aplicación y descarga como archivo de PowerPoint `.pptx` (incluye notas del orador y una diapositiva de fuentes).
+- **Plantillas de prompt** - elige una predefinida (análisis de artículo científico, crítica de la argumentación, términos y conceptos…) o escribe la tuya, ejecútala sobre una sola fuente o deja que se ejecute automáticamente con cada fuente nueva.
+
+Cada tarea te pide primero tus indicaciones y te deja desmarcar fuentes solo para esa generación, para que la IA lea únicamente lo que necesitas (y gaste menos tokens). Los resultados se guardan como notas y se descargan en `.md`, `.txt` o `.docx`.
 
 ### 🎬 YouTube, audio y vídeo
 
@@ -120,7 +126,7 @@ Pagas directamente a los proveedores por lo que usas. Límites diarios y mensual
 
 ### 🗂️ Organiza y protege
 
-Fija cuadernos, iconos y descripciones, carpetas de fuentes, activa / desactiva fuentes, cuadernos protegidos con contraseña, exporta / importa cuadernos como `.zip`, copias de seguridad con un clic (automáticas antes de cada actualización), tema claro / oscuro y atajos de teclado (`?`). Abre tus cuadernos desde el móvil en la misma red Wi-Fi (cifrado y protegido con contraseña).
+Fija cuadernos, iconos y descripciones, carpetas de fuentes, activa / desactiva fuentes, cuadernos protegidos con contraseña, exporta / importa cuadernos como `.zip`, copias de seguridad con un clic (automáticas antes de cada actualización), tema claro / oscuro, seis tipos de letra (entre ellos Times New Roman y Arial) y atajos de teclado (`?`). Abre tus cuadernos desde el móvil en la misma red Wi-Fi (cifrado y protegido con contraseña).
 
 ---
 
@@ -163,7 +169,7 @@ En Windows usa `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`. Para Codex (
 | `delete_notebook`, `delete_source`, `delete_note` | Borra, solo tras una vista previa y una segunda llamada con el id y `confirm=true` | Gratis |
 | `ask_notebook` | La propia IA de ResearchBook responde con citas; continúa una conversación o empieza una nueva | **De pago** |
 | `ask_all_notebooks` | Una sola respuesta con citas a partir de todos los cuadernos a la vez | **De pago** |
-| `create_studio_note` | Resúmenes, preguntas frecuentes, índices, cronologías, cuestionarios, mapas mentales, tarjetas de estudio de Studio o tus propias plantillas de prompt, sobre todas las fuentes o algunas elegidas | **De pago** |
+| `create_studio_note` | Resúmenes, preguntas frecuentes, cuestionarios, mapas mentales, tarjetas de estudio, informes, presentaciones de Studio o tus propias plantillas de prompt, sobre todas las fuentes o algunas elegidas | **De pago** |
 | `task_status`, `cancel_task` | Sigue o detiene un trabajo iniciado con `background=true` | Gratis |
 
 \* Los PDF escaneados y las imágenes usan tu clave de IA para el OCR. Las herramientas de pago respetan tus límites de gasto y se detienen cuando el asistente cancela. Las respuestas largas y Studio pueden usar `background=true` para que el asistente no agote el tiempo de espera.
@@ -220,7 +226,7 @@ Abre `http://127.0.0.1:8000`. Todo (cuadernos, notas, claves API, copias de segu
 - Las claves API nunca se vuelven a mostrar completas; una clave guardada para una pasarela personalizada solo se envía a la dirección para la que se guardó.
 - Las contraseñas de los cuadernos protegen el acceso en la aplicación, pero no cifran los archivos. Las copias de seguridad también contienen los cuadernos protegidos, así que guárdalas con cuidado.
 - La aplicación solo escucha en `127.0.0.1`. Las páginas web usadas como fuentes deben ser direcciones públicas de Internet, salvo que estén permitidas en `URL_ALLOW_HOSTS`.
-- Sin cuenta, sin anuncios, sin telemetría. Aparte de tu proveedor de IA, ResearchBook solo se conecta a Internet para descargar Python en el primer arranque, buscar actualizaciones, descargar complementos y modelos locales, y obtener las páginas web y los subtítulos de YouTube que añadas. Los archivos de audio y vídeo que añadas se suben a Gemini para transcribirlos.
+- Sin cuenta, sin anuncios, sin telemetría. Aparte de tu proveedor de IA, ResearchBook solo se conecta a Internet para descargar Python en el primer arranque, buscar actualizaciones, descargar los complementos y modelos locales que instales, y obtener las páginas web y los subtítulos de YouTube que añadas. Los archivos de audio y vídeo que añadas se suben a Gemini para transcribirlos.
 
 ---
 

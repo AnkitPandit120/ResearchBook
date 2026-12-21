@@ -126,6 +126,44 @@ def test_disabled_by_env(fake, monkeypatch):
     assert calls["pip"] == [] and stale.exists()
 
 
+def test_unused_auto_downloaded_models_are_dropped_once(client, monkeypatch, tmp_path):
+    """Lên từ 1.9.10 (tự tải BGE-M3 + Granite lúc khởi động): xoá MỘT LẦN mô hình không ai dùng; giữ mô hình sổ tay đã
+    chọn và bộ xếp hạng lại đang bật. Lần cập nhật sau không xoá mô hình người dùng tự cài."""
+    from app.db import connect
+    from app.retrieval import onnx_models
+    from app.services import ai_config
+
+    root = tmp_path / "models"
+    monkeypatch.setattr(cleanup, "_marker", lambda: tmp_path / "cleaned.txt")
+    monkeypatch.setattr(onnx_models, "env_root", lambda: None)
+    monkeypatch.setattr(onnx_models, "root", lambda: root)
+    monkeypatch.setattr(ai_config, "load_rerank", lambda: "onnx:bge-reranker-v2-m3")
+    dirs = {}
+    for m in onnx_models.MODELS:
+        dirs[m.id] = onnx_models.model_dir(m)
+        dirs[m.id].mkdir(parents=True)
+        (dirs[m.id] / "model.onnx").write_bytes(b"x" * 1000)
+    nid = client.post("/api/notebooks", json={"title": "Chọn Granite"}).json()["id"]
+    conn = connect()
+    try:
+        with conn:
+            conn.execute("UPDATE notebooks SET embedding = 'onnx:granite-97m-r2' WHERE id = ?", (nid,))
+        assert cleanup.drop_unused_onnx_models() == 1000
+        assert not dirs["bge-m3"].exists() and dirs["granite-97m-r2"].exists()
+        assert dirs["bge-reranker-v2-m3"].exists()
+        assert (tmp_path / "onnx-cleaned.txt").exists()
+        # Một lần duy nhất: sau đó người dùng tự cài BGE-M3 mà chưa chọn cho sổ tay nào thì vẫn giữ.
+        dirs["bge-m3"].mkdir(parents=True)
+        assert cleanup.drop_unused_onnx_models() == 0 and dirs["bge-m3"].exists()
+        # Thư mục mô hình do bên ngoài chỉ định (bộ kiểm thử, công cụ đo): không đụng tới.
+        (tmp_path / "onnx-cleaned.txt").unlink()
+        monkeypatch.setattr(onnx_models, "env_root", lambda: root)
+        assert cleanup.drop_unused_onnx_models() == 0 and dirs["bge-m3"].exists()
+    finally:
+        conn.close()
+        client.delete(f"/api/notebooks/{nid}")
+
+
 def test_addon_install_skips_unused_dependencies(client, monkeypatch, tmp_path):
     """Cài bộ đọc hiểu: chỉ đúng các thư viện trong tệp requirements (--no-deps), rồi cắt phần thừa."""
     seen: list = []

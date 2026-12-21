@@ -20,6 +20,7 @@ import type {
   PromptTemplateInput,
   GlobalSearchResponse,
   Note,
+  NoteExportFormat,
   Source,
   SourceContent,
   StorageInfo,
@@ -457,7 +458,9 @@ export const api = {
     request<void>(`/prompt-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
   studioUrl: (notebookId: string, task: string) =>
     `/api/notebooks/${encodeURIComponent(notebookId)}/studio/${encodeURIComponent(task)}`,
-  noteExportUrl: (id: string) => withUnlock(`/api/notes/${encodeURIComponent(id)}/export.md`),
+  /** Tải ghi chú: .md / .txt / .docx (mọi ghi chú), .pptx (chỉ Bản trình bày). */
+  noteExportUrl: (id: string, format: NoteExportFormat = "md") =>
+    withUnlock(`/api/notes/${encodeURIComponent(id)}/export.${format}`),
   saveMessageAsNote: (messageId: string) =>
     request<Note>(`/messages/${encodeURIComponent(messageId)}/save-as-note`, { method: "POST" }),
 

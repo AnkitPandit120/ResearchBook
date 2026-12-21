@@ -6,6 +6,7 @@ import { addSessionCost } from "../../lib/cost";
 import { postSSE } from "../../api/sse";
 import { t } from "../../i18n";
 import { CARD_COUNT, QUIZ_COUNT } from "./markers";
+import { slideCounter } from "./presentation";
 import type { Alternative, Citation, ReasoningLevel, StudioEvent, StudioOptions, StudioTaskKey, Usage } from "../../api/types";
 
 export interface StudioRun {
@@ -20,7 +21,10 @@ export interface StudioRun {
   parts: number;
   stage: "connecting" | "map" | "reduce" | "write" | "audio" | "encode";
   progress: { done: number; total: number; message: string } | null;
-  /** Bài kiểm tra: số câu AI đã soạn xong (chỉ đếm để hiện tiến trình, KHÔNG giữ nội dung - không spoil). */
+  /**
+   * Số câu (Bài kiểm tra) / thẻ (Thẻ ghi nhớ) / slide (Bản trình bày) AI đã soạn xong - chỉ đếm để hiện tiến trình,
+   * KHÔNG giữ nội dung (không spoil).
+   */
   quizDone: number;
   citations: Citation[] | null;
   usage: (Usage & { calls?: number }) | null;
@@ -55,6 +59,7 @@ export function useStudioRun(notebookId: string) {
       // không bao giờ hiện lên giao diện.
       let tail = "";
       let quizDone = 0;
+      const countSlides = task === "presentation" ? slideCounter() : null;
       try {
         const body = {
           model,
@@ -88,6 +93,13 @@ export function useStudioRun(notebookId: string) {
                 const nums = [...tail.matchAll(heading)].map((m) => Number(m[1]));
                 // Đang viết câu N -> đã xong N-1 câu.
                 const done = nums.length ? Math.max(...nums) - 1 : 0;
+                if (done > quizDone) {
+                  quizDone = done;
+                  patch({ quizDone });
+                }
+              } else if (countSlides) {
+                // Đang viết slide N -> đã xong N-1 slide.
+                const done = Math.max(0, countSlides(ev.text) - 1);
                 if (done > quizDone) {
                   quizDone = done;
                   patch({ quizDone });

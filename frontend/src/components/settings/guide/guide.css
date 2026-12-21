@@ -113,7 +113,7 @@
   animation: g-flash 1.3s ease-out both;
 }
 
-/* Giảm chuyển động (cài đặt của hệ điều hành): chỉ hiện một khung tĩnh có ý nghĩa. */
+/* Giảm chuyển động (cài đặt của hệ điều hành): các bước vẫn đổi (Stage.tsx) nhưng đổi ngay, không trượt / mờ / gõ chữ. */
 @media (prefers-reduced-motion: reduce) {
   .g-stage *,
   .g-stage *::before,

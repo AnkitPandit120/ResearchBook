@@ -21,7 +21,7 @@ from app.studio.prompts import SYSTEM_PROMPT, TASKS
 from app.studio.service import split_parts
 
 TASK_KEYS = ["summary", "faq", "outline", "timeline", "study_guide"]
-ALL_TASKS = TASK_KEYS + ["quiz", "mindmap", "flashcards", "audio"]
+ALL_TASKS = TASK_KEYS + ["quiz", "mindmap", "flashcards", "audio", "report", "presentation"]
 
 
 class ScriptedProvider(FakeProvider):
@@ -151,7 +151,8 @@ def test_model_and_settings_selection(client, studio, nb):
                                 "topic_required": False}
     assert {k: t["reasoning"] for k, t in tasks.items()} == {
         "summary": "low", "faq": "medium", "outline": "medium", "timeline": "low", "study_guide": "medium",
-        "quiz": "medium", "mindmap": "high", "flashcards": "medium", "audio": "medium"}
+        "quiz": "medium", "mindmap": "high", "flashcards": "medium", "audio": "medium", "report": "high",
+        "presentation": "medium"}
     assert tasks["mindmap"]["topic_required"] is True
 
 

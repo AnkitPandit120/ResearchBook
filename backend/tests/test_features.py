@@ -551,6 +551,10 @@ def test_get_embedder_respects_settings(monkeypatch):
     monkeypatch.setattr(settings, "embedding_model", "")
     # "auto": ưu tiên model chạy trên máy (miễn phí, không cần key) khi đã cài thành phần đó.
     monkeypatch.setattr(local_embed, "_packages", True)
+    # Chỉ có thư viện (vd. mới cài BGE-M3) mà chưa cài E5 Small: không dùng E5 (không tự tải mô hình E5).
+    monkeypatch.setattr(local_embed, "model_ready", lambda: False)
+    assert get_embedder({}) is None
+    monkeypatch.setattr(local_embed, "model_ready", lambda: True)   # E5 Small đã cài
     assert get_embedder({}).provider == "local" and get_embedder({}).key == "local:multilingual-e5-small:384:w256"
     monkeypatch.setattr(settings, "embedding_provider", "local")
     assert get_embedder({"GEMINI_API_KEY": "AIza"}).provider == "local"

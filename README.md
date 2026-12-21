@@ -37,7 +37,7 @@
 - ✅ **Clickable citations** - every point gets a `[1]`; click it to open the exact passage and page.
 - ✅ **Bring your own AI** - Gemini (free tier), OpenAI, Claude, DeepSeek, Grok, Mistral, Qwen and 10+ more, plus any OpenAI / Anthropic compatible gateway. Daily and monthly spend limits included.
 - ✅ **Real documents** - PDF (scanned too, via OCR), Word, PowerPoint, Excel, EPUB, OpenDocument (ODT/ODS/ODP), HTML, images, Markdown, pasted text, web pages, YouTube videos, audio and video files.
-- ✅ **Studio** - summaries, FAQs, topic outlines, timelines, study guides, quizzes, mind maps, flashcards, audio overviews and your own prompt templates.
+- ✅ **Studio** - summaries, FAQs, study guides, detailed reports, PowerPoint presentations, quizzes, mind maps, flashcards, audio overviews and your own prompt templates.
 - ✅ **MCP server** - Claude Code, Codex, Antigravity, Cursor and VS Code can search and cite your notebooks.
 
 ---
@@ -102,13 +102,19 @@ Click `[1]`, `[2]` in the answer to read the original passages. The interface is
 
 - Passages are found before anything is sent to the AI: keyword search (BM25) handles accents, typos, plurals and abbreviations in English, French, Spanish, German, Chinese and Vietnamese.
 - Semantic search finds the right passage even when the words differ. Run it free and offline with the on-device reader: [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (English, Vietnamese, French) or [Advanced](https://www.npmjs.com/package/researchbook-e5-multi) (adds Chinese, Spanish, German, Japanese, Korean, Russian…; recommended for Chinese, Spanish or German documents), or use Gemini, OpenAI, Voyage AI, Cohere or Jina AI embeddings.
-- More on-device models: BGE-M3 (best quality, 100+ languages) and Granite 97M (light), plus an optional on-device reranker (BGE Reranker v2 M3).
+- More on-device models: BGE-M3 (best quality, 100+ languages) and Granite 97M (light), plus an optional on-device reranker (BGE Reranker v2 M3). Each is a separate add-on in **Settings → Add-ons**: nothing is downloaded until you install it, and each can be removed to free disk space.
 - Small notebooks are sent whole; large ones switch to search automatically.
 - **Search all notebooks** at once, or **Ask AI across notebooks**: it plans a few searches and writes one cited answer from all of them (password-protected notebooks are skipped).
 
 ### 🎓 Studio
 
-Turn sources into summaries, FAQs, topic outlines, timelines, study guides, quizzes, mind maps, flashcards and audio overviews (podcast-style, two hosts or one narrator). **Prompt templates**: pick a built-in one (paper analysis, critique, glossary…) or write your own, run it on a single source, or let it run automatically on every new source. Every output is saved as a note and can be exported to Markdown.
+Turn sources into summaries, FAQs, study guides, quizzes, mind maps, flashcards and audio overviews (podcast-style, two hosts or one narrator), plus:
+
+- **Report** - a detailed report with a proper title, sections and citations, written to your request.
+- **Presentation** - slides made to your request, previewed in the app and downloaded as a PowerPoint `.pptx` file (speaker notes and a sources slide included).
+- **Prompt templates** - pick a built-in one (paper analysis, critique, glossary…) or write your own, run it on a single source, or let it run automatically on every new source.
+
+Every task asks for your request first and lets you untick sources for that run only, so the AI reads just what you need (and spends fewer tokens). Outputs are saved as notes and download as `.md`, `.txt` or `.docx`.
 
 ### 🎬 YouTube, audio and video
 
@@ -120,7 +126,7 @@ Pay providers directly for what you use. Daily and monthly limits (USD, or token
 
 ### 🗂️ Organise and protect
 
-Pin notebooks, icons and descriptions, source folders, enable / disable sources, password-protected notebooks, export / import notebooks as `.zip`, one-click backups (automatic before every update), light / dark theme, keyboard shortcuts (`?`). Open notebooks from your phone on the same Wi-Fi (encrypted, password protected).
+Pin notebooks, icons and descriptions, source folders, enable / disable sources, password-protected notebooks, export / import notebooks as `.zip`, one-click backups (automatic before every update), light / dark theme, six fonts (including Times New Roman and Arial), keyboard shortcuts (`?`). Open notebooks from your phone on the same Wi-Fi (encrypted, password protected).
 
 ---
 
@@ -163,7 +169,7 @@ On Windows use `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`. For Codex (`
 | `delete_notebook`, `delete_source`, `delete_note` | Delete, only after a preview and a second call with the id and `confirm=true` | Free |
 | `ask_notebook` | ResearchBook's own AI answers with citations; continue a conversation or start a new one | **Paid** |
 | `ask_all_notebooks` | One cited answer from every notebook at once | **Paid** |
-| `create_studio_note` | Studio summaries, FAQs, outlines, timelines, quizzes, mind maps, flashcards or your own prompt templates, on all or selected sources | **Paid** |
+| `create_studio_note` | Studio summaries, FAQs, quizzes, mind maps, flashcards, reports, presentations or your own prompt templates, on all or selected sources | **Paid** |
 | `task_status`, `cancel_task` | Follow or stop work started with `background=true` | Free |
 
 \* Scanned PDFs and images use your AI key for OCR. Paid tools respect your spend limits and stop when the assistant cancels. Long answers and Studio runs can use `background=true` so the assistant does not time out.
@@ -220,7 +226,7 @@ Open `http://127.0.0.1:8000`. Everything (notebooks, notes, API keys, backups, o
 - API keys are never shown back in full; a saved key for a custom gateway is only ever sent to the address it was saved for.
 - Notebook passwords protect access in the app; they do not encrypt files. Backups contain protected notebooks too, so store them carefully.
 - The app listens on `127.0.0.1` only. Web pages as sources must be public Internet addresses unless allowed in `URL_ALLOW_HOSTS`.
-- No account, no ads, no telemetry. Besides your AI provider, ResearchBook only goes online to download Python on first run, check for updates, download add-ons and on-device models, and fetch the web pages and YouTube captions you add. Audio and video files you add are uploaded to Gemini for transcription.
+- No account, no ads, no telemetry. Besides your AI provider, ResearchBook only goes online to download Python on first run, check for updates, download the add-ons and on-device models you install, and fetch the web pages and YouTube captions you add. Audio and video files you add are uploaded to Gemini for transcription.
 
 ---
 

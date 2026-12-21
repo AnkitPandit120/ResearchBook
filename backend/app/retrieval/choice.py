@@ -8,8 +8,10 @@
   nguồn hay up lại nguồn: đó là đoạn mới, chỉ bộ ĐANG CHỌN đọc chúng (ở nền); bộ khác không tự chạy.
 - Tìm kiếm dùng bộ đang chọn khi nó đã đọc xong. Đang đọc dở thì TẠM dùng bộ khác đã đọc được nhiều
   đoạn hơn (vd. A đã đọc xong) cho tới khi bộ mới đọc xong: chất lượng trả lời không hụt giữa chừng.
-- Bộ đã chọn mà không dùng được nữa (xoá key, tắt hãng, máy chưa cài bộ chạy trên máy) thì sổ tay
+- Bộ đã chọn mà không dùng được nữa (xoá key, tắt hãng, máy chưa cài / vừa gỡ bộ chạy trên máy) thì sổ tay
   dùng bộ mặc định, và giao diện báo rõ lý do.
+- Bộ chạy trên máy (E5 Small, BGE-M3, Granite) chỉ dùng được khi ĐÃ CÀI ở Cài đặt → Bộ cài: chưa cài thì báo "Chưa
+  cài" kèm dung lượng và mã mục cần cài (addon), KHÔNG BAO GIỜ tự tải.
 """
 
 from __future__ import annotations
@@ -96,7 +98,7 @@ def availability(spec: str, env: Mapping[str, str] | None = None,
     """(bộ dùng được ngay, None) hoặc (None, lý do không dùng được - tiếng Việt)."""
     env = os.environ if env is None else env
     if spec == LOCAL:
-        if local_embed.packages_available():
+        if local_ready():
             return LocalEmbedder(), None
         return None, tr("Chưa cài: tải về ở Cài đặt → Bộ cài.")
     parsed = parse(spec)
@@ -104,9 +106,10 @@ def availability(spec: str, env: Mapping[str, str] | None = None,
         return None, tr("Không có bộ đọc hiểu này.")
     provider, model = parsed
     if provider == ONNX:
-        if not onnx_models.packages_available():
-            return None, tr("Chưa cài thư viện chạy trên máy: cài một bộ đọc hiểu ở Cài đặt → Bộ cài.")
-        return OnnxEmbedder(onnx_models.BY_ID[model]), None
+        m = onnx_models.BY_ID[model]
+        if not onnx_models.ready(m):
+            return None, onnx_models.unavailable_reason(m)
+        return OnnxEmbedder(m), None
     name = provider_label(provider)
     if provider in (_disabled() if off is None else off):
         return None, tr("{provider} đang được tắt tạm trong Cài đặt.", provider=name)
@@ -122,16 +125,39 @@ def make(spec: str, env: Mapping[str, str] | None = None, off: set[str] | None =
     return availability(spec, env, off)[0]
 
 
+def local_ready() -> bool:
+    """E5 Small đã cài (thư viện + mô hình). Chỉ có thư viện (vd. mới cài BGE-M3) thì CHƯA: không tự tải E5."""
+    return local_embed.packages_available() and local_embed.model_ready()
+
+
+def local_specs() -> list[str]:
+    """Bộ chạy trên máy ĐÃ CÀI, theo thứ tự ưu tiên làm bộ mặc định: E5 Small, rồi BGE-M3, Granite."""
+    out = [LOCAL] if local_ready() else []
+    return out + [f"{ONNX}:{m.id}" for m in onnx_models.MODELS if m.kind == "embed" and onnx_models.ready(m)]
+
+
+def install_addon(spec: str) -> str | None:
+    """Bộ chạy trên máy CHƯA CÀI: mã mục cần cài ở Cài đặt → Bộ cài (None = không phải bộ chạy trên máy / đã cài)."""
+    if spec == LOCAL:
+        return None if local_ready() else "local-embed"
+    parsed = parse(spec)
+    if parsed is None or parsed[0] != ONNX:
+        return None
+    m = onnx_models.BY_ID[parsed[1]]
+    return None if onnx_models.ready(m) else m.addon
+
+
 def default_spec(env: Mapping[str, str] | None = None, off: set[str] | None = None) -> str | None:
-    """Bộ mặc định của ứng dụng (EMBEDDING_PROVIDER): "auto" = chạy trên máy, chưa cài được thì
-    dùng API của hãng đầu tiên có key (Gemini rồi OpenAI)."""
+    """Bộ mặc định của ứng dụng (EMBEDDING_PROVIDER): "auto" = bộ chạy trên máy đã cài (local_specs), chưa cài bộ
+    nào thì dùng API của hãng đầu tiên có key (Gemini rồi OpenAI)."""
     env = os.environ if env is None else env
     choice = settings.embedding_provider
     if choice == "off":
         return None
     if choice in ("auto", LOCAL):
-        if local_embed.packages_available():
-            return LOCAL
+        installed = local_specs()
+        if installed:
+            return installed[0]
         if choice == LOCAL:
             return None
     off = _disabled() if off is None else off
@@ -311,7 +337,9 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
             "reason": why,
             # Thiếu key (khác với hãng đang tắt tạm): giao diện gợi ý "thêm key" đúng hãng.
             "needs_key": not free and not (_env(env).get(KEY_ENV[provider]) or "").strip(),
-            "hint": local_hint if spec == LOCAL else _onnx_hint(model) if provider == ONNX else None,
+            # Bộ chạy trên máy chưa cài: giao diện dẫn tới Cài đặt → Bộ cài (không tự tải).
+            "addon": install_addon(spec) if settings.embedding_provider != "off" else None,
+            "hint": local_hint if spec == LOCAL else None,
             "selected": spec == nb.spec,
             "is_default": spec == default,
             "searching": bool(search_key) and vkey == search_key and spec != nb.spec,
@@ -325,13 +353,6 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
     return out
 
 
-def _onnx_hint(model: str) -> str | None:
-    m = onnx_models.find(model)
-    if m is None or not onnx_models.packages_available() or onnx_models.downloaded(m):
-        return None
-    return onnx_models.unavailable_reason(m)
-
-
 def catalog_choices(env: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
     """Mọi bộ trong danh sách, kèm dùng được không (vì sao) - cho ô "Bộ cho sổ tay mới" ở Cài đặt."""
     off = _disabled()
@@ -342,7 +363,8 @@ def catalog_choices(env: Mapping[str, str] | None = None) -> list[dict[str, Any]
         else:
             emb, why = availability(m.spec, env, off)
         out.append({"id": m.spec, "provider": m.provider, "label": tr(m.label), "price_per_m": m.price_per_m,
-                    "available": emb is not None, "reason": why})
+                    "available": emb is not None, "reason": why,
+                    "addon": install_addon(m.spec) if settings.embedding_provider != "off" else None})
     return out
 
 
@@ -424,5 +446,5 @@ def set_choice(conn: sqlite3.Connection, notebook_id: str, spec: str | None,
 
 __all__ = ["CATALOG", "LOCAL", "ChoiceError", "EmbedModel", "NotebookEmbedding", "availability", "base_url",
            "catalog_choices", "coverage", "default_spec", "delete_vectors", "embedder_label", "for_notebook",
-           "from_vector_key", "in_use", "make", "options", "reader_for", "set_choice", "source_coverage", "storage",
-           "vector_key", "vector_label"]
+           "from_vector_key", "in_use", "install_addon", "local_ready", "local_specs", "make", "options", "reader_for",
+           "set_choice", "source_coverage", "storage", "vector_key", "vector_label"]

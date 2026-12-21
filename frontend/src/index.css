@@ -156,7 +156,7 @@ html,
 body,
 /*
  * Font chữ (Tuỳ chỉnh → Font chữ, xem src/lib/font.ts). --rb-font-ui: giao diện; --rb-font-read: chữ đọc
- * (câu trả lời AI, nguồn, ghi chú, tiêu đề). Cả 4 bộ đều hiển thị đủ dấu tiếng Việt.
+ * (câu trả lời AI, nguồn, ghi chú, tiêu đề). Cả 6 bộ đều hiển thị đủ dấu tiếng Việt.
  */
 :root {
   --rb-font-system: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto,
@@ -165,6 +165,9 @@ body,
   --rb-font-literata: "Literata Variable", Georgia, Cambria, "Times New Roman", serif;
   --rb-font-bevietnam: "Be Vietnam Pro", var(--rb-font-system);
   --rb-font-lora: "Lora Variable", Georgia, Cambria, "Times New Roman", serif;
+  /* Font có sẵn của hệ điều hành; Linux: Liberation (cùng kích thước chữ). */
+  --rb-font-times: "Times New Roman", Times, "Liberation Serif", "Nimbus Roman", Tinos, serif;
+  --rb-font-arial: Arial, "Liberation Sans", Helvetica, "Nimbus Sans", Arimo, sans-serif;
   --rb-font-ui: var(--rb-font-inter);
   --rb-font-read: var(--rb-font-literata);
 }
@@ -175,6 +178,14 @@ body,
 :root[data-font="lora"] {
   --rb-font-ui: var(--rb-font-bevietnam);
   --rb-font-read: var(--rb-font-lora);
+}
+:root[data-font="times"] {
+  --rb-font-ui: var(--rb-font-times);
+  --rb-font-read: var(--rb-font-times);
+}
+:root[data-font="arial"] {
+  --rb-font-ui: var(--rb-font-arial);
+  --rb-font-read: var(--rb-font-arial);
 }
 :root[data-font="system"] {
   --rb-font-ui: var(--rb-font-system);

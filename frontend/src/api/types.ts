@@ -90,6 +90,18 @@ export interface AddonStatus {
   switch_from?: string | null;
   /** Gợi ý theo tài liệu của bạn (vd. có tài liệu tiếng Nhật thì nên dùng bộ đa ngôn ngữ). */
   hint?: string | null;
+  /** embed: bộ đọc hiểu · rerank: bộ xếp hạng lại. */
+  kind?: "embed" | "rerank";
+  /** Các mục chung một thẻ, chọn một (E5 Small: Cơ bản / Nâng cao). */
+  group?: string | null;
+  group_title?: string | null;
+  group_summary?: string | null;
+  /** Tên ngắn của mục trong thẻ chung ("Cơ bản"). */
+  option?: string | null;
+  /** Tên các sổ tay đang dùng bộ này (hỏi lại trước khi gỡ). */
+  used_by?: string[];
+  /** Đang là bộ xếp hạng lại được bật. */
+  rerank_on?: boolean;
 }
 
 export interface ReleaseNote {
@@ -238,7 +250,8 @@ export interface StorageInfo {
     chunks_bytes: number;
     content_bytes: number;
   };
-  models: { models_bytes: number; libraries_bytes: number };
+  /** items: dung lượng từng bộ chạy trên máy đã có (id = mục ở Cài đặt → Bộ cài). */
+  models: { models_bytes: number; libraries_bytes: number; items?: { id: string; label: string; bytes: number }[] };
   notebooks: StorageNotebook[];
   embeddings: EmbeddingStorageItem[];
   cleanup: { key: CleanupKey; label: string; description: string; bytes: number; count: number; recommended: boolean }[];
@@ -278,6 +291,8 @@ export interface EmbeddingOption {
   reason: string | null;
   /** Chưa có API key của hãng (khác với hãng đang tắt tạm). */
   needs_key: boolean;
+  /** Bộ chạy trên máy CHƯA CÀI: mục cần cài ở Cài đặt → Bộ cài (không bao giờ tự tải). */
+  addon?: string | null;
   selected: boolean;
   is_default: boolean;
   /** Đang được TẠM dùng để tìm (bộ đang chọn chưa đọc xong). */
@@ -324,6 +339,8 @@ export interface EmbeddingChoiceInfo {
   price_per_m: number | null;
   available: boolean;
   reason: string | null;
+  /** Bộ chạy trên máy chưa cài: mục cần cài ở Cài đặt → Bộ cài. */
+  addon?: string | null;
 }
 
 export interface EmbeddingSettings {
@@ -789,12 +806,17 @@ export type NoteKind =
   | "mindmap"
   | "flashcards"
   | "audio"
+  | "report"
+  | "presentation"
   | "custom";
+/** "outline" / "timeline": ô Studio đã bỏ ở 1.9.11, giữ lại để ghi chú cũ và máy chủ cũ vẫn khớp kiểu. */
 export type StudioTaskKey =
   | "summary"
   | "faq"
   | "outline"
   | "timeline"
+  | "report"
+  | "presentation"
   | "study_guide"
   | "quiz"
   | "mindmap"
@@ -861,7 +883,13 @@ export interface PromptTemplateInput {
   prompt: string;
 }
 
-/** Tuỳ chọn thêm khi chạy tác vụ Studio: chủ đề / định hướng, số câu / số thẻ, thông số tóm tắt âm thanh. */
+/** Định dạng tải ghi chú về (GET /notes/{id}/export.{định dạng}); "pptx" chỉ cho ghi chú Bản trình bày. */
+export type NoteExportFormat = "md" | "txt" | "docx" | "pptx";
+
+/**
+ * Tuỳ chọn thêm khi chạy tác vụ Studio: yêu cầu / chủ đề, số câu / số thẻ / số slide, thông số tóm tắt âm thanh,
+ * `source_ids` = chỉ đọc các nguồn này trong lần chạy (thu hẹp nguồn; không đổi nguồn đang bật ở cột Nguồn).
+ */
 export interface StudioOptions {
   topic?: string | null;
   count?: number | null;

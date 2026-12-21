@@ -11,6 +11,25 @@ from .i18n import N_
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.11",
+        "title": N_("Báo cáo, bản trình bày PowerPoint và bộ đọc hiểu cài riêng"),
+        "items": [
+            N_("Studio có thêm Báo cáo (báo cáo chi tiết có tiêu đề và bố cục theo yêu cầu của bạn) và Bản trình bày "
+               "(tạo slide theo yêu cầu, tải về file PowerPoint .pptx)."),
+            N_("Mọi tác vụ Studio hỏi yêu cầu trước khi tạo, và cho chọn riêng các nguồn AI cần đọc cho lần tạo đó "
+               "(cột Nguồn không đổi)."),
+            N_("Tải ghi chú về dạng .md, .txt hoặc .docx. Studio bỏ Mục lục chủ đề và Dòng thời gian (ghi chú cũ vẫn mở "
+               "được)."),
+            N_("Bộ cài có ba bộ đọc hiểu chạy trên máy riêng biệt (E5 Small, BGE-M3, Granite 97M) và bộ xếp hạng lại: "
+               "chỉ tải khi bạn bấm cài, gỡ được từng bộ. Mô hình bản trước tự tải về mà không sổ tay nào dùng được dọn "
+               "đi để lấy lại dung lượng."),
+            N_("Thêm font chữ Times New Roman và Arial."),
+            N_("Trợ lý AI qua MCP sửa / xoá an toàn hơn (xem trước rồi mới xác nhận), chạy việc dài trong nền, tiếp tục "
+               "cuộc trò chuyện và hỏi trên mọi notebook; thêm lệnh rsbook mcp install."),
+            N_("Nhận ra câu hỏi tiếng Đức ngắn tốt hơn; sửa một số lỗi."),
+        ],
+    },
+    {
         "version": "1.9.10",
         "title": N_("Tiếng Đức, nhiều cuộc trò chuyện, mẫu prompt và nguồn YouTube"),
         "items": [

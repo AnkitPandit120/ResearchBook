@@ -4,6 +4,9 @@ Tìm theo từ khoá + ý nghĩa cho ra vài chục đoạn ứng viên. Model r
 vector) nên phân biệt được đoạn trả lời đúng câu hỏi với đoạn chỉ "cùng chủ đề". Chỉ xếp lại CANDIDATES đoạn đầu;
 phần sau giữ nguyên thứ tự. Lỗi (mạng, key, hết hạn mức...) -> giữ thứ tự cũ, chat không bao giờ hỏng vì rerank.
 
+Bộ chạy trên máy (BGE Reranker v2 M3, onnx_models.py): không cần key, chỉ dùng được sau khi cài ở Cài đặt → Bộ cài
+(không bao giờ tự tải; vừa bị gỡ thì giữ thứ tự cũ).
+
 Tắt mặc định; bật ở Cài đặt → Đọc hiểu nguồn, dùng chung key Voyage AI / Cohere / Jina AI với phần đọc hiểu. Áp
 dụng cho mọi sổ tay (chỉ khi sổ tay phải tìm đoạn; sổ tay nhỏ gửi toàn bộ nguồn thì không cần). Chi phí ghi vào
 nhật ký như embedding (model_id "voyage:rerank-3"...).
@@ -140,8 +143,7 @@ class Reranker:
 
     def _onnx(self, client, query, docs):
         m = onnx_models.BY_ID[self.model]
-        if not onnx_models.downloaded(m):
-            onnx_models.ensure_in_background([m.id])
+        if not onnx_models.ready(m):   # vừa gỡ ở Cài đặt → Bộ cài: giữ thứ tự cũ, không tự tải lại
             raise EmbeddingError(onnx_models.unavailable_reason(m) or tr("Chưa tải mô hình về máy."))
         try:
             scores, tokens = onnx_models.rerank_scores(m, query, docs)
@@ -178,9 +180,10 @@ def availability(spec: str, env: Mapping[str, str] | None = None,
     info = find(spec)
     if info is None:
         return None, tr("Không có bộ xếp hạng lại này.")
-    if info.provider == ONNX:
-        if not onnx_models.packages_available():
-            return None, tr("Chưa cài thư viện chạy trên máy: cài một bộ đọc hiểu ở Cài đặt → Bộ cài.")
+    if info.provider == ONNX:   # chỉ dùng khi đã cài ở Cài đặt → Bộ cài (không bao giờ tự tải)
+        m = onnx_models.BY_ID[info.model]
+        if not onnx_models.ready(m):
+            return None, onnx_models.unavailable_reason(m)
         return Reranker(ONNX, info.model, ""), None
     name = provider_label(info.provider)
     if info.provider in (_disabled() if off is None else off):
@@ -207,8 +210,11 @@ def choices(env: Mapping[str, str] | None = None) -> list[dict]:
     out = []
     for m in MODELS:
         emb, why = availability(m.spec, env, off)
-        out.append({"id": m.spec, "provider": m.provider, "label": m.label, "price_per_m": m.price_per_m,
-                    "note": tr(m.note) if m.note else m.note, "available": emb is not None, "reason": why})
+        # Bộ chạy trên máy chưa cài: mã mục ở Cài đặt → Bộ cài để giao diện dẫn tới đó.
+        addon = onnx_models.BY_ID[m.model].addon if m.provider == ONNX and emb is None else None
+        out.append({"id": m.spec, "provider": m.provider, "label": tr(m.label), "price_per_m": m.price_per_m,
+                    "note": tr(m.note) if m.note else m.note, "available": emb is not None, "reason": why,
+                    "addon": addon})
     return out
 
 

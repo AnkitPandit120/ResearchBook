@@ -1,8 +1,13 @@
 """Bộ cài thêm (Cài đặt → Bộ cài): các phần NẶNG, tuỳ chọn, để bản cài lõi của ResearchBook nhẹ.
 
-- Bộ đọc hiểu chạy trên máy: onnxruntime + tokenizers + numpy (và thư viện phụ của chúng) + model
-  multilingual-e5-small, bản Việt–Anh–Pháp (~66 MB) hoặc đa ngôn ngữ (~129 MB), tải từ npm (kiểm tra SHA-256).
-  Bản Việt–Anh–Pháp cài từ trước (gói Việt–Anh cũ) tự cập nhật: retrieval/local_embed.py (ensure_model).
+Ba bộ đọc hiểu chạy trên máy KHÁC NHAU + một bộ xếp hạng lại, mỗi bộ người dùng tự bấm cài / gỡ (không gì tự tải):
+- E5 Small (multilingual-e5-small, retrieval/local_embed.py): một thẻ, CHỌN MỘT trong hai bản - Cơ bản (Việt–Anh–Pháp,
+  ~66 MB, gói npm researchbook-e5-vien) hoặc Nâng cao (đa ngôn ngữ, ~129 MB, gói npm researchbook-e5-multi); cài bản
+  này thì mô hình của bản kia được gỡ. Bản Cơ bản cài từ trước (gói Việt–Anh cũ) tự cập nhật: local_embed.ensure_model.
+- BGE-M3 · Tốt nhất (~560 MB) và Granite 97M · Nhẹ (~118 MB): retrieval/onnx_models.py, tải từ Hugging Face.
+- BGE Reranker v2 M3 (~560 MB): bộ xếp hạng lại chạy trên máy (retrieval/rerank.py), bật ở Cài đặt → Đọc hiểu nguồn.
+Mọi bộ dùng chung thư viện chạy mô hình onnxruntime + tokenizers + numpy (requirements-embed.txt, ~85 MB): cài kèm bộ
+đầu tiên, chỉ gỡ khi gỡ bộ cuối cùng.
 
 Thêm mục mới: khai báo trong ADDONS (tệp requirements riêng trong backend/ + phần dữ liệu tải thêm trong
 _data_dirs / _data_ready / _fetch_data).
@@ -47,30 +52,51 @@ INSTALL_TIMEOUT = 30 * 60   # giây: mạng chậm vẫn đủ
 class Addon:
     id: str
     title: str
-    summary: str
+    summary: str                    # "" = mô tả của mô hình ONNX (onnx_models.OnnxModel.note)
     requirements: str               # tệp requirements trong backend/
     modules: tuple[str, ...]        # module cần có (kiểm tra đã cài - không import)
-    download_mb: int                # ước tính dung lượng tải về
-    disk_mb: int                    # ước tính dung lượng chiếm trên máy
-    variant: str | None = None      # bản mô hình đọc hiểu (local_embed.VARIANTS)
+    download_mb: int                # ước tính dung lượng tải về của RIÊNG phần dữ liệu (mô hình), chưa kể thư viện
+    disk_mb: int                    # ước tính dung lượng chiếm trên máy của riêng phần dữ liệu
+    variant: str | None = None      # bản E5 Small (local_embed.VARIANTS)
+    onnx: str | None = None         # mô hình ONNX (onnx_models.MODELS) - dung lượng tính theo tệp của mô hình
+    group: str | None = None        # các mục chung MỘT thẻ, chọn một (GROUPS)
+    option: str | None = None       # tên ngắn của mục trong thẻ chung
+    kind: str = "embed"             # embed: bộ đọc hiểu | rerank: bộ xếp hạng lại
 
 
 EMBED_MODULES = ("onnxruntime", "tokenizers", "numpy")
-# Hai bộ đọc hiểu chạy trên máy: CHỌN MỘT (cài bộ này thì mô hình của bộ kia được gỡ, thư viện dùng chung giữ nguyên).
-# Cùng vector với tài liệu tiếng Việt / tiếng Anh / tiếng Pháp nên chuyển qua lại không phải đọc lại; lên bản đa ngôn
-# ngữ thì chỉ đọc lại các đoạn có chữ nước ngoài (local_embed.purge_foreign_vectors).
-# Dung lượng đo 12/2026 trên Windows 64-bit (Python 3.12): thư viện ~85 MB (sau khi cắt) + mô hình 66 / 129 MB
-# (gói npm Việt–Anh–Pháp 1.1.0: tải ~44 MB).
+EMBED_REQUIREMENTS = "requirements-embed.txt"
+# Thư viện dùng chung của mọi bộ chạy trên máy (cài kèm bộ đầu tiên). Đo 12/2026 trên Windows 64-bit (Python 3.12):
+# tải ~26 MB, chiếm ~85 MB sau khi cắt (_prune).
+LIBS_DOWNLOAD_MB = 26
+LIBS_DISK_MB = 85
+# Thẻ chung: (tên, mô tả).
+GROUPS: dict[str, tuple[str, str]] = {
+    "e5": (N_("E5 Small"),
+           N_("AI hiểu nghĩa câu hỏi ngay trên máy: miễn phí, không cần API key, tài liệu không rời khỏi máy. Nhẹ và "
+              "nhanh, chạy tốt cả trên máy yếu. Chọn một trong hai bản; đổi bản thì bản kia được gỡ.")),
+}
+# E5 Small: hai bản CHỌN MỘT (cài bản này thì mô hình của bản kia được gỡ, thư viện dùng chung giữ nguyên). Cùng vector
+# với tài liệu tiếng Việt / tiếng Anh / tiếng Pháp nên chuyển qua lại không phải đọc lại; lên bản đa ngôn ngữ thì chỉ
+# đọc lại các đoạn có chữ nước ngoài (local_embed.purge_foreign_vectors). Mô hình 66 / 129 MB trên máy (gói npm
+# Việt–Anh–Pháp 1.1.0: tải ~44 MB; gói đa ngôn ngữ: ~82 MB).
+# BGE-M3 / Granite / bộ xếp hạng lại: mỗi bộ một mục, cài thêm được cùng E5 Small (khác vector: mỗi sổ tay tự chọn).
 ADDONS: tuple[Addon, ...] = (
-    Addon("local-embed", N_("Bộ đọc hiểu chạy trên máy · Cơ bản"),
-          N_("AI hiểu nghĩa câu hỏi ngay trên máy với tài liệu tiếng Việt, tiếng Anh và tiếng Pháp: miễn phí, không cần "
-             "API key, tài liệu không rời khỏi máy. Bản nhẹ, đủ cho hầu hết tài liệu."),
-          "requirements-embed.txt", EMBED_MODULES, 70, 150, variant="vien"),
-    Addon("local-embed-multi", N_("Bộ đọc hiểu chạy trên máy · Nâng cao"),
-          N_("Như bộ Cơ bản nhưng đọc hiểu cả tài liệu tiếng Trung, Tây Ban Nha, Đức, Nhật, Hàn, Nga, Ả Rập… kể cả khi "
-             "bạn hỏi bằng ngôn ngữ khác. Nên cài nếu tài liệu của bạn có tiếng Trung, tiếng Tây Ban Nha hoặc tiếng "
-             "Đức. Chỉ cần một trong hai bộ."),
-          "requirements-embed.txt", EMBED_MODULES, 110, 215, variant="multi"),
+    Addon("local-embed", N_("E5 Small · Cơ bản"),
+          N_("Đọc hiểu tài liệu tiếng Việt, tiếng Anh và tiếng Pháp. Bản nhẹ, đủ cho hầu hết tài liệu."),
+          EMBED_REQUIREMENTS, EMBED_MODULES, 44, 66, variant="vien", group="e5", option=N_("Cơ bản")),
+    Addon("local-embed-multi", N_("E5 Small · Nâng cao"),
+          N_("Đọc hiểu cả tài liệu tiếng Trung, Tây Ban Nha, Đức, Nhật, Hàn, Nga, Ả Rập… kể cả khi bạn hỏi bằng ngôn ngữ "
+             "khác. Nên chọn nếu tài liệu của bạn có tiếng Trung, tiếng Tây Ban Nha hoặc tiếng Đức."),
+          EMBED_REQUIREMENTS, EMBED_MODULES, 84, 130, variant="multi", group="e5", option=N_("Nâng cao")),
+    Addon("onnx-bge-m3", N_("BGE-M3 · Tốt nhất"), "", EMBED_REQUIREMENTS, EMBED_MODULES, 0, 0, onnx="bge-m3"),
+    Addon("onnx-granite-97m-r2", N_("Granite 97M · Nhẹ"), "", EMBED_REQUIREMENTS, EMBED_MODULES, 0, 0,
+          onnx="granite-97m-r2"),
+    Addon("onnx-bge-reranker-v2-m3", N_("BGE Reranker v2 M3"),
+          N_("Đọc lại các đoạn tìm được cùng câu hỏi rồi đưa đoạn sát ý nhất lên đầu, ngay trên máy: miễn phí, không "
+             "cần key, hỗ trợ tiếng Việt. Mỗi câu hỏi chờ thêm khoảng 5-10 giây. Cài xong, bật ở Cài đặt → Đọc hiểu "
+             "nguồn."),
+          EMBED_REQUIREMENTS, EMBED_MODULES, 0, 0, onnx="bge-reranker-v2-m3", kind="rerank"),
 )
 
 # Phần không dùng khi chạy, cắt sau khi cài (đường dẫn trong site-packages). Thư mục tên "tests" của mọi thư viện
@@ -81,6 +107,29 @@ PRUNE = ("onnxruntime/transformers", "onnxruntime/quantization", "onnxruntime/to
 
 def find(addon_id: str) -> Addon | None:
     return next((a for a in ADDONS if a.id == addon_id), None)
+
+
+def _onnx_model(addon: Addon):
+    from ..retrieval import onnx_models
+
+    return onnx_models.BY_ID[addon.onnx] if addon.onnx else None
+
+
+def _own_mb(addon: Addon) -> tuple[int, int]:
+    """(tải về, chiếm trên máy) của riêng phần dữ liệu, MB - chưa kể thư viện dùng chung."""
+    m = _onnx_model(addon)
+    if m is not None:   # tệp tải nguyên bản từ Hugging Face: tải bao nhiêu chiếm bấy nhiêu
+        mb = round(m.size / MB)
+        return mb, mb
+    return addon.download_mb, addon.disk_mb
+
+
+def download_mb(addon_id: str) -> int:
+    """Dung lượng phải tải để cài mục này lúc này (kèm thư viện dùng chung nếu máy chưa có), MB."""
+    addon = find(addon_id)
+    if addon is None:
+        return 0
+    return _own_mb(addon)[0] + (0 if _packages_ready(addon) else LIBS_DOWNLOAD_MB)
 
 
 def _state_dir() -> Path:
@@ -329,14 +378,20 @@ class AddonError(RuntimeError):
 
 
 def _data_dirs(addon: Addon) -> list[Path]:
-    """Thư mục dữ liệu riêng của add-on (để đo dung lượng / xoá khi gỡ). Thư mục mô hình do bên ngoài chỉ định
-    (LOCAL_EMBED_DIR - bộ kiểm thử, công cụ đo) KHÔNG bao giờ thuộc về add-on: không xoá."""
+    """Thư mục dữ liệu riêng của add-on (để đo dung lượng / xoá khi gỡ). Thư mục mô hình E5 do bên ngoài chỉ định
+    (LOCAL_EMBED_DIR - bộ kiểm thử, công cụ đo) KHÔNG bao giờ thuộc về add-on: không xoá. Mô hình ONNX luôn nằm trong
+    thư mục riêng do ResearchBook tạo (onnx_models.model_dir), kể cả khi đặt ONNX_MODELS_DIR."""
     if addon.variant:
         from ..retrieval import local_embed
 
         if local_embed._env_dir() is not None:
             return []
         return local_embed.variant_dirs(addon.variant)   # kể cả phiên bản cũ chưa cập nhật
+    m = _onnx_model(addon)
+    if m is not None:
+        from ..retrieval import onnx_models
+
+        return [onnx_models.model_dir(m)]
     return []
 
 
@@ -345,10 +400,42 @@ def _data_ready(addon: Addon) -> bool:
         from ..retrieval import local_embed
 
         return local_embed.variant_ready(addon.variant)
+    m = _onnx_model(addon)
+    if m is not None:
+        from ..retrieval import onnx_models
+
+        return onnx_models.downloaded(m)
     return True
 
 
+def _fetch_onnx(addon: Addon, report: Callable[[str, float | None], None]) -> None:
+    """Tải mô hình ONNX (Hugging Face, kiểm tra SHA-256), báo tiến độ cho thẻ ở Bộ cài."""
+    from ..retrieval import onnx_models
+
+    m = _onnx_model(addon)
+    done = threading.Event()
+
+    def watch() -> None:
+        while not done.wait(0.5):
+            got = int(onnx_models.state(m.id).get("downloaded") or 0)
+            report(N_("Đang tải mô hình ({got}/{total} MB)"), min(1.0, got / m.size), got=got // MB,
+                   total=m.size // MB)
+
+    threading.Thread(target=watch, daemon=True).start()
+    try:
+        ok = onnx_models.ensure(m)
+    finally:
+        done.set()
+    if not ok:
+        if onnx_models.state(m.id).get("no_space"):
+            raise AddonError(tr("Ổ đĩa không đủ chỗ trống để tải mô hình. Hãy dọn bớt rồi thử lại."))
+        raise AddonError(tr("Chưa tải được mô hình. Kiểm tra kết nối mạng rồi thử lại."))
+
+
 def _fetch_data(addon: Addon, report: Callable[[str, float | None], None]) -> None:
+    if addon.onnx:
+        _fetch_onnx(addon, report)
+        return
     if addon.variant:
         from ..retrieval import local_embed
 
@@ -374,9 +461,8 @@ def _fetch_data(addon: Addon, report: Callable[[str, float | None], None]) -> No
 
 
 def _alternatives(addon: Addon) -> list[Addon]:
-    """Các bộ cài thay thế cho nhau (cùng thư viện, khác bản mô hình): chỉ giữ một."""
-    return [o for o in ADDONS if o.id != addon.id and o.variant and addon.variant
-            and o.requirements == addon.requirements]
+    """Các bản thay thế cho nhau trong cùng một thẻ (E5 Small: Cơ bản / Nâng cao): chỉ giữ một."""
+    return [o for o in ADDONS if o.id != addon.id and addon.group and o.group == addon.group]
 
 
 def _update_hint(variant: str) -> str | None:
@@ -454,21 +540,95 @@ def installed(addon: Addon) -> bool:
     return _packages_ready(addon) and _data_ready(addon)
 
 
-def status(addon: Addon, foreign: list[dict] | None = None, states: dict[str, bool] | None = None) -> dict[str, Any]:
+def _shares_libs(addon: Addon, states: dict[str, bool]) -> bool:
+    """Còn mục khác đã cài dùng chung thư viện (gỡ mục này thì thư viện ở lại)."""
+    return any(o.id != addon.id and o.requirements == addon.requirements and states[o.id] for o in ADDONS)
+
+
+def _used_by(conn: Any, states: dict[str, bool]) -> dict[str, list[str]]:
+    """Mã mục -> tên các sổ tay đang đọc / tìm bằng bộ đọc hiểu của mục đó lúc này (để hỏi lại trước khi gỡ)."""
+    from ..retrieval import choice, local_embed, onnx_models
+    from ..retrieval.local_embed import LocalEmbedder
+
+    by_key: dict[str, str] = {}   # định danh vector -> mã mục
+    active = local_embed.active_variant()
+    for a in ADDONS:
+        if not states[a.id] or a.kind != "embed":
+            continue
+        if a.variant and a.variant == active:
+            by_key[LocalEmbedder().key] = a.id
+        elif a.onnx:
+            by_key[onnx_models.OnnxEmbedder(onnx_models.BY_ID[a.onnx]).key] = a.id
+    if not by_key:
+        return {}
+    titles = {r[0]: r[1] for r in conn.execute("SELECT id, title FROM notebooks")}
+    out: dict[str, list[str]] = {}
+    for vkey, notebook_ids in choice.in_use(conn).items():
+        if vkey in by_key:
+            out[by_key[vkey]] = sorted(titles.get(n) or "" for n in notebook_ids)
+    return out
+
+
+def _context(full: bool = True) -> dict[str, Any]:
+    """Thông tin chung cho trạng thái các mục: đã cài chưa; với full: gợi ý theo tài liệu, sổ tay đang dùng từng bộ,
+    bộ xếp hạng lại đang bật."""
+    ctx: dict[str, Any] = {"states": {a.id: installed(a) for a in ADDONS}, "foreign": None, "used": {},
+                           "rerank": None, "libs": {}}
+    if not full:
+        return ctx
+    from ..db import connect
+    from .ai_config import load_rerank
+    from .doclang import foreign_sources
+
+    conn = connect()
+    try:
+        try:
+            ctx["foreign"] = foreign_sources(conn)
+        except Exception:  # noqa: BLE001 - gợi ý không được làm hỏng trang
+            ctx["foreign"] = []
+        try:
+            ctx["used"] = _used_by(conn, ctx["states"])
+        except Exception:  # noqa: BLE001
+            log.debug("Không đọc được sổ tay đang dùng bộ đọc hiểu", exc_info=True)
+    finally:
+        conn.close()
+    try:
+        ctx["rerank"] = load_rerank()
+    except Exception:  # noqa: BLE001
+        pass
+    return ctx
+
+
+def _libs_size(addon: Addon, ctx: dict[str, Any]) -> int:
+    cache = ctx["libs"]
+    if addon.requirements not in cache:
+        cache[addon.requirements] = sum(_dist_size(n) for n in
+                                        _closure(_requirement_specs(BACKEND_DIR / addon.requirements)))
+    return cache[addon.requirements]
+
+
+def status(addon: Addon, ctx: dict[str, Any] | None = None) -> dict[str, Any]:
+    ctx = ctx or _context(full=False)
+    states = ctx["states"]
     job = _jobs.get(addon.id)
-    states = states if states is not None else {a.id: installed(a) for a in ADDONS}
     is_installed = states[addon.id]
     switch_from = next((tr(o.title) for o in _alternatives(addon) if states[o.id]), None) if not is_installed else None
     size = 0
     if is_installed:
-        size = sum(_dist_size(n) for n in _closure(_requirement_specs(BACKEND_DIR / addon.requirements)))
-        size += sum(_dir_size(d) for d in _data_dirs(addon))
+        # Dung lượng lấy lại được khi gỡ: mô hình, cộng thư viện dùng chung nếu không còn mục nào khác cần.
+        size = sum(_dir_size(d) for d in _data_dirs(addon))
+        if not _shares_libs(addon, states):
+            size += _libs_size(addon, ctx)
+    own_download, own_disk = _own_mb(addon)
+    libs = _packages_ready(addon)
+    m = _onnx_model(addon)
+    group = GROUPS.get(addon.group or "")
     return {
         "id": addon.id,
         "title": tr(addon.title),
-        "summary": tr(addon.summary),
-        "download_mb": addon.download_mb,
-        "disk_mb": addon.disk_mb,
+        "summary": tr(addon.summary or (m.note if m else "")),
+        "download_mb": own_download + (0 if libs else LIBS_DOWNLOAD_MB),
+        "disk_mb": own_disk + (0 if libs else LIBS_DISK_MB),
         "installed": is_installed,
         "size_mb": round(size / MB) if size else None,
         "pending_removal": addon.id in _pending(),
@@ -477,23 +637,20 @@ def status(addon: Addon, foreign: list[dict] | None = None, states: dict[str, bo
         "progress": job.get("progress") if job else None,
         "error": tr(job["error"]) if job and job.get("error") else None,
         "switch_from": switch_from,
-        "hint": _hint(addon, foreign or [], states) if foreign is not None else None,
+        "hint": _hint(addon, ctx["foreign"], states) if ctx["foreign"] is not None else None,
+        "kind": addon.kind,
+        "group": addon.group,
+        "group_title": tr(group[0]) if group else None,
+        "group_summary": tr(group[1]) if group else None,
+        "option": tr(addon.option) if addon.option else None,
+        "used_by": ctx["used"].get(addon.id, []),
+        "rerank_on": bool(m is not None and addon.kind == "rerank" and ctx["rerank"] == f"onnx:{m.id}"),
     }
 
 
 def all_status() -> list[dict[str, Any]]:
-    from ..db import connect
-    from .doclang import foreign_sources
-
-    conn = connect()
-    try:
-        foreign = foreign_sources(conn)
-    except Exception:  # noqa: BLE001 - gợi ý không được làm hỏng trang
-        foreign = []
-    finally:
-        conn.close()
-    states = {a.id: installed(a) for a in ADDONS}
-    return [status(a, foreign, states) for a in ADDONS]
+    ctx = _context()
+    return [status(a, ctx) for a in ADDONS]
 
 
 def _run_job(addon: Addon, action: str, work: Callable[[Callable[[str, float | None], None]], None]) -> None:
@@ -548,6 +705,7 @@ def install(addon_id: str) -> None:
             _prune(addon)
             if not _packages_ready(addon):
                 raise AddonError(tr("Đã cài nhưng chưa dùng được. Hãy khởi động lại ResearchBook rồi thử lại."))
+            _libraries_changed()
         if not _data_ready(addon):
             _fetch_data(addon, report)
         exact_gen = None
@@ -578,19 +736,36 @@ def uninstall(addon_id: str) -> str:
     def work(report: Callable[[str, float | None], None]) -> None:
         report(N_("Đang gỡ"), None)
         _remove(addon)
+        if addon.onnx and any(d.exists() for d in _data_dirs(addon)):
+            # Tệp mô hình đang mở (Windows khoá tệp khi đang đọc tài liệu / xếp hạng): xoá nốt lúc khởi động lại.
+            _set_pending(_pending() + [addon.id])
         _after_change(addon)
 
     _start(addon, "uninstall", work)
     return tr("Đang gỡ {name}.", name=tr(addon.title))
 
 
+def _libraries_changed() -> None:
+    """Vừa cài / gỡ thư viện dùng chung: các phần nhớ sẵn "đã cài thư viện chưa" phải kiểm tra lại."""
+    from ..retrieval import local_embed
+
+    local_embed._packages = None
+
+
 def _remove(addon: Addon) -> None:
     names = _removable(addon)
     if names:
         _pip(["uninstall", *names])
+    m = _onnx_model(addon)
+    if m is not None:
+        from ..retrieval import onnx_models
+
+        onnx_models.forget(m)   # bỏ phiên chạy trong bộ nhớ để xoá được tệp mô hình
     for d in _data_dirs(addon):
         shutil.rmtree(d, ignore_errors=True)
     _refresh_imports()
+    if names:
+        _libraries_changed()
 
 
 def _site_packages() -> Path:
@@ -616,17 +791,18 @@ def _prune(addon: Addon) -> int:
 
 
 def _after_change(addon: Addon, exact_gen: int | None = None) -> None:
-    """exact_gen: thế hệ ký tự của bản Việt–Anh–Pháp vừa được thay (None = thế hệ hiện tại)."""
-    if addon.variant:
+    """Sau khi cài / gỡ. exact_gen: thế hệ ký tự của bản Việt–Anh–Pháp vừa được thay (None = thế hệ hiện tại)."""
+    _libraries_changed()
+    if addon.variant == "multi" and installed(addon):
         from ..retrieval import local_embed
 
-        local_embed._packages = None
-        if addon.variant == "multi" and installed(addon):
-            # Lên bản đa ngôn ngữ: đọc lại các đoạn có chữ nước ngoài (bản Việt–Anh–Pháp đọc chúng kém hơn).
-            local_embed.purge_foreign_vectors(exact_gen)
+        # Lên bản đa ngôn ngữ: đọc lại các đoạn có chữ nước ngoài (bản Việt–Anh–Pháp đọc chúng kém hơn).
+        local_embed.purge_foreign_vectors(exact_gen)
+    if addon.kind == "embed":
         from ..retrieval.embedding import embed_in_background
 
-        embed_in_background()   # sổ tay đang dùng bộ chạy trên máy đọc tiếp ngay
+        # Sổ tay chọn bộ vừa cài đọc tiếp ngay; sổ tay đang dùng bộ vừa gỡ chuyển sang bộ mặc định và đọc bằng nó.
+        embed_in_background()
 
 
 def process_pending() -> None:
@@ -654,5 +830,5 @@ def process_pending() -> None:
     _set_pending(left)
 
 
-__all__ = ["ADDONS", "Addon", "AddonError", "all_status", "find", "install", "installed", "process_pending",
-           "status", "uninstall"]
+__all__ = ["ADDONS", "Addon", "AddonError", "GROUPS", "all_status", "download_mb", "find", "install", "installed",
+           "process_pending", "status", "uninstall"]

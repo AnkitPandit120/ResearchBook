@@ -9,7 +9,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 
 const CLI = path.join(__dirname, "..", "bin", "rsbook.js");
-const seen = { retrieve: [], uploads: 0, uploadBytes: 0, deletes: [], chats: [], patches: [] };
+const seen = { retrieve: [], uploads: 0, uploadBytes: 0, deletes: [], chats: [], patches: [], studio: [] };
 const NOTEBOOKS = [
   { id: "nb1", title: "Sổ thử", source_count: 1, updated_at: "x" },
   { id: "nb2", title: "Lịch sử Việt Nam", source_count: 0, updated_at: "x" },
@@ -65,6 +65,16 @@ function fakeBackend() {
           ["usage", { cost_usd: 0.0012 }],
           ["done", { message_id: "m1", status: "done" }],
         ], 150);
+      }
+      if (u.startsWith("/api/notebooks/nb1/studio/")) {
+        seen.studio.push({ task: u.split("/").pop(), body: JSON.parse(body.toString("utf8")) });
+        return sse(res, [
+          ["start", { task: "presentation", title: "Bản trình bày" }],
+          ["progress", { stage: "write", done: 0, total: 1, message: "Đang viết kết quả…" }],
+          ["token", { text: "# Deck\n\n## Trang 1\n- Ý [1]" }],
+          ["usage", { cost_usd: 0.002 }],
+          ["done", { note_id: "n9", note: { id: "n9", kind: "presentation", title: "Bản trình bày 6 trang chiếu", content: "# Deck\n\n## Trang 1\n- Ý [1]" } }],
+        ]);
       }
       if (u === "/api/notebooks/nb1/retrieve") {
         seen.retrieve.push(JSON.parse(body.toString("utf8")));
@@ -226,6 +236,32 @@ async function main() {
       assert.ok(names.includes("wait_sources") && names.includes("server_info"));
     });
 
+    const studioTool = r5.length && (await mcp(env, [["tools/list", {}]]))[0].result.tools.find((t) => t.name === "create_studio_note");
+    check("13 Studio: có report / presentation, bỏ outline / timeline", () => {
+      const tasks = studioTool.inputSchema.properties.task.enum;
+      for (const k of ["summary", "report", "presentation", "custom"]) assert.ok(tasks.includes(k), k);
+      for (const k of ["outline", "timeline"]) assert.ok(!tasks.includes(k), k);
+      assert.match(studioTool.description, /presentation/);
+    });
+    const r13 = await mcp(env, [
+      call("create_studio_note", { notebook: "nb1", task: "report" }),
+      call("create_studio_note", { notebook: "nb1", task: "presentation", topic: "  " }),
+      call("create_studio_note", { notebook: "nb1", task: "timeline", topic: "x" }),
+      call("create_studio_note", { notebook: "nb1", task: "presentation", topic: "Hai mốc lịch sử", count: 6 }),
+    ]);
+    check("13 Studio: report / presentation cần topic, timeline bị từ chối, không gọi máy chủ", () => {
+      assert.match(text(r13[0]), /report cần topic/);
+      assert.match(text(r13[1]), /presentation cần topic/);
+      assert.match(text(r13[2]), /task phải là một trong/);
+      assert.strictEqual(seen.studio.length, 1);
+    });
+    check("13 Studio: tạo bản trình bày gửi đúng topic + count", () => {
+      assert.ok(!r13[3].result.isError, text(r13[3]));
+      assert.deepStrictEqual(seen.studio[0], { task: "presentation", body: { topic: "Hai mốc lịch sử", count: 6 } });
+      assert.strictEqual(r13[3].result.structuredContent.kind, "presentation");
+      assert.match(text(r13[3]), /## Trang 1/);
+    });
+
     const r6 = await mcp(env, [
       call("list_sources", { notebook: "lich su viet" }),
       call("list_sources", { notebook: "Lịch sử" }),
@@ -273,12 +309,16 @@ async function main() {
     ]);
     check("09 xoá thật bằng id", () => {
       assert.strictEqual(r8[0].result.structuredContent.status, "deleted");
-      assert.deepStrictEqual(seen.deletes, ["/api/notebooks/nb2", "/api/notes/n1"]);
+      // Các lệnh trong một lượt chạy song song: thứ tự hai lệnh DELETE không cố định.
+      assert.deepStrictEqual([...seen.deletes].sort(), ["/api/notebooks/nb2", "/api/notes/n1"]);
     });
     check("10 sửa notebook và nối thêm vào ghi chú", () => {
       assert.strictEqual(r8[2].result.structuredContent.status, "updated");
-      assert.deepStrictEqual(seen.patches[0], { url: "/api/notebooks/nb2", body: { title: "Sử Việt" } });
-      assert.strictEqual(seen.patches[1].body.content, "Dòng đầu\n\nDòng thêm");
+      // Hai lệnh sửa cũng chạy song song: tìm theo địa chỉ, không theo thứ tự.
+      const nbPatch = seen.patches.find((p) => p.url === "/api/notebooks/nb2");
+      const notePatch = seen.patches.find((p) => p.url !== "/api/notebooks/nb2");
+      assert.deepStrictEqual(nbPatch, { url: "/api/notebooks/nb2", body: { title: "Sử Việt" } });
+      assert.strictEqual(notePatch.body.content, "Dòng đầu\n\nDòng thêm");
     });
 
     const s = session(env);

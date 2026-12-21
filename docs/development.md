@@ -181,6 +181,13 @@ ResearchBook hoạt động theo kiến trúc **RAG** (tạo sinh tăng cường
 - *Cài đặt → Đọc hiểu nguồn* còn chọn được bộ cho notebook tạo sau này (notebook đã có không đổi theo) và xoá dữ liệu đọc hiểu của bộ không còn dùng.
 - Khi cập nhật lên bản đổi cách mã hoá của một bộ (như v1.8: thêm tên nguồn / chương cho OpenAI, chia nhóm theo chương cho các bộ đọc theo ngữ cảnh), notebook đang dùng bộ đó tự đọc lại ở nền một lần; trong lúc đó vẫn tìm bằng bản cũ, đọc xong thì bản cũ tự được xoá.
 
+**Bộ chạy trên máy** (*Cài đặt → Bộ cài*; từ v1.9.11 mỗi bộ cài riêng, **không bộ nào tự tải**): ba bộ đọc hiểu khác nhau — **E5 Small** (một thẻ, chọn một trong hai bản: *Cơ bản* Việt–Anh–Pháp ~66 MB hoặc *Nâng cao* đa ngôn ngữ ~129 MB; đổi bản thì bản kia được gỡ), **BGE-M3 · Tốt nhất** (~560 MB, đọc tốt nhất, chậm hơn ~3 lần) và **Granite 97M · Nhẹ** (~118 MB) — cùng **BGE Reranker v2 M3** (~560 MB, xếp hạng lại trên máy). Thư viện chạy mô hình (onnxruntime, tokenizers, numpy; ~85 MB) cài kèm bộ đầu tiên và chỉ gỡ khi gỡ bộ cuối cùng.
+
+- Bộ mặc định (`EMBEDDING_PROVIDER=auto`) là bộ chạy trên máy đã cài: E5 Small, rồi BGE-M3, Granite; chưa cài bộ nào thì dùng API (Gemini / OpenAI) nếu có key, không thì tìm theo từ khoá.
+- Bộ chưa cài vẫn hiện trong danh sách của notebook và ở *Cài đặt → Đọc hiểu nguồn* (bộ cho notebook mới, xếp hạng lại) với dòng "Chưa cài" kèm dung lượng tải và lối tắt sang *Bộ cài*; chọn nó không tải gì.
+- Gỡ bộ đang có notebook dùng: app hỏi lại, kèm tên các notebook đó. Sau khi gỡ, các notebook ấy tạm dùng bộ mặc định (hoặc tìm theo từ khoá); phần đã đọc được giữ, cài lại là dùng tiếp ngay. Gỡ bộ xếp hạng lại đang bật thì kết quả tìm giữ thứ tự cũ.
+- Lên từ v1.9.10 (bản tự tải BGE-M3 + Granite lúc khởi động, thêm ~700 MB): lần chạy đầu tiên xoá **một lần** các mô hình không notebook nào chọn, không phải bộ mặc định / bộ cho notebook mới / bộ xếp hạng lại đang bật (`services/cleanup.py`, ghi nhật ký). Mô hình được giữ hiện "Đã cài" ở *Bộ cài*. Biến `ONNX_AUTO_DOWNLOAD` đã bỏ.
+
 **Xếp hạng lại kết quả tìm (rerank)** (từ v1.8, *Cài đặt → Đọc hiểu nguồn*, mặc định tắt): với tài liệu dài, ~30 đoạn tìm được đầu tiên được một model xếp hạng lại (Voyage Rerank 3 / 3 Lite, Cohere Rerank 5 Pro / Fast, Jina Reranker v3.5; dùng chung key ở mục đọc hiểu) đọc cùng câu hỏi rồi đưa đoạn sát ý nhất lên đầu. Tốn khoảng $0.0005-0.001 mỗi câu hỏi (Voyage tặng 200 triệu token đầu). Lỗi hay mất mạng thì giữ thứ tự cũ, chat không bị ảnh hưởng. Đo trên một notebook 1.008 đoạn: đoạn đúng đứng đầu kết quả tăng từ 25% lên 100% với câu trích nguyên văn và từ 85% lên 100% với câu hỏi gọi tên chương / mục.
 
 Nguồn nhỏ (dưới ~100.000 token) được gửi **toàn bộ** cho AI nên không cần tra cứu.

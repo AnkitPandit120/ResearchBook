@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BrainCircuit, Check, ChevronUp, Loader2, Settings2, TriangleAlert } from "lucide-react";
+import { BrainCircuit, Check, ChevronUp, Loader2, PackagePlus, Settings2, TriangleAlert } from "lucide-react";
 import { api } from "../../api/client";
 import { keys, useIndexStatus } from "../../api/hooks";
 import type { EmbeddingOption, IndexStatus } from "../../api/types";
@@ -182,9 +182,10 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
   const usable = list.filter((o) => o.available);
   // Hãng còn thiếu key: gom lại một dòng dẫn sang Cài đặt cho gọn.
   const needKey = [...new Set(list.filter((o) => !o.available && o.needs_key).map((o) => providerName(o.provider)))];
-  const localMissing = list.find((o) => o.provider === "local" && !o.available);
-  // Bộ chạy trên máy: chưa cài, hoặc nên đổi sang bộ đa ngôn ngữ vì sổ tay có tài liệu chữ nước ngoài.
-  const localNote = list.find((o) => o.provider === "local" && o.hint)?.hint ?? localMissing?.reason;
+  // Bộ chạy trên máy chưa cài: hiện kèm dung lượng, bấm thì sang Cài đặt → Bộ cài (không bao giờ tự tải).
+  const missing = list.filter((o) => !o.available && o.addon);
+  // Nên đổi sang bản E5 đa ngôn ngữ vì sổ tay có tài liệu chữ nước ngoài.
+  const localNote = list.find((o) => o.provider === "local" && o.available && o.hint)?.hint;
 
   return (
     <div className="w-[20rem] max-w-[calc(100vw-2rem)]">
@@ -241,6 +242,30 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
           {usable.length === 0 && (
             <p className="px-2.5 py-2 text-xs text-fg-3">{t("Chưa có bộ đọc hiểu nào dùng được. Thêm key trong Cài đặt.")}</p>
           )}
+        </div>
+      )}
+
+      {missing.length > 0 && (
+        <div className="mt-1.5 border-t border-line pt-1.5">
+          <div className="px-2.5 pb-0.5 text-[10.5px] font-medium uppercase tracking-wide text-fg-3">{t("Chạy trên máy, chưa cài")}</div>
+          {missing.map((o) => (
+            <Link
+              key={o.id}
+              to="/settings?tab=addons"
+              state={settingsFrom}
+              onClick={close}
+              className="flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-subtle"
+            >
+              <span className="mt-px opacity-70">
+                <ProviderLogo id={o.provider} label={o.label} size="sm" decorative />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-fg-2">{o.label}</span>
+                <span className="block text-[11px] leading-snug text-fg-3">{o.reason}</span>
+              </span>
+              <PackagePlus className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
+            </Link>
+          ))}
         </div>
       )}
 

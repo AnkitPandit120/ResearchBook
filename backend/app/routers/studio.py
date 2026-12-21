@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import get_db
-from ..i18n import tr
+from ..i18n import N_, tr
 from ..providers.registry import ModelError, ModelRegistry, get_registry
 from ..services import budget
 from ..services.langdetect import detect, notebook_answer_lang, notebook_doc_lang
@@ -18,13 +18,20 @@ from ..providers.model_info import LEVELS, ModelInfo
 from ..studio import audio as audio_mod
 from ..i18n import use as use_lang
 from ..studio.prompts import (DEFAULT_LANG, FLASH_DEFAULT, FLASH_MAX, FLASH_MIN, QUIZ_DEFAULT, QUIZ_MAX, QUIZ_MIN,
-                              TASKS, TOPIC_MAX_CHARS, auto_reasoning, custom_task, out_lang)
+                              TASKS, TOPIC_MAX_CHARS, auto_reasoning, custom_task, out_lang, slide_count)
 from ..studio.templates import get_template
 from ..studio.service import StudioRequest, run_studio
 
 router = APIRouter(tags=["studio"])
 
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+
+# Tác vụ bắt buộc nhập mô tả / yêu cầu -> thông báo khi bỏ trống (422).
+TOPIC_REQUIRED = {
+    "mindmap": N_("Hãy mô tả chủ đề để AI biết cần vẽ sơ đồ tư duy về điều gì."),
+    "report": N_("Hãy nhập yêu cầu để AI biết cần viết báo cáo về điều gì."),
+    "presentation": N_("Hãy nhập yêu cầu để AI biết cần làm bản trình bày về điều gì."),
+}
 
 
 class StudioTaskOut(BaseModel):
@@ -40,9 +47,11 @@ class StudioRunBody(BaseModel):
     model: str | None = Field(default=None, max_length=200)
     # Bỏ qua: Studio tự chọn mức suy luận theo tác vụ (giữ trường để bản giao diện cũ không lỗi).
     reasoning_level: str | None = Field(default=None, pattern="^(off|low|medium|high)$")
-    # Chủ đề / định hướng (Ôn tập & Câu hỏi, Bài kiểm tra, Sơ đồ tư duy). Không bắt buộc, trừ Sơ đồ tư duy.
+    # Chủ đề / định hướng (Ôn tập & Câu hỏi, Bài kiểm tra...). Bắt buộc với Sơ đồ tư duy, Báo cáo, Bản trình bày
+    # (với hai tác vụ sau đây là yêu cầu của người dùng).
     topic: str | None = Field(default=None, max_length=TOPIC_MAX_CHARS)
-    # Số câu của Bài kiểm tra / số thẻ của Thẻ ghi nhớ (5-50).
+    # Số câu của Bài kiểm tra / số thẻ của Thẻ ghi nhớ (5-50) / số trang chiếu của Bản trình bày (5-20; lớn hơn thì
+    # lấy 20).
     count: int | None = Field(default=None, ge=min(QUIZ_MIN, FLASH_MIN), le=max(QUIZ_MAX, FLASH_MAX))
     # Tóm tắt âm thanh: 2 / 5 / 10 phút, "dialogue" (2 người) | "narration" (1 người đọc), giọng, model đọc.
     minutes: int | None = Field(default=None, ge=1, le=10)
@@ -177,8 +186,11 @@ def run_task(
 
     Không gửi model -> dùng model Studio đã lưu của notebook, rồi tới model gợi ý cho Studio (model rẻ).
     Mức suy luận do Studio TỰ CHỌN theo tác vụ (Thấp / Vừa / Cao, không có Tức thì): tóm tắt, dòng thời gian
-    Thấp; câu hỏi thường gặp, mục lục, hướng dẫn ôn tập, bài kiểm tra Vừa; bài kiểm tra từ 25 câu và sơ đồ
-    tư duy Cao. Nguồn dài: bước đọc từng phần luôn ở mức Thấp, chỉ bước viết kết quả dùng mức của tác vụ.
+    Thấp; câu hỏi thường gặp, mục lục, hướng dẫn ôn tập, bài kiểm tra, bản trình bày Vừa; bài kiểm tra từ 25 câu,
+    bản trình bày từ 15 trang chiếu, sơ đồ tư duy và báo cáo Cao. Nguồn dài: bước đọc từng phần luôn ở mức Thấp, chỉ
+    bước viết kết quả dùng mức của tác vụ.
+    Báo cáo / Bản trình bày: `topic` là yêu cầu của người dùng (bắt buộc); bản trình bày nhận `count` = số trang chiếu
+    nội dung (5-20, mặc định 10, ngoài khoảng thì kéo về giới hạn gần nhất).
     Ngôn ngữ kết quả theo "Ngôn ngữ trả lời" của notebook: xem output_lang().
     """
     nb = db.execute(
@@ -199,7 +211,7 @@ def run_task(
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không có tác vụ Studio này"))
     if task.topic_required and not topic:
-        raise HTTPException(422, tr("Hãy mô tả chủ đề để AI biết cần vẽ sơ đồ tư duy về điều gì."))
+        raise HTTPException(422, tr(TOPIC_REQUIRED.get(task.key, TOPIC_REQUIRED["mindmap"])))
     try:
         info, provider = studio_model(registry, body.model, nb["studio_model"])
     except ModelError as exc:
@@ -226,6 +238,8 @@ def run_task(
         count = body.count or QUIZ_DEFAULT
     elif task.key == "flashcards":
         count = body.count or FLASH_DEFAULT
+    elif task.key == "presentation":
+        count = slide_count(body.count)
     else:
         count = None
     lang, setting, _ = output_lang(db, notebook_id, topic)

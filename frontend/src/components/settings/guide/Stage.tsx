@@ -9,7 +9,9 @@ import "./guide.css";
  * dàn trên khung thiết kế cố định w x h px rồi phóng theo bề rộng thật (transform: scale) nên luôn sắc nét,
  * bố cục không xô lệch dù màn hẹp hay hộp thoại xem to. Chuyển động chia thành các bước (beats, ms): cảnh đổi
  * class theo bước hiện tại, CSS lo phần chuyển tiếp. Hết vòng thì mờ dần rồi lặp lại.
- * - Giảm chuyển động (prefers-reduced-motion): đứng yên ở bước `still` (khung có ý nghĩa nhất), không hiệu ứng.
+ * - Giảm chuyển động (prefers-reduced-motion - vd. Windows tắt "Hiệu ứng hoạt ảnh" cho máy yếu): vẫn đi qua từng bước
+ *   như trình chiếu (con trỏ nhảy tới nút, hộp thoại hiện ra) nhưng không có hiệu ứng trượt / mờ / gõ chữ (guide.css).
+ *   Đứng yên hẳn ở một khung thì người xem không thấy được các bước - đó mới là nội dung của ảnh minh hoạ.
  * - Khuất khỏi màn hình, tab bị ẩn hoặc `paused`: dừng hẳn bộ đếm và các hiệu ứng CSS (đỡ tốn CPU máy yếu).
  * - Con trỏ chuột tự tìm phần tử đích theo data-c="…" nên vẫn trỏ đúng nút dù chữ dịch dài ngắn khác nhau.
  */
@@ -30,7 +32,7 @@ export interface StageProps {
   /** Khung thiết kế [rộng, cao] px (sizes.ts). */
   size: readonly [number, number];
   beats: readonly number[];
-  /** Bước hiển thị khi người dùng bật giảm chuyển động. */
+  /** Khung có ý nghĩa nhất: hiện khi bật giảm chuyển động mà ảnh chưa chạy (khuất màn hình, đang tạm dừng). */
   still: number;
   /** Mô tả cho trình đọc màn hình (đã dịch). */
   label: string;
@@ -116,9 +118,9 @@ export function Stage({ size, beats, still, label, paused, cursor, className = "
   const [scale, setScale] = useState(0);
   const reduced = useReducedMotion();
   const onScreen = useOnScreen(boxRef);
-  const running = onScreen && !paused && !reduced;
+  const running = onScreen && !paused;
   const tl = useTimeline(beats, running);
-  const step = reduced ? still : tl.step;
+  const step = reduced && !running ? still : tl.step;
   const fading = !reduced && tl.phase !== "play";
   const instant = reduced || tl.phase === "reset";
 

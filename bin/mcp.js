@@ -19,7 +19,9 @@ const MAX_TOTAL_MB = Math.max(MAX_FILE_MB, Number(process.env.RESEARCHBOOK_MCP_M
 const FILE_DIRS = (process.env.RESEARCHBOOK_MCP_FILE_DIRS || "").split(path.delimiter).map((d) => d.trim()).filter(Boolean);
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_READ_CHARS = 60000;
-const STUDIO_TASKS = ["summary", "faq", "outline", "timeline", "study_guide", "quiz", "mindmap", "flashcards", "custom"];
+// outline / timeline: máy chủ vẫn chạy được (ghi chú cũ, API cũ) nhưng không còn ở Studio từ 1.9.11.
+const STUDIO_TASKS = ["summary", "faq", "study_guide", "quiz", "mindmap", "flashcards", "report", "presentation", "custom"];
+const TOPIC_REQUIRED = ["mindmap", "report", "presentation"];
 const TASK_KEEP_MS = 60 * 60 * 1000;
 const MAX_TASKS = 30;
 const MAX_RUNNING_TASKS = 4;
@@ -911,7 +913,7 @@ const TOOLS = [
     name: "create_studio_note",
     title: "Generate a Studio note",
     description:
-      "Make ResearchBook's Studio generate a document from the notebook's sources and save it as a note: summary, faq, outline (topic index), timeline, study_guide, quiz, mindmap (needs topic), flashcards, or custom (the user's own prompt template, see list_templates). By default it uses the notebook's enabled sources; pass source_ids to run on specific sources only (e.g. one template per paper). COSTS MONEY (paid AI API with the user's key; long notebooks take several calls and minutes, so prefer background=true). Use only when the user asks for such an output from ResearchBook.",
+      "Make ResearchBook's Studio generate a document from the notebook's sources and save it as a note: summary, faq, study_guide, quiz, mindmap (needs topic), flashcards, report (detailed structured report; topic = the request), presentation (slide deck, downloadable as .pptx in ResearchBook; topic = the request, count = 5-20 slides), or custom (the user's own prompt template, see list_templates). By default it uses the notebook's enabled sources; pass source_ids to run on specific sources only (e.g. one template per paper). COSTS MONEY (paid AI API with the user's key; long notebooks take several calls and minutes, so prefer background=true). Use only when the user asks for such an output from ResearchBook.",
     inputSchema: {
       type: "object",
       properties: {
@@ -925,8 +927,8 @@ const TOOLS = [
           maxItems: 50,
           description: "Only use these sources (ids from list_sources; must be ready). Default: the enabled sources.",
         },
-        topic: { type: "string", description: "Focus / topic (optional; required for mindmap)." },
-        count: { type: "integer", minimum: 5, maximum: 50, description: "Number of questions (quiz) or cards (flashcards)." },
+        topic: { type: "string", description: "Request / focus for this run (optional; required for mindmap, report and presentation)." },
+        count: { type: "integer", minimum: 5, maximum: 50, description: "Number of questions (quiz), cards (flashcards) or slides (presentation: 5-20, default 10)." },
         model: { type: "string", description: "Model id from list_models (default: the Studio default model)." },
         background: BACKGROUND_ARG,
       },
@@ -938,7 +940,7 @@ const TOOLS = [
     background: true,
     async run({ notebook, task, template, source_ids, topic, count, model }, ctx) {
       if (!STUDIO_TASKS.includes(task)) throw new UserError(`task phải là một trong: ${STUDIO_TASKS.join(", ")}.`);
-      if (task === "mindmap" && !(topic && String(topic).trim())) throw new UserError("mindmap cần topic (chủ đề).");
+      if (TOPIC_REQUIRED.includes(task) && !(topic && String(topic).trim())) throw new UserError(`${task} cần topic (chủ đề / yêu cầu).`);
       const nb = await resolveNotebook(ctx, notebook);
       const body = {};
       if (task === "custom") body.template_id = (await resolveTemplate(ctx, template)).id;
@@ -1004,7 +1006,7 @@ const TOOLS = [
     name: "list_notes",
     title: "List notes",
     description:
-      "List the notes of a notebook (saved answers, Studio outputs such as summaries/FAQ/timelines, manual notes) with a short preview.",
+      "List the notes of a notebook (saved answers, Studio outputs such as summaries, reports, presentations, quizzes, manual notes) with a short preview.",
     inputSchema: {
       type: "object",
       properties: { notebook: NOTEBOOK_ARG },

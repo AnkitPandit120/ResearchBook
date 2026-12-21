@@ -119,6 +119,15 @@ for _lang, _ws in _WORDS.items():
 
 _TOKEN = re.compile(r"\w+", re.UNICODE)
 
+# Câu hỏi tiếng Đức rất ngắn, không có ä ö ü ß ("sind Hunde erlaubt?", "Zusammenfassung"): chỉ một hư từ nên chưa đủ
+# điểm. Vẫn nhận là tiếng Đức nếu có ít nhất một từ CHẮC CHẮN là tiếng Đức (chỉ tiếng Đức có trong _WORDS, không thể là
+# một âm tiết tiếng Việt gõ không dấu như "hat" = hát, "den" = đến, "mit" = mít, không trùng từ tiếng Anh / Pháp hay
+# gặp như "war", "man", "sein") và không có dấu hiệu của ngôn ngữ nào khác.
+_VI_SYLLABLE = re.compile(r"^(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?[aeiouy]{1,3}"
+                          r"(?:ng|nh|ch|[cmnpt])?$")
+_DE_SURE = (frozenset(w for w in _WORDS["de"] if _COUNTS[w] == 1 and not _VI_SYLLABLE.match(w))
+            - {"war", "man", "sein", "fur", "uber"})
+
 
 def _fold(word: str) -> str:
     word = unicodedata.normalize("NFD", word.replace("đ", "d"))
@@ -176,6 +185,8 @@ def detect(text: str | None, *, min_score: float = 1.5) -> str | None:
     ranked = sorted(s.items(), key=lambda kv: -kv[1])
     (best, top), (_, second) = ranked[0], ranked[1]
     if best not in LANGS or top < min_score or top < second * 1.4:
+        if best == "de" and second == 0 and any(_fold(t) in _DE_SURE for t in _TOKEN.findall(text.lower())):
+            return "de"
         return None
     return best
 

@@ -16,11 +16,11 @@ import asyncio
 import httpx
 from fastapi import APIRouter, HTTPException
 
-from ..retrieval import local_embed
 from ..retrieval import onnx_models
 from ..retrieval import rerank as rerank_mod
 from ..retrieval.catalog import CATALOG, LOCAL, PROVIDERS, EmbedProvider
-from ..retrieval.choice import ChoiceError, base_url, catalog_choices, default_spec, delete_vectors, parse, storage
+from ..retrieval.choice import (ChoiceError, base_url, catalog_choices, default_spec, delete_vectors, local_ready, parse,
+                                storage)
 from ..retrieval.embedding import Embedder, EmbeddingError, clear_errors, embed_in_background
 from ..db import connect
 from ..i18n import tr
@@ -81,7 +81,7 @@ def _settings_out() -> EmbeddingSettingsOut:
     return EmbeddingSettingsOut(
         local=EmbeddingModelOut(id=LOCAL, model=local.model, label=tr(local.label), dim=local.dim, price_per_m=None,
                                 max_tokens=local.max_tokens),
-        local_available=local_embed.packages_available(),
+        local_available=local_ready(),
         default=default_spec(off=off),
         new_notebooks=ai_config.load_new_notebook_embedding(),
         choices=[EmbeddingChoiceOut(**c) for c in catalog_choices()],
@@ -253,11 +253,11 @@ async def set_rerank(body: RerankChoice):
     if ranker is None:
         return RerankResult(ok=False, message=why or tr("Bộ xếp hạng lại này chưa dùng được."),
                             settings=_settings_out())
-    if ranker.provider == onnx_models.ONNX and not onnx_models.downloaded(onnx_models.BY_ID[ranker.model]):
-        onnx_models.ensure_in_background([ranker.model])
+    if ranker.provider == onnx_models.ONNX:
+        # Bộ chạy trên máy đã cài (chưa cài thì availability đã báo "Chưa cài", không tự tải): không cần key nên không
+        # gửi thử - nạp mô hình ~560 MB chỉ để thử thì tốn bộ nhớ, câu hỏi đầu tiên sẽ nạp.
         ai_config.set_rerank(spec)
-        return RerankResult(ok=True, message=tr("Đã bật xếp hạng lại bằng {name}. Đang tải mô hình về máy; trong lúc "
-                                                "tải, kết quả tìm kiếm giữ thứ tự cũ.", name=tr(ranker.label)),
+        return RerankResult(ok=True, message=tr("Đã bật xếp hạng lại bằng {name}.", name=tr(ranker.label)),
                             settings=_settings_out())
     try:
         problem = await asyncio.wait_for(asyncio.to_thread(_probe_rerank, ranker), VERIFY_TIMEOUT + 5)

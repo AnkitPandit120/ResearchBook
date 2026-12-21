@@ -1,3 +1,12 @@
+"""Các bộ chạy trên máy dạng ONNX tải từ Hugging Face (ghim phiên bản, kiểm tra SHA-256): BGE-M3, Granite 97M (đọc
+hiểu) và BGE Reranker v2 M3 (xếp hạng lại).
+
+Mỗi bộ là MỘT mục riêng ở Cài đặt → Bộ cài (services/addons.py): chỉ tải khi người dùng bấm cài, gỡ thì xoá thư mục
+mô hình. KHÔNG BAO GIỜ tự tải (kể cả khi chọn bộ chưa cài cho sổ tay / xếp hạng lại: bộ đó báo "Chưa cài" kèm dung
+lượng, sổ tay dùng bộ mặc định). Bản 1.9.10 từng tự tải BGE-M3 + Granite lúc khởi động: bản sau dọn một lần các mô
+hình không ai dùng (services/cleanup.py, drop_unused_onnx_models).
+"""
+
 from __future__ import annotations
 
 import hashlib
@@ -45,7 +54,6 @@ class OnnxModel:
     dim: int = 0
     max_tokens: int = 512
     context_tokens: int = 512
-    auto: bool = False
 
     @property
     def dirname(self) -> str:
@@ -55,36 +63,42 @@ class OnnxModel:
     def size(self) -> int:
         return sum(f.size for f in self.files.values())
 
+    @property
+    def addon(self) -> str:
+        """Mã mục ở Cài đặt → Bộ cài (services/addons.py) cài / gỡ mô hình này."""
+        return f"onnx-{self.id}"
+
     def url(self, name: str) -> str:
         return f"{HF}/{self.repo}/resolve/{self.revision}/{self.files[name].path}"
 
 
+# note: mô tả hiện ở thẻ của mục trong Cài đặt → Bộ cài (bộ đọc hiểu) / ở danh sách xếp hạng lại (bộ xếp hạng lại).
 MODELS: tuple[OnnxModel, ...] = (
     OnnxModel(
         "bge-m3", "embed", N_("BGE-M3 · Tốt nhất (chạy trên máy)"),
-        N_("Đọc hiểu tiếng Việt và hơn 100 ngôn ngữ tốt nhất trong các bộ chạy trên máy. Nặng (~590 MB), đọc tài liệu "
-           "chậm hơn bộ nhẹ khoảng 3 lần."),
+        N_("Đọc hiểu tiếng Việt và hơn 100 ngôn ngữ tốt nhất trong các bộ chạy trên máy, đọc trọn cả đoạn dài. Nặng: "
+           "đọc tài liệu chậm hơn bộ nhẹ khoảng 3 lần."),
         "Xenova/bge-m3", "4de13258303883538bd53b696b452bf8099f0858",
         {"model.onnx": RemoteFile("onnx/model_quantized.onnx",
                                   "0826f8c1ab9edf1801db86c61919d4d108e8bfc0b809ec823ad366882ff0b77d", 569694530),
          "tokenizer.json": RemoteFile("tokenizer.json",
                                       "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790", 17082821)},
-        "MIT", dim=1024, max_tokens=1024, context_tokens=8192, auto=True,
+        "MIT", dim=1024, max_tokens=1024, context_tokens=8192,
     ),
     OnnxModel(
         "granite-97m-r2", "embed", N_("Granite 97M · Nhẹ (chạy trên máy)"),
-        N_("Bộ nhẹ (~120 MB), nhanh, có hỗ trợ tiếng Việt; tìm tốt hơn bộ E5 Small cùng cỡ."),
+        N_("Nhẹ và nhanh, có hỗ trợ tiếng Việt và nhiều ngôn ngữ khác; tìm tốt hơn bộ E5 Small cùng cỡ."),
         "ibm-granite/granite-embedding-97m-multilingual-r2", "d0638e6c9b1f30388df3fd3187951b547c422883",
         {"model.onnx": RemoteFile("onnx/model_quint8_avx2.onnx",
                                   "a6022dd8220ea6f6595562a1328ee216f4a94faa55362f2f4747c80f1e78772e", 98247878),
          "tokenizer.json": RemoteFile("tokenizer.json",
                                       "4f2842d568e2724370aec203652a42ac783c7937f8347a1a2cc7506d71f1582f", 25301672)},
-        "Apache-2.0", dim=384, max_tokens=1024, context_tokens=32768, auto=True,
+        "Apache-2.0", dim=384, max_tokens=1024, context_tokens=32768,
     ),
     OnnxModel(
         "bge-reranker-v2-m3", "rerank", N_("BGE Reranker v2 M3 (chạy trên máy)"),
-        N_("Miễn phí, không cần key, hỗ trợ tiếng Việt. Tải ~590 MB lần đầu. Xếp lại 12 đoạn đầu nên mỗi câu hỏi chờ "
-           "thêm khoảng 5-10 giây."),
+        N_("Miễn phí, không cần key, hỗ trợ tiếng Việt. Xếp lại 12 đoạn đầu nên mỗi câu hỏi chờ thêm khoảng 5-10 "
+           "giây."),
         "onnx-community/bge-reranker-v2-m3-ONNX", "6f5ff65298512715a1e669753bc754d2bc8f367b",
         {"model.onnx": RemoteFile("onnx/model_quantized.onnx",
                                   "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d", 570727094),
@@ -104,9 +118,18 @@ class OnnxError(RuntimeError):
     pass
 
 
-def root() -> Path:
+class NoSpaceError(OnnxError):
+    """Ổ đĩa không đủ chỗ để tải mô hình."""
+
+
+def env_root() -> Path | None:
+    """Thư mục mô hình do bên ngoài chỉ định (ONNX_MODELS_DIR - bộ kiểm thử, công cụ đo)."""
     raw = os.getenv("ONNX_MODELS_DIR", "").strip()
-    return Path(raw).expanduser() if raw else MODELS_DIR
+    return Path(raw).expanduser() if raw else None
+
+
+def root() -> Path:
+    return env_root() or MODELS_DIR
 
 
 def model_dir(m: OnnxModel) -> Path:
@@ -126,16 +149,12 @@ def downloaded(m: OnnxModel) -> bool:
 
 
 def ready(m: OnnxModel) -> bool:
+    """Đã cài (Cài đặt → Bộ cài): có thư viện chạy mô hình và đủ tệp mô hình."""
     return packages_available() and downloaded(m)
-
-
-def auto_download_enabled() -> bool:
-    return os.getenv("ONNX_AUTO_DOWNLOAD", "on").strip().lower() not in ("0", "off", "false", "no")
 
 
 _state: dict[str, dict[str, Any]] = {}
 _state_lock = threading.Lock()
-_jobs: dict[str, threading.Thread] = {}
 
 
 def state(model_id: str) -> dict[str, Any]:
@@ -149,17 +168,16 @@ def _set(model_id: str, **kw: Any) -> None:
 
 
 def unavailable_reason(m: OnnxModel) -> str | None:
-    if not packages_available():
-        return tr("Chưa cài thư viện chạy trên máy: cài một bộ đọc hiểu ở Cài đặt → Bộ cài.")
-    if downloaded(m):
+    """Vì sao chưa dùng được (None = đã cài). Không bao giờ tự tải: chỉ dẫn tới Cài đặt → Bộ cài, kèm dung lượng."""
+    if ready(m):
         return None
     st = state(m.id)
     if st.get("phase") == "downloading":
         return tr("Đang tải mô hình về máy ({got}/{total} MB).", got=int(st.get("downloaded") or 0) >> 20,
                   total=m.size >> 20)
-    if st.get("phase") == "error":
-        return tr("Chưa tải được mô hình: {error}", error=st.get("error") or "")
-    return tr("Chưa tải mô hình về máy (~{mb} MB).", mb=m.size >> 20)
+    from ..services.addons import download_mb
+
+    return tr("Chưa cài (tải về khoảng {mb} MB): cài ở Cài đặt → Bộ cài.", mb=download_mb(m.addon))
 
 
 def _fetch(client: httpx.Client, m: OnnxModel, name: str, dest: Path, offset: int) -> None:
@@ -191,8 +209,10 @@ def _fetch(client: httpx.Client, m: OnnxModel, name: str, dest: Path, offset: in
 
 
 def ensure(m: OnnxModel, transport: httpx.BaseTransport | None = None) -> bool:
+    """Tải mô hình (CHẶN). CHỈ gọi khi người dùng bấm cài ở Cài đặt → Bộ cài (services/addons.py, luồng nền).
+    Tệp đã tải đúng thì giữ (tải tiếp phần còn thiếu); sai SHA-256 thì bỏ."""
     if downloaded(m):
-        _set(m.id, phase="ready", error=None)
+        _set(m.id, phase="ready", error=None, no_space=False)
         return True
     d = model_dir(m)
     try:
@@ -200,9 +220,9 @@ def ensure(m: OnnxModel, transport: httpx.BaseTransport | None = None) -> bool:
         missing = [n for n, f in m.files.items() if not ((d / n).is_file() and (d / n).stat().st_size == f.size)]
         need = sum(m.files[n].size for n in missing)
         if shutil.disk_usage(d).free < need + FREE_SPACE_MARGIN:
-            raise OnnxError(tr("không đủ dung lượng ổ đĩa (cần ~{mb} MB).", mb=need >> 20))
+            raise NoSpaceError(tr("không đủ dung lượng ổ đĩa (cần ~{mb} MB).", mb=need >> 20))
         offset = sum(f.size for n, f in m.files.items() if n not in missing)
-        _set(m.id, phase="downloading", downloaded=offset, total=m.size, error=None)
+        _set(m.id, phase="downloading", downloaded=offset, total=m.size, error=None, no_space=False)
         with httpx.Client(timeout=httpx.Timeout(60, read=120), follow_redirects=True, transport=transport) as client:
             for name in missing:
                 _fetch(client, m, name, d / name, offset)
@@ -210,29 +230,19 @@ def ensure(m: OnnxModel, transport: httpx.BaseTransport | None = None) -> bool:
     except (OnnxError, OSError, httpx.HTTPError) as exc:
         message = str(exc) if isinstance(exc, OnnxError) else tr("kiểm tra kết nối mạng rồi thử lại.")
         log.warning("Không tải được mô hình %s: %s", m.id, exc)
-        _set(m.id, phase="error", error=message)
+        _set(m.id, phase="error", error=message, no_space=isinstance(exc, NoSpaceError))
         return False
-    _set(m.id, phase="ready", error=None)
+    _set(m.id, phase="ready", error=None, no_space=False)
     log.info("Đã tải mô hình %s vào %s", m.id, d)
     return True
 
 
-def ensure_in_background(ids: Sequence[str]) -> None:
-    for model_id in ids:
-        m = find(model_id)
-        if m is None or downloaded(m):
-            continue
-        job = _jobs.get(m.id)
-        if job is not None and job.is_alive():
-            continue
-        job = threading.Thread(target=ensure, args=(m,), name=f"onnx-{m.id}", daemon=True)
-        _jobs[m.id] = job
-        job.start()
-
-
-def auto_download() -> None:
-    if auto_download_enabled() and packages_available():
-        ensure_in_background([m.id for m in MODELS if m.auto])
+def forget(m: OnnxModel) -> None:
+    """Sắp gỡ mô hình: bỏ phiên chạy đang giữ trong bộ nhớ (để xoá được tệp) và trạng thái tải cũ."""
+    with _load_lock:
+        _runtime.pop(m.id, None)
+    with _state_lock:
+        _state.pop(m.id, None)
 
 
 _runtime: dict[str, tuple[Any, Any, tuple[str, ...]]] = {}
@@ -361,7 +371,8 @@ class OnnxEmbedder:
         return ready(self.spec_model)
 
     def prepare(self) -> bool:
-        return ensure(self.spec_model) and packages_available()
+        """Không bao giờ tải: chưa cài (Cài đặt → Bộ cài) thì sổ tay chưa đọc được bằng bộ này."""
+        return ready(self.spec_model)
 
     def embed(self, texts: Sequence[str], *, query: bool, titles: Sequence[str | None] | None = None,
               client: Any = None) -> tuple[list[list[float]], int]:
@@ -369,6 +380,6 @@ class OnnxEmbedder:
         return embed_texts(self.spec_model, docs)
 
 
-__all__ = ["BY_ID", "MODELS", "ONNX", "OnnxEmbedder", "OnnxError", "OnnxModel", "auto_download", "downloaded",
-           "embed_texts", "ensure", "ensure_in_background", "find", "model_dir", "packages_available", "ready",
-           "rerank_scores", "state", "unavailable_reason"]
+__all__ = ["BY_ID", "MODELS", "ONNX", "NoSpaceError", "OnnxEmbedder", "OnnxError", "OnnxModel", "downloaded",
+           "embed_texts", "ensure", "env_root", "find", "forget", "model_dir", "packages_available", "ready",
+           "rerank_scores", "root", "state", "unavailable_reason"]

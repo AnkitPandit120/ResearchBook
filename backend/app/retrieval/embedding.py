@@ -894,9 +894,9 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     if embedder is None:
         if nb.unavailable:
             out["message"] = tr("{reason} AI đang tìm theo từ khoá.", reason=nb.unavailable)
-        elif settings.embedding_provider in ("auto", "local") and not local_embed.packages_available():
-            out["message"] = tr("AI đang tìm theo từ khoá vì chưa cài bộ đọc hiểu chạy trên máy. Hãy tắt rồi mở lại "
-                                "ResearchBook để tự cài.")
+        elif settings.embedding_provider in ("auto", "local") and not choice.local_specs():
+            out["message"] = tr("AI đang tìm theo từ khoá vì chưa cài bộ đọc hiểu chạy trên máy: tải về ở Cài đặt → "
+                                "Bộ cài.")
         return out
     local = isinstance(embedder, LocalEmbedder)
     out["provider"] = embedder.provider

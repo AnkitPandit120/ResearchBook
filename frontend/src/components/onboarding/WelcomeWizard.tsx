@@ -9,7 +9,7 @@ import { LanguagePicker } from "../common/LanguagePicker";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { Spinner } from "../common/Status";
 import { Button, Dialog, toast } from "../common/ui";
-import { ADDONS_KEY, AddonCard } from "../settings/AddonsPanel";
+import { AddonList, useAddons } from "../settings/AddonsPanel";
 import { AI_CONFIG_KEY } from "../settings/AIProvidersPanel";
 
 /**
@@ -377,11 +377,8 @@ function ModelStep({ p, apply }: { p: ProviderSettings | null; apply: (p: Provid
 // ------------------------------------------------------------------ bước 3: bộ đọc hiểu trên máy (tuỳ chọn)
 
 function ReaderStep() {
-  const list = useQuery({
-    queryKey: ADDONS_KEY,
-    queryFn: api.addons,
-    refetchInterval: (q) => (q.state.data?.some((a) => a.busy) ? 1000 : false),
-  });
+  // Lần đầu chỉ gợi ý E5 Small (nhẹ, đủ cho hầu hết tài liệu); BGE-M3, Granite, bộ xếp hạng lại ở Cài đặt → Bộ cài.
+  const list = useAddons();
   return (
     <div>
       <p className="text-sm leading-relaxed text-fg-2">
@@ -395,7 +392,7 @@ function ReaderStep() {
         ) : list.isError ? (
           <p className="text-sm text-danger">{list.error.message}</p>
         ) : (
-          list.data.map((a) => <AddonCard key={a.id} addon={a} />)
+          <AddonList addons={list.data.filter((a) => a.group === "e5")} />
         )}
       </div>
       <p className="mt-3 text-xs text-fg-3">{t("Có thể cài hoặc gỡ sau ở Cài đặt → Bộ cài. Đang tải vẫn bấm Xong được.")}</p>

@@ -215,6 +215,7 @@ def test_old_version_vectors_search_meanwhile_then_are_purged(report_nb, client,
 
 def test_old_local_version_is_used_while_rereading(report_nb, monkeypatch):
     monkeypatch.setattr(local_embed, "_packages", True)
+    monkeypatch.setattr(local_embed, "model_ready", lambda: True)   # E5 Small đã cài (thư viện + mô hình)
     monkeypatch.setattr(LocalEmbedder, "ready", lambda self: True)
     conn = connect()
     try:

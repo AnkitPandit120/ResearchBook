@@ -1,4 +1,6 @@
-"""Ghi chú: tạo / sửa / xoá, và "Lưu vào ghi chú" từ một câu trả lời chat."""
+"""Ghi chú: tạo / sửa / xoá, "Lưu vào ghi chú" từ một câu trả lời chat, và tải về (.md / .txt / .docx; Bản trình bày
+thêm .pptx). Tải về theo cùng quy tắc khoá notebook như mọi API khác (NotebookLockMiddleware: vé qua header hoặc
+?unlock=), thông báo lỗi theo ?lang= / X-RB-Lang."""
 
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from ..chat.citation_check import refresh_citations
 from ..db import get_db, new_id, now_iso
 from ..i18n import tr
 from ..schemas import Note, NoteCreate, NoteUpdate
-from ..studio.export import ascii_filename, export_lang, note_to_markdown, safe_filename
+from ..studio.export import ascii_filename, export_lang, note_to_markdown, note_to_text, safe_filename
 
 router = APIRouter(tags=["notes"])
 
@@ -146,24 +148,69 @@ def update_note(note_id: str, body: NoteUpdate, db: sqlite3.Connection = Depends
     return _get(db, note_id)
 
 
+MEDIA_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+MEDIA_PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+
+
+def _export_input(db: sqlite3.Connection, note_id: str) -> tuple[Note, dict, str | None, str]:
+    """(ghi chú, dữ liệu ghi chú, tên notebook, ngôn ngữ khung file). Khung file (Nguồn trích dẫn, Xuất từ...) cùng
+    ngôn ngữ với nội dung ghi chú, không theo ngôn ngữ giao diện."""
+    note = _get(db, note_id)
+    nb = db.execute("SELECT title, answer_lang FROM notebooks WHERE id = ?", (note.notebook_id,)).fetchone()
+    data = note.model_dump()
+    return note, data, nb["title"] if nb else None, export_lang(data, nb["answer_lang"] if nb else None)
+
+
+def _download(content: bytes, title: str, ext: str, media_type: str) -> Response:
+    disposition = (
+        f'attachment; filename="{ascii_filename(title, ext)}"; '
+        f"filename*=UTF-8''{quote(safe_filename(title, ext))}"
+    )
+    return Response(content=content, media_type=media_type, headers={"Content-Disposition": disposition})
+
+
 @router.get("/notes/{note_id}/export.md", response_class=Response,
             responses={200: {"content": {"text/markdown": {}}}})
 def export_note_markdown(note_id: str, db: sqlite3.Connection = Depends(get_db)):
     """Tải ghi chú về dạng Markdown, kèm danh sách nguồn trích dẫn (tên nguồn, trang, đoạn trích)."""
-    note = _get(db, note_id)
-    nb = db.execute("SELECT title, answer_lang FROM notebooks WHERE id = ?", (note.notebook_id,)).fetchone()
-    data = note.model_dump()
-    # Khung file (Nguồn trích dẫn, Xuất từ...) cùng ngôn ngữ với nội dung ghi chú.
-    text = note_to_markdown(data, nb["title"] if nb else None, export_lang(data, nb["answer_lang"] if nb else None))
-    disposition = (
-        f'attachment; filename="{ascii_filename(note.title)}"; '
-        f"filename*=UTF-8''{quote(safe_filename(note.title))}"
-    )
-    return Response(
-        content=text.encode("utf-8"),
-        media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": disposition},
-    )
+    note, data, nb_title, lang = _export_input(db, note_id)
+    text = note_to_markdown(data, nb_title, lang)
+    return _download(text.encode("utf-8"), note.title, ".md", "text/markdown; charset=utf-8")
+
+
+@router.get("/notes/{note_id}/export.txt", response_class=Response,
+            responses={200: {"content": {"text/plain": {}}}})
+def export_note_text(note_id: str, db: sqlite3.Connection = Depends(get_db)):
+    """Tải ghi chú về dạng văn bản thuần (.txt): bỏ ký hiệu Markdown, giữ [n] và danh sách nguồn trích dẫn."""
+    note, data, nb_title, lang = _export_input(db, note_id)
+    return _download(note_to_text(data, nb_title, lang).encode("utf-8"), note.title, ".txt",
+                     "text/plain; charset=utf-8")
+
+
+@router.get("/notes/{note_id}/export.docx", response_class=Response,
+            responses={200: {"content": {MEDIA_DOCX: {}}}})
+def export_note_docx(note_id: str, db: sqlite3.Connection = Depends(get_db)):
+    """Tải ghi chú về dạng Word (.docx): tiêu đề, mục, danh sách, bảng, chữ đậm / nghiêng, nguồn trích dẫn ở cuối."""
+    from ..studio.docx_export import note_to_docx
+
+    note, data, nb_title, lang = _export_input(db, note_id)
+    return _download(note_to_docx(data, nb_title, lang), note.title, ".docx", MEDIA_DOCX)
+
+
+@router.get("/notes/{note_id}/export.pptx", response_class=Response,
+            responses={200: {"content": {MEDIA_PPTX: {}}}})
+def export_note_pptx(note_id: str, db: sqlite3.Connection = Depends(get_db)):
+    """Tải Bản trình bày về dạng PowerPoint (.pptx). Chỉ ghi chú loại "presentation" (loại khác: 400)."""
+    from ..studio.pptx_export import DeckError, build_pptx
+
+    note, data, nb_title, lang = _export_input(db, note_id)
+    if note.kind != "presentation":
+        raise HTTPException(400, tr("Chỉ bản trình bày mới tải về được dạng PowerPoint (.pptx)."))
+    try:
+        content = build_pptx(data, nb_title, lang)
+    except DeckError as exc:
+        raise HTTPException(422, tr("Bản trình bày chưa có trang chiếu nào để xuất.")) from exc
+    return _download(content, note.title, ".pptx", MEDIA_PPTX)
 
 
 @router.delete("/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)

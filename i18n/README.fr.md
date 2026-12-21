@@ -37,7 +37,7 @@
 - ✅ **Citations cliquables** - chaque point reçoit un `[1]` ; cliquez dessus pour ouvrir le passage et la page exacts.
 - ✅ **Votre propre IA** - Gemini (offre gratuite), OpenAI, Claude, DeepSeek, Grok, Mistral, Qwen et plus de 10 autres, ainsi que toute passerelle compatible OpenAI / Anthropic. Limites de dépenses quotidiennes et mensuelles incluses.
 - ✅ **Vrais documents** - PDF (numérisés aussi, via OCR), Word, PowerPoint, Excel, EPUB, OpenDocument (ODT/ODS/ODP), HTML, images, Markdown, texte collé, pages web, vidéos YouTube, fichiers audio et vidéo.
-- ✅ **Studio** - résumés, FAQ, plans thématiques, chronologies, guides de révision, quiz, cartes mentales, fiches de révision, résumés audio et vos propres modèles de prompt.
+- ✅ **Studio** - résumés, FAQ, guides de révision, rapports détaillés, présentations PowerPoint, quiz, cartes mentales, fiches de révision, résumés audio et vos propres modèles de prompt.
 - ✅ **Serveur MCP** - Claude Code, Codex, Antigravity, Cursor et VS Code peuvent chercher dans vos notebooks et les citer.
 
 ---
@@ -102,13 +102,19 @@ Cliquez sur `[1]`, `[2]` dans la réponse pour lire les passages d'origine. L'in
 
 - Les passages sont trouvés avant tout envoi à l'IA : la recherche par mots-clés (BM25) gère les accents, les fautes de frappe, les pluriels et les abréviations en anglais, en français, en espagnol, en allemand, en chinois et en vietnamien.
 - La recherche sémantique trouve le bon passage même quand les mots diffèrent. Utilisez-la gratuitement et hors ligne avec le lecteur local : [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (anglais, vietnamien, français) ou [Avancé](https://www.npmjs.com/package/researchbook-e5-multi) (ajoute le chinois, l'espagnol, l'allemand, le japonais, le coréen, le russe… ; conseillé pour des documents en chinois, en espagnol ou en allemand), ou bien les embeddings de Gemini, OpenAI, Voyage AI, Cohere ou Jina AI.
-- D'autres modèles locaux : BGE-M3 (la meilleure qualité, plus de 100 langues) et Granite 97M (léger), ainsi qu'un modèle de reclassement local facultatif (BGE Reranker v2 M3).
+- D'autres modèles locaux : BGE-M3 (la meilleure qualité, plus de 100 langues) et Granite 97M (léger), ainsi qu'un modèle de reclassement local facultatif (BGE Reranker v2 M3). Chacun est un module distinct dans **Paramètres → Modules** : rien n'est téléchargé tant que vous ne l'installez pas, et chacun peut être supprimé pour libérer de l'espace disque.
 - Les petits notebooks sont envoyés en entier ; les plus volumineux passent automatiquement à la recherche.
 - **Rechercher dans tous les notebooks** à la fois, ou **Demander à l'IA sur tous les notebooks** : elle planifie quelques recherches et rédige une seule réponse citée à partir de l'ensemble (les notebooks protégés par mot de passe sont ignorés).
 
 ### 🎓 Studio
 
-Transformez vos sources en résumés, FAQ, plans thématiques, chronologies, guides de révision, quiz, cartes mentales, fiches de révision et résumés audio (style podcast, à deux voix ou avec un seul narrateur). **Modèles de prompt** : choisissez-en un prêt à l'emploi (analyse d'article scientifique, critique de l'argumentation, termes et concepts…) ou écrivez le vôtre, lancez-le sur une seule source, ou laissez-le s'exécuter automatiquement sur chaque nouvelle source. Chaque résultat est enregistré comme note et peut être exporté en Markdown.
+Transformez vos sources en résumés, FAQ, guides de révision, quiz, cartes mentales, fiches de révision et résumés audio (style podcast, à deux voix ou avec un seul narrateur), et aussi :
+
+- **Rapport** - un rapport détaillé avec un vrai titre, des sections et des citations, rédigé selon vos consignes.
+- **Présentation** - des diapositives créées selon vos consignes, prévisualisées dans l'application et téléchargées en fichier PowerPoint `.pptx` (notes de l'orateur et diapositive des sources incluses).
+- **Modèles de prompt** - choisissez-en un prêt à l'emploi (analyse d'article scientifique, critique de l'argumentation, termes et concepts…) ou écrivez le vôtre, lancez-le sur une seule source, ou laissez-le s'exécuter automatiquement sur chaque nouvelle source.
+
+Chaque tâche vous demande d'abord vos consignes et vous permet de décocher des sources pour cette génération uniquement, afin que l'IA ne lise que ce dont vous avez besoin (et consomme moins de tokens). Les résultats sont enregistrés comme notes et se téléchargent en `.md`, `.txt` ou `.docx`.
 
 ### 🎬 YouTube, audio et vidéo
 
@@ -120,7 +126,7 @@ Payez directement les fournisseurs pour ce que vous consommez. Limites quotidien
 
 ### 🗂️ Organiser et protéger
 
-Épinglez vos notebooks, ajoutez icônes et descriptions, classez les sources en dossiers, activez / désactivez des sources, protégez des notebooks par mot de passe, exportez / importez des notebooks en `.zip`, sauvegardez en un clic (automatiquement avant chaque mise à jour), thème clair / sombre, raccourcis clavier (`?`). Ouvrez vos notebooks depuis votre téléphone sur le même Wi-Fi (chiffré, protégé par mot de passe).
+Épinglez vos notebooks, ajoutez icônes et descriptions, classez les sources en dossiers, activez / désactivez des sources, protégez des notebooks par mot de passe, exportez / importez des notebooks en `.zip`, sauvegardez en un clic (automatiquement avant chaque mise à jour), thème clair / sombre, six polices (dont Times New Roman et Arial), raccourcis clavier (`?`). Ouvrez vos notebooks depuis votre téléphone sur le même Wi-Fi (chiffré, protégé par mot de passe).
 
 ---
 
@@ -163,7 +169,7 @@ Sous Windows, utilisez `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`. Pour
 | `delete_notebook`, `delete_source`, `delete_note` | Supprime, seulement après un aperçu et un second appel avec l'id et `confirm=true` | Gratuit |
 | `ask_notebook` | L'IA de ResearchBook répond avec des citations ; poursuit une conversation ou en commence une nouvelle | **Payant** |
 | `ask_all_notebooks` | Une seule réponse citée, tirée de tous les notebooks à la fois | **Payant** |
-| `create_studio_note` | Résumés, FAQ, plans, chronologies, quiz, cartes mentales, fiches de révision du Studio ou vos propres modèles de prompt, sur toutes les sources ou une sélection | **Payant** |
+| `create_studio_note` | Résumés, FAQ, quiz, cartes mentales, fiches de révision, rapports, présentations du Studio ou vos propres modèles de prompt, sur toutes les sources ou une sélection | **Payant** |
 | `task_status`, `cancel_task` | Suit ou arrête un travail lancé avec `background=true` | Gratuit |
 
 \* Les PDF numérisés et les images utilisent votre clé d'IA pour l'OCR. Les outils payants respectent vos limites de dépenses et s'arrêtent quand l'assistant annule. Les longues réponses et le Studio peuvent utiliser `background=true` pour que l'assistant n'expire pas.
@@ -220,7 +226,7 @@ Ouvrez `http://127.0.0.1:8000`. Tout (notebooks, notes, clés API, sauvegardes, 
 - Les clés API ne sont jamais réaffichées en entier ; une clé enregistrée pour une passerelle personnalisée n'est envoyée qu'à l'adresse pour laquelle elle a été enregistrée.
 - Les mots de passe des notebooks protègent l'accès dans l'application ; ils ne chiffrent pas les fichiers. Les sauvegardes contiennent aussi les notebooks protégés : conservez-les avec soin.
 - L'application écoute uniquement sur `127.0.0.1`. Les pages web ajoutées comme sources doivent être des adresses Internet publiques, sauf si elles sont autorisées dans `URL_ALLOW_HOSTS`.
-- Aucun compte, aucune publicité, aucune télémétrie. En dehors de votre fournisseur d'IA, ResearchBook ne se connecte à Internet que pour télécharger Python au premier lancement, vérifier les mises à jour, télécharger les modules et les modèles locaux, et récupérer les pages web et les sous-titres YouTube que vous ajoutez. Les fichiers audio et vidéo que vous ajoutez sont envoyés à Gemini pour être transcrits.
+- Aucun compte, aucune publicité, aucune télémétrie. En dehors de votre fournisseur d'IA, ResearchBook ne se connecte à Internet que pour télécharger Python au premier lancement, vérifier les mises à jour, télécharger les modules et les modèles locaux que vous installez, et récupérer les pages web et les sous-titres YouTube que vous ajoutez. Les fichiers audio et vidéo que vous ajoutez sont envoyés à Gemini pour être transcrits.
 
 ---
 

@@ -9,13 +9,14 @@ import { Spinner } from "../common/Status";
 import { Button, Dialog } from "../common/ui";
 import { Field, INPUT_CLASS } from "../notebook/PasswordInput";
 import { OutputLangNote, useStudioLang } from "./OutputLang";
+import { SourcePickField, useSourcePick } from "./SourcePicker";
 
 /**
  * Hộp thoại Tóm tắt âm thanh (kiểu podcast): hỏi yêu cầu trước khi tạo - nội dung muốn nghe, độ dài 2 / 5 / 10 phút,
  * kiểu (trò chuyện 2 người / một người đọc), giọng, model đọc của Gemini - và ước tính tiền đọc giọng.
  * Kịch bản viết theo Ngôn ngữ trả lời của notebook; tên hai người dẫn theo ngôn ngữ đó (Minh / Lan, James / Emma,
  * Hugo / Léa, 小明 / 小雅, Carlos / Lucía, Jonas / Lena) - giọng chọn theo VAI (khoá "Minh" = người dẫn nam, "Lan" = người giải
- * thích nữ) nên không đổi.
+ * thích nữ) nên không đổi. Nút "Nguồn" thu hẹp nguồn cho riêng lần tạo này (SourcePicker.tsx).
  */
 export function AudioDialog({
   notebookId,
@@ -28,6 +29,7 @@ export function AudioDialog({
 }) {
   const opts = useQuery({ queryKey: ["studio-audio"], queryFn: api.audioOptions, staleTime: 30_000 });
   const outLang = useStudioLang(notebookId);
+  const pick = useSourcePick(notebookId);
   const host = (role: "Minh" | "Lan") => outLang.data?.hosts[role] ?? role;
   const [topic, setTopic] = useState("");
   const [minutes, setMinutes] = useState(5);
@@ -41,7 +43,7 @@ export function AudioDialog({
   const est = data?.models.find((m) => m.id === modelId)?.estimates[String(minutes)];
 
   const submit = () => {
-    if (!data?.available) return;
+    if (!data?.available || pick.problem || pick.loading) return;
     const chosen: Record<string, string> =
       style === "dialogue" ? { Minh: voice("Minh"), Lan: voice("Lan") } : { narrator: voice("narrator") };
     onRun("audio", t("Tóm tắt âm thanh {n} phút", { n: minutes }), {
@@ -50,6 +52,7 @@ export function AudioDialog({
       audio_style: style,
       voices: chosen,
       tts_model: modelId,
+      source_ids: pick.payload,
     });
     onClose();
   };
@@ -70,7 +73,7 @@ export function AudioDialog({
           <Button variant="ghost" onClick={onClose}>
             {t("Huỷ")}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={!data?.available}>
+          <Button variant="primary" onClick={submit} disabled={!data?.available || !!pick.problem || pick.loading}>
             {t("Tạo")}
           </Button>
         </>
@@ -91,7 +94,9 @@ export function AudioDialog({
             </p>
           )}
 
-          <Field label={t("Bạn muốn nghe gì")} htmlFor="audio-topic" optional hint={t("Để trống: tóm tắt toàn bộ nguồn đang bật.")}>
+          <SourcePickField notebookId={notebookId} pick={pick} />
+
+          <Field label={t("Bạn muốn nghe gì")} htmlFor="audio-topic" optional hint={t("Để trống: tóm tắt toàn bộ nguồn đã chọn.")}>
             <textarea
               id="audio-topic"
               rows={3}
@@ -187,7 +192,7 @@ export function AudioDialog({
               <Lightbulb className="size-3.5 text-accent-text" /> {t("Cách hoạt động")}
             </p>
             <ul className="space-y-1 text-xs leading-relaxed text-fg-3">
-              <li>• {t("AI viết kịch bản nói từ các nguồn đang bật, rồi Gemini đọc thành giọng nói (thường 1-3 phút).")}</li>
+              <li>• {t("AI viết kịch bản nói từ các nguồn đã chọn, rồi Gemini đọc thành giọng nói (thường 1-3 phút).")}</li>
               <li>
                 • {t("Tiền đọc giọng ước tính ~${cost}, chưa gồm phần AI viết kịch bản.", { cost: est?.toFixed(3) ?? "?" })}{" "}
                 {data.price_note}

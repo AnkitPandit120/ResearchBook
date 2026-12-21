@@ -5,24 +5,43 @@ import { N, t } from "../../i18n";
 import { Button, Dialog } from "../common/ui";
 import { Field, INPUT_CLASS } from "../notebook/PasswordInput";
 import { OutputLangNote, useStudioLang } from "./OutputLang";
+import { SourcePickField, useSourcePick } from "./SourcePicker";
 
 /**
- * Hộp thoại trước khi chạy các tác vụ Studio cần thêm thông tin:
- * - "review" (Ôn tập & Câu hỏi): chọn Câu hỏi thường gặp hoặc Hướng dẫn ôn tập + mô tả chủ đề (tuỳ chọn).
- * - "quiz"   (Bài kiểm tra)     : số câu 5-50 (tự chặn trong khoảng) + mô tả chủ đề (tuỳ chọn).
- * - "mindmap"(Sơ đồ tư duy)     : mô tả chủ đề (BẮT BUỘC - AI cần biết vẽ về cái gì).
+ * Hộp thoại hỏi yêu cầu trước khi chạy MỌI tác vụ Studio (không tác vụ nào chạy ngay khi bấm ô - notebook nhiều nguồn
+ * thì chạy nhầm rất tốn token):
+ * - "summary"      (Tóm tắt nguồn)    : yêu cầu (tuỳ chọn).
+ * - "review"       (Ôn tập & Câu hỏi) : chọn Câu hỏi thường gặp hoặc Hướng dẫn ôn tập + mô tả chủ đề (tuỳ chọn).
+ * - "report"       (Báo cáo)          : yêu cầu (BẮT BUỘC - AI cần biết viết báo cáo về cái gì).
+ * - "presentation" (Bản trình bày)    : số slide 5-20 + yêu cầu (BẮT BUỘC).
+ * - "quiz"         (Bài kiểm tra)     : số câu 5-50 + mô tả chủ đề (tuỳ chọn).
+ * - "mindmap"      (Sơ đồ tư duy)     : mô tả chủ đề (BẮT BUỘC).
+ * - "flashcards"   (Thẻ ghi nhớ)      : số thẻ 5-50 + yêu cầu (tuỳ chọn).
+ * Mọi hộp thoại có nút "Nguồn" để thu hẹp nguồn cho riêng lần chạy này (SourcePicker.tsx).
  * Mức suy luận do Studio tự chọn theo tác vụ nên hộp thoại không hỏi; thay vào đó là hướng dẫn ngắn.
  * Dòng nhỏ cuối hộp thoại cho biết kết quả viết bằng tiếng gì (theo Ngôn ngữ trả lời của notebook).
  */
 
-export type StudioDialogKind = "review" | "quiz" | "mindmap" | "flashcards";
+export type StudioDialogKind = "summary" | "review" | "report" | "presentation" | "quiz" | "mindmap" | "flashcards";
 
 export const QUIZ_MIN = 5;
 export const QUIZ_MAX = 50;
-/** Ô số lượng: Bài kiểm tra (câu) và Thẻ ghi nhớ (thẻ), cùng khoảng 5-50. */
-const COUNTS: Partial<
-  Record<StudioDialogKind, { label: string; range: string; clamped: string; less: string; more: string; def: number }>
-> = {
+export const SLIDES_MIN = 5;
+export const SLIDES_MAX = 20;
+
+interface CountConfig {
+  label: string;
+  range: string;
+  clamped: string;
+  less: string;
+  more: string;
+  def: number;
+  min: number;
+  max: number;
+}
+
+/** Ô số lượng: Bài kiểm tra (câu) và Thẻ ghi nhớ (thẻ) 5-50, Bản trình bày (slide) 5-20. */
+const COUNTS: Partial<Record<StudioDialogKind, CountConfig>> = {
   quiz: {
     label: N("Số câu hỏi"),
     range: N("Từ {min} đến {max} câu."),
@@ -30,6 +49,8 @@ const COUNTS: Partial<
     less: N("Bớt 1 câu"),
     more: N("Thêm 1 câu"),
     def: 10,
+    min: QUIZ_MIN,
+    max: QUIZ_MAX,
   },
   flashcards: {
     label: N("Số thẻ"),
@@ -38,6 +59,18 @@ const COUNTS: Partial<
     less: N("Bớt 1 thẻ"),
     more: N("Thêm 1 thẻ"),
     def: 20,
+    min: QUIZ_MIN,
+    max: QUIZ_MAX,
+  },
+  presentation: {
+    label: N("Số slide"),
+    range: N("Từ {min} đến {max} slide."),
+    clamped: N("Chỉ từ {min} đến {max} slide - sẽ dùng {n} slide."),
+    less: N("Bớt 1 slide"),
+    more: N("Thêm 1 slide"),
+    def: 10,
+    min: SLIDES_MIN,
+    max: SLIDES_MAX,
   },
 };
 const TOPIC_MAX = 1000;
@@ -48,25 +81,75 @@ const REVIEW_CHOICES: { key: StudioTaskKey; label: string; hint: string; icon: t
 ];
 
 const TITLES: Record<StudioDialogKind, string> = {
+  summary: N("Tóm tắt nguồn"),
   review: N("Ôn tập & Câu hỏi"),
+  report: N("Báo cáo"),
+  presentation: N("Bản trình bày"),
   quiz: N("Bài kiểm tra trắc nghiệm"),
   mindmap: N("Sơ đồ tư duy"),
   flashcards: N("Thẻ ghi nhớ"),
 };
 
+/** Ô yêu cầu: bắt buộc với Sơ đồ tư duy, Báo cáo, Bản trình bày (lỗi + gợi ý riêng); còn lại tuỳ chọn. */
+const REQUIRED: Partial<Record<StudioDialogKind, { error: string; hint: string }>> = {
+  mindmap: {
+    error: N("Hãy mô tả chủ đề để AI biết cần vẽ sơ đồ về điều gì."),
+    hint: N("Mô tả rõ chủ đề / phạm vi để AI hình dung và vẽ sơ đồ bám sát."),
+  },
+  report: {
+    error: N("Hãy nhập yêu cầu để AI biết cần viết báo cáo về điều gì."),
+    hint: N("Nêu chủ đề, mục đích và người đọc để AI dựng bố cục báo cáo phù hợp."),
+  },
+  presentation: {
+    error: N("Hãy nhập yêu cầu để AI biết cần làm slide về điều gì."),
+    hint: N("Nêu chủ đề, người nghe và thời lượng để AI chia slide hợp lý."),
+  },
+};
+
+/** Nhãn ô yêu cầu: "Mô tả chủ đề" (tác vụ xoay quanh một chủ đề) hoặc "Yêu cầu" (dặn AI làm gì). */
+const TOPIC_LABEL: Record<StudioDialogKind, string> = {
+  summary: N("Yêu cầu"),
+  review: N("Mô tả chủ đề"),
+  report: N("Yêu cầu"),
+  presentation: N("Yêu cầu"),
+  quiz: N("Mô tả chủ đề"),
+  mindmap: N("Mô tả chủ đề"),
+  flashcards: N("Yêu cầu"),
+};
+
 const PLACEHOLDERS: Record<StudioDialogKind, string> = {
+  summary: N("Ví dụ: Tóm tắt các luận điểm chính và số liệu quan trọng, viết ngắn gọn cho người mới."),
   review: N("Ví dụ: Chương 3 - Lạm phát. Tập trung khái niệm và công thức, mức độ ôn thi cuối kỳ."),
+  report: N("Ví dụ: Báo cáo về tác động của lạm phát tới hộ gia đình: bối cảnh, phân tích số liệu, rủi ro và khuyến nghị."),
+  presentation: N("Ví dụ: Thuyết trình 10 phút cho cả lớp về nguyên nhân và hậu quả của lạm phát, lời lẽ dễ hiểu."),
   quiz: N("Ví dụ: Nhân vật và các sự kiện chính ở phần 2, độ khó trung bình - khó."),
   mindmap: N("Ví dụ: Mối quan hệ giữa các nhân vật chính và vai trò của họ trong cốt truyện."),
   flashcards: N("Ví dụ: Các thuật ngữ và định nghĩa ở chương 1-2, câu hỏi ngắn kiểu ôn thi."),
 };
 
+const SAVED_AS_TEXT = N("Kết quả lưu vào Ghi chú đã lưu, sửa và tải về .md, .txt hoặc .docx được.");
+
 /** Hướng dẫn ngắn cách dùng từng chức năng (thay cho thông báo về mức suy luận). */
 const GUIDES: Record<StudioDialogKind, string[]> = {
+  summary: [
+    N("AI tóm tắt ý chính của các nguồn đã chọn, mỗi ý có trích dẫn [n]."),
+    N("Notebook nhiều nguồn: bấm Nguồn ở trên để bỏ bớt nguồn không cần, đỡ tốn token."),
+    SAVED_AS_TEXT,
+  ],
   review: [
     N("Câu hỏi thường gặp: các câu hỏi người đọc hay thắc mắc, kèm câu trả lời ngắn có trích dẫn."),
     N("Hướng dẫn ôn tập: mục tiêu, thuật ngữ, câu hỏi ôn và đáp án gợi ý."),
-    N("Kết quả lưu vào Ghi chú đã lưu, sửa và tải về .md được."),
+    SAVED_AS_TEXT,
+  ],
+  report: [
+    N("AI viết báo cáo chi tiết: tiêu đề, các phần có đề mục rõ ràng, kết luận, có trích dẫn [n]."),
+    N("Báo cáo dài nên tốn hạn mức hơn tóm tắt; bỏ bớt nguồn không liên quan để tiết kiệm token."),
+    SAVED_AS_TEXT,
+  ],
+  presentation: [
+    N("Mỗi slide có tiêu đề, vài gạch đầu dòng ngắn và ghi chú cho người thuyết trình."),
+    N("Xem trước ngay trong ghi chú, tải về tệp PowerPoint (.pptx) để chỉnh sửa và trình chiếu."),
+    N("Càng nhiều slide càng tốn hạn mức."),
   ],
   quiz: [
     N("Mỗi câu 4 đáp án A, B, C, D, chỉ một đáp án đúng."),
@@ -85,8 +168,6 @@ const GUIDES: Record<StudioDialogKind, string[]> = {
   ],
 };
 
-const clampCount = (n: number) => Math.min(QUIZ_MAX, Math.max(QUIZ_MIN, Math.round(n)));
-
 export function StudioTaskDialog({
   notebookId,
   kind,
@@ -99,16 +180,18 @@ export function StudioTaskDialog({
   onRun: (task: StudioTaskKey, label: string, options: StudioOptions) => void;
 }) {
   const outLang = useStudioLang(notebookId);
+  const pick = useSourcePick(notebookId);
   const [choice, setChoice] = useState<StudioTaskKey>("faq");
   const [topic, setTopic] = useState("");
-  // Ô số câu: cho gõ tự do (kể cả xoá trống), rời ô / bấm Tạo thì tự đưa về 5-50.
+  // Ô số lượng: cho gõ tự do (kể cả xoá trống), rời ô / bấm Tạo thì tự đưa về trong khoảng.
   const countCfg = COUNTS[kind];
   const countDefault = countCfg?.def ?? 10;
   const [countText, setCountText] = useState(String(countDefault));
   const [tried, setTried] = useState(false);
 
-  const needTopic = kind === "mindmap";
-  const topicError = needTopic && !topic.trim() ? t("Hãy mô tả chủ đề để AI biết cần vẽ sơ đồ về điều gì.") : null;
+  const required = REQUIRED[kind];
+  const topicError = required && !topic.trim() ? t(required.error) : null;
+  const clampCount = (n: number) => (countCfg ? Math.min(countCfg.max, Math.max(countCfg.min, Math.round(n))) : n);
   const typed = Number(countText);
   const count = Number.isFinite(typed) && countText.trim() !== "" ? clampCount(typed) : countDefault;
   const outOfRange = countText.trim() !== "" && Number.isFinite(typed) && clampCount(typed) !== typed;
@@ -117,20 +200,16 @@ export function StudioTaskDialog({
 
   const submit = () => {
     setTried(true);
-    if (topicError) return;
-    const options: StudioOptions = { topic: topic.trim() || null };
-    if (kind === "quiz") {
-      setCountText(String(count));
-      onRun("quiz", t("Bài kiểm tra {n} câu", { n: count }), { ...options, count });
-    } else if (kind === "flashcards") {
-      setCountText(String(count));
-      onRun("flashcards", t("Thẻ ghi nhớ {n} thẻ", { n: count }), { ...options, count });
-    } else if (kind === "mindmap") {
-      onRun("mindmap", t("Sơ đồ tư duy"), options);
-    } else {
+    if (topicError || pick.problem || pick.loading) return;
+    const options: StudioOptions = { topic: topic.trim() || null, source_ids: pick.payload };
+    if (countCfg) setCountText(String(count));
+    if (kind === "quiz") onRun("quiz", t("Bài kiểm tra {n} câu", { n: count }), { ...options, count });
+    else if (kind === "flashcards") onRun("flashcards", t("Thẻ ghi nhớ {n} thẻ", { n: count }), { ...options, count });
+    else if (kind === "presentation") onRun("presentation", t("Bản trình bày {n} slide", { n: count }), { ...options, count });
+    else if (kind === "review") {
       const c = REVIEW_CHOICES.find((x) => x.key === choice)!;
       onRun(c.key, t(c.label), options);
-    }
+    } else onRun(kind, t(TITLES[kind]), options);
     onClose();
   };
 
@@ -144,7 +223,7 @@ export function StudioTaskDialog({
           <Button variant="ghost" onClick={onClose}>
             {t("Huỷ")}
           </Button>
-          <Button variant="primary" type="submit" form="studio-task-form">
+          <Button variant="primary" type="submit" form="studio-task-form" disabled={!!pick.problem || pick.loading}>
             {t("Tạo")}
           </Button>
         </>
@@ -159,6 +238,8 @@ export function StudioTaskDialog({
         }}
         className="space-y-4"
       >
+        <SourcePickField notebookId={notebookId} pick={pick} />
+
         {kind === "review" && (
           <div role="radiogroup" aria-label={t("Loại nội dung")} className="grid gap-2 sm:grid-cols-2">
             {REVIEW_CHOICES.map(({ key, label, hint, icon: Icon }) => {
@@ -187,31 +268,31 @@ export function StudioTaskDialog({
         {countCfg && (
           <Field
             label={t(countCfg.label)}
-            htmlFor="quiz-count"
+            htmlFor="studio-count"
             hint={
               outOfRange
-                ? t(countCfg.clamped, { min: QUIZ_MIN, max: QUIZ_MAX, n: count })
-                : t(countCfg.range, { min: QUIZ_MIN, max: QUIZ_MAX })
+                ? t(countCfg.clamped, { min: countCfg.min, max: countCfg.max, n: count })
+                : t(countCfg.range, { min: countCfg.min, max: countCfg.max })
             }
           >
             <div className="inline-flex items-stretch overflow-hidden rounded-xl border border-line-strong/75 bg-surface focus-within:border-accent focus-within:ring-3 focus-within:ring-accent-soft">
               <button
                 type="button"
                 onClick={() => setCount(count - 1)}
-                disabled={count <= QUIZ_MIN}
+                disabled={count <= countCfg.min}
                 aria-label={t(countCfg.less)}
                 className="inline-flex w-10 cursor-pointer items-center justify-center text-fg-2 transition hover:bg-subtle hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Minus className="size-4" />
               </button>
               <input
-                id="quiz-count"
+                id="studio-count"
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"
                 value={countText}
                 onChange={(e) => {
-                  // Chỉ nhận chữ số, tối đa 2 chữ số (không thể gõ quá 99); giá trị ngoài 5-50 được đưa về
+                  // Chỉ nhận chữ số, tối đa 2 chữ số (không thể gõ quá 99); giá trị ngoài khoảng được đưa về
                   // trong khoảng ngay khi rời ô hoặc bấm Tạo.
                   const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
                   setCountText(digits);
@@ -226,8 +307,8 @@ export function StudioTaskDialog({
                     setCount(count - 1);
                   }
                 }}
-                aria-valuemin={QUIZ_MIN}
-                aria-valuemax={QUIZ_MAX}
+                aria-valuemin={countCfg.min}
+                aria-valuemax={countCfg.max}
                 aria-valuenow={count}
                 role="spinbutton"
                 className="w-14 border-x border-line bg-transparent text-center text-[15px] font-semibold tabular-nums text-fg outline-none"
@@ -235,7 +316,7 @@ export function StudioTaskDialog({
               <button
                 type="button"
                 onClick={() => setCount(count + 1)}
-                disabled={count >= QUIZ_MAX}
+                disabled={count >= countCfg.max}
                 aria-label={t(countCfg.more)}
                 className="inline-flex w-10 cursor-pointer items-center justify-center text-fg-2 transition hover:bg-subtle hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -246,20 +327,22 @@ export function StudioTaskDialog({
         )}
 
         <Field
-          label={kind === "flashcards" ? t("Yêu cầu") : t("Mô tả chủ đề")}
+          label={t(TOPIC_LABEL[kind])}
           htmlFor="studio-topic"
-          optional={!needTopic}
+          optional={!required}
           error={tried ? topicError : null}
           hint={
-            needTopic
-              ? t("Mô tả rõ chủ đề / phạm vi để AI hình dung và vẽ sơ đồ bám sát.")
-              : t("AI sẽ bám sát chủ đề này và đưa ra định hướng phù hợp. Để trống: dùng toàn bộ nguồn đang bật.")
+            required
+              ? t(required.hint)
+              : kind === "summary"
+                ? t("AI sẽ tóm tắt theo yêu cầu này. Để trống: tóm tắt ý chính của toàn bộ nguồn đã chọn.")
+                : t("AI sẽ bám sát chủ đề này và đưa ra định hướng phù hợp. Để trống: dùng toàn bộ nguồn đã chọn.")
           }
         >
           <textarea
             id="studio-topic"
-            autoFocus={kind === "mindmap"}
-            rows={3}
+            autoFocus={!!required}
+            rows={kind === "report" ? 4 : 3}
             maxLength={TOPIC_MAX}
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
@@ -290,4 +373,3 @@ export function StudioTaskDialog({
     </Dialog>
   );
 }
-

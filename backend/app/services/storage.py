@@ -264,24 +264,32 @@ def _all_backups() -> list[Path]:
 
 
 def _models() -> dict:
-    """Mô hình đọc hiểu trên máy + thư viện CHỈ bộ cài thêm cần (không tính thư viện lõi của ResearchBook)."""
+    """Mô hình đọc hiểu trên máy + thư viện CHỈ bộ cài thêm cần (không tính thư viện lõi của ResearchBook), kèm dung
+    lượng từng bộ đã cài (E5 Small, BGE-M3, Granite, bộ xếp hạng lại)."""
     from . import addons
-    from ..retrieval import local_embed
+    from ..retrieval import local_embed, onnx_models
 
     model_dirs = {MODELS_DIR.resolve()} if MODELS_DIR.is_dir() else set()
-    env_dir = local_embed._env_dir()
-    if env_dir is not None and env_dir.is_dir() and not env_dir.resolve().is_relative_to(MODELS_DIR.resolve()):
-        model_dirs.add(env_dir.resolve())
+    for extra in (local_embed._env_dir(), onnx_models.env_root()):
+        if extra is not None and extra.is_dir() and not any(extra.resolve().is_relative_to(d) for d in model_dirs):
+            model_dirs.add(extra.resolve())
     names: set[str] = set()
+    items: list[dict] = []
+    seen: set[str] = set()   # các bộ dùng chung một tệp requirements: đo thư viện một lần
     for a in addons.ADDONS:
         try:
-            if addons._packages_ready(a):
+            if a.requirements not in seen and addons._packages_ready(a):
+                seen.add(a.requirements)
                 names |= addons._closure(addons._requirement_specs(BACKEND_DIR / a.requirements))
+            size = sum(_dir_size(d) for d in addons._data_dirs(a))
+            if size:
+                items.append({"id": a.id, "label": tr(a.title), "bytes": size})
         except Exception:  # noqa: BLE001 - đo dung lượng không được làm hỏng trang
             log.debug("Không đo được bộ cài %s", a.id, exc_info=True)
     core = addons._closure(addons._requirement_specs(BACKEND_DIR / "requirements.txt"))
     return {"models_bytes": sum(_dir_size(d) for d in model_dirs),
-            "libraries_bytes": sum(addons._dist_size(n) for n in names - core)}
+            "libraries_bytes": sum(addons._dist_size(n) for n in names - core),
+            "items": sorted(items, key=lambda x: -x["bytes"])}
 
 
 def _database(conn: sqlite3.Connection) -> dict:

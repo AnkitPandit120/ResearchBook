@@ -38,6 +38,12 @@ DE_TEXT = ("Der Klimawandel ist eine große Herausforderung für die Gesellschaf
     ("Was sagt der Text über die Wirtschaft?", "de"),
     ("Wie heißt die Hauptstadt?", "de"),
     ("Wat zegt hoofdstuk 3 over de economie?", None),   # tiếng Hà Lan: không nhận nhầm thành tiếng Đức
+    ("sind Hunde erlaubt?", "de"),                      # tiếng Đức rất ngắn, không có ä ö ü ß
+    ("Zusammenfassung", "de"),
+    ("hat giong", None),                                 # "hat" = hát (tiếng Việt không dấu), không phải tiếng Đức
+    ("den do", None),
+    ("MIT license", None),
+    ("war crimes?", None),                               # "war" trùng tiếng Anh
     ("Vad handlar kapitel 3 om?", None),                # tiếng Thuỵ Điển
     ("第三章讲了什么？", "zh"),
     ("总结一下", "zh"),

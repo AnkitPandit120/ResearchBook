@@ -411,7 +411,7 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
             for n in data.get("notes") or []:
                 kind = n.get("kind") if n.get("kind") in (
                     "manual", "chat", "summary", "faq", "outline", "timeline", "briefing", "study_guide",
-                    "quiz", "mindmap", "flashcards", "audio", "custom") else "manual"
+                    "quiz", "mindmap", "flashcards", "audio", "custom", "report", "presentation") else "manual"
                 note_id = new_id()
                 member = f"audio/{n.get('id')}.mp3"
                 if kind == "audio" and member in names:

@@ -1,6 +1,7 @@
 """Chạy một tác vụ Studio (tóm tắt, FAQ, mục lục, dòng thời gian, hướng dẫn học, bài kiểm tra,
-sơ đồ tư duy). FAQ / hướng dẫn học / bài kiểm tra / sơ đồ tư duy nhận thêm CHỦ ĐỀ người dùng mô tả
-(AI bám sát chủ đề); bài kiểm tra nhận thêm SỐ CÂU (5-50).
+sơ đồ tư duy, báo cáo, bản trình bày). MỌI tác vụ (kể cả tóm tắt) nhận thêm YÊU CẦU / CHỦ ĐỀ người dùng nhập ở hộp
+thoại (AI bám sát, xem prompts.topic_block); sơ đồ tư duy / báo cáo / bản trình bày BẮT BUỘC có; bài kiểm tra nhận thêm
+SỐ CÂU (5-50), bản trình bày SỐ TRANG CHIẾU (5-20).
 
 Chiến lược:
 - "single": toàn bộ nguồn đang bật vừa với một lần gọi -> gửi hết, AI viết luôn kết quả.
@@ -31,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import sqlite3
 import time
 from collections.abc import AsyncIterator, Sequence
@@ -192,6 +194,17 @@ async def _call(req: StudioRequest, messages: list[ChatMessage], usage: _Usage, 
     return "".join(out).strip()
 
 
+_FENCED = re.compile(r"^```[\w-]*[ \t]*\n(.*)\n```[ \t]*$", re.S)
+
+def unwrap_fence(content: str) -> str:
+    """Model đôi khi bọc CẢ kết quả trong một khối mã (```markdown ... ```): bỏ lớp bọc để giao diện và bản xuất
+    (.pptx, .docx) đọc đúng định dạng. Khối mã nằm GIỮA bài thì giữ nguyên."""
+    m = _FENCED.match(content.strip())
+    if m and "\n```" not in m.group(1):
+        return m.group(1).strip()
+    return content
+
+
 def _source_turn(refs: Sequence[SourceRef], labels: dict[str, list[str]], instructions: str) -> str:
     return f"{format_sources(refs, labels)}\n\n{instructions}"
 
@@ -280,6 +293,8 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
             else:
                 notes = await _map_parts(req, parts, labels, usage, emit)
                 content = await _reduce(req, notes, usage, emit, budget, stream_token)
+            if req.task.key in ("report", "presentation"):
+                content = unwrap_fence(content)
 
             citations, invalid = map_citations(content, refs, labels)
             meta = {
