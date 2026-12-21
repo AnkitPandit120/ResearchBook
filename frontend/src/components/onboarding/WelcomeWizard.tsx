@@ -6,6 +6,7 @@ import { keys } from "../../api/hooks";
 import type { AIConfig, ProviderSettings } from "../../api/types";
 import { N, t } from "../../i18n";
 import { LanguagePicker } from "../common/LanguagePicker";
+import { providerGroups } from "../../lib/providerGroups";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { Spinner } from "../common/Status";
 import { Button, Dialog, toast } from "../common/ui";
@@ -162,35 +163,40 @@ function KeyStep({
           "ResearchBook dùng AI của các hãng để trả lời câu hỏi về tài liệu của bạn. Chọn một hãng rồi dán API key; key chỉ lưu trên máy này. Có thể thêm hãng khác sau ở Cài đặt → AI & API key.",
         )}
       </p>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {shown.map((p) => {
-          const active = chosen?.id === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => onChoose(p.id)}
-              aria-pressed={active}
-              className={`flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
-                active ? "border-accent bg-accent-soft/55" : "border-line hover:border-line-strong hover:bg-subtle/50"
-              }`}
-            >
-              <ProviderLogo id={p.id} label={p.label} decorative />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium text-fg">{p.label}</span>
-                <span className="block truncate text-[11px] text-fg-3">
-                  {p.available
-                    ? t("Đã có key")
-                    : SUGGESTED[p.id]
-                      ? t(SUGGESTED[p.id])
-                      : t("{n} model", { n: p.models.length })}
-                </span>
-              </span>
-              {p.available && <CircleCheck className="size-4 shrink-0 text-ok" aria-label={t("Đã có key")} />}
-            </button>
-          );
-        })}
-      </div>
+      {providerGroups(shown, (p) => p.id, (p) => !!p.custom_kind).map((group) => (
+        <div key={group.id} className="mt-4">
+          <h3 className="mb-1.5 text-xs font-semibold text-fg-3">{group.title}</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {group.items.map((p) => {
+              const active = chosen?.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onChoose(p.id)}
+                  aria-pressed={active}
+                  className={`flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                    active ? "border-accent bg-accent-soft/55" : "border-line hover:border-line-strong hover:bg-subtle/50"
+                  }`}
+                >
+                  <ProviderLogo id={p.id} label={p.label} decorative />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-fg">{p.label}</span>
+                    <span className="block truncate text-[11px] text-fg-3">
+                      {p.available
+                        ? t("Đã có key")
+                        : SUGGESTED[p.id]
+                          ? t(SUGGESTED[p.id])
+                          : t("{n} model", { n: p.models.length })}
+                    </span>
+                  </span>
+                  {p.available && <CircleCheck className="size-4 shrink-0 text-ok" aria-label={t("Đã có key")} />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
       {!more && shown.length < ordered.length && (
         <button
           type="button"

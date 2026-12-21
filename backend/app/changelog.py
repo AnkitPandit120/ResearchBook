@@ -11,6 +11,21 @@ from .i18n import N_
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.12",
+        "title": N_("Slide chuyên nghiệp với giao diện tuỳ chọn, báo cáo theo độ dài"),
+        "items": [
+            N_("Bản trình bày được thiết kế lại: mỗi slide tự chọn bố cục hợp với nội dung (ý chính, thẻ so sánh, con số "
+               "nổi bật, các bước, thông điệp, trang chuyển phần) và xem trước ngay trong ghi chú giống hệt tệp "
+               "PowerPoint."),
+            N_("Chọn giao diện slide: 4 theme có sẵn, hoặc Tuỳ chỉnh - mô tả màu sắc, phong cách, người "
+               "xem để AI thiết kế theo. Đổi giao diện được cả sau khi đã tạo; mở bản trình bày bằng Google Slides hoặc Canva để sửa tiếp: ResearchBook tải tệp PowerPoint về và mở sẵn "
+               "trang của dịch vụ, kèm hướng dẫn tải lên."),
+            N_("Báo cáo có ba độ dài: Ngắn hơn, Mặc định, Dài hơn."),
+            N_("Tìm ghi chú trong Studio theo tiêu đề và nội dung, gõ không dấu vẫn tìm được."),
+            N_("Thêm nhà cung cấp AI Cohere, Cerebras, NVIDIA và Together AI."),
+        ],
+    },
+    {
         "version": "1.9.11",
         "title": N_("Báo cáo, bản trình bày PowerPoint và bộ đọc hiểu cài riêng"),
         "items": [

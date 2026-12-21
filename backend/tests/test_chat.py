@@ -296,7 +296,8 @@ def test_missing_key_and_no_models(client, nb, tmp_path):
             "gemini": False, "openai": False, "anthropic": False, "deepseek": False, "xai": False,
             "openrouter": False, "groq": False, "kimi": False, "qwen": False, "zai": False, "minimax": False,
             "meta": False, "commandcode": False, "mai": False,
-            "perplexity": False, "mistral": False}
+            "perplexity": False, "mistral": False,
+            "cohere": False, "cerebras": False, "nvidia": False, "together": False}
     finally:
         app.dependency_overrides.pop(get_registry, None)
 

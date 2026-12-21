@@ -130,7 +130,7 @@ export function QuotaGroups({ budget, now, size = "sm" }: { budget: BudgetStatus
   const groups = [
     usdOn && {
       key: "usd",
-      title: t("Nhà cung cấp chính chủ · USD"),
+      title: t("Nhà cung cấp tích hợp sẵn · USD"),
       rows: [
         budget.daily_limit > 0 && { label: t("Hôm nay"), used: budget.today_usd, limit: budget.daily_limit, resets: budget.day_resets_at },
         budget.monthly_limit > 0 && { label: t("Tháng này"), used: budget.month_usd, limit: budget.monthly_limit, resets: budget.month_resets_at },

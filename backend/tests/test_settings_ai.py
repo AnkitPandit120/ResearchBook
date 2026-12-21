@@ -49,6 +49,9 @@ def test_keystore_writes_only_its_line_and_keeps_rest(tmp_path, monkeypatch):
     env.write_text("# chú thích tiếng Việt\nGEMINI_API_KEY=\nPORT=8000\nGEMINI_API_KEY=dup\n", encoding="utf-8")
     monkeypatch.setattr(keystore, "ENV_FILE", env)
     monkeypatch.setattr(keystore, "SYSTEM_ENV_NAMES", frozenset())
+    # keystore.write cũng đổi os.environ. Khôi phục cả hai biến khi kết thúc test.
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("XAI_API_KEY", "")
     keystore.write("GEMINI_API_KEY", "AIzaTEST1234567890")
     keystore.write("XAI_API_KEY", "xai-abcdef123456")
     text = env.read_text(encoding="utf-8")
@@ -109,7 +112,10 @@ def test_settings_lists_providers_without_leaking_keys(client, reg):
     assert "TOPSECRET" not in json.dumps(body)
     by = {p["id"]: p for p in body["providers"]}
     assert set(by) == {"gemini", "openai", "anthropic", "deepseek", "xai", "openrouter", "groq", "kimi", "qwen", "zai", "minimax", "meta",
-                       "commandcode", "mai", "perplexity", "mistral"}
+                       "commandcode", "mai", "perplexity", "mistral",
+                       "cohere", "cerebras", "nvidia", "together"}
+    for pid in ("cohere", "cerebras", "nvidia", "together"):
+        assert by[pid]["key_env"] == pid.upper() + "_API_KEY" and by[pid]["key_url"].startswith("https://")
     assert by["xai"]["has_key"] and by["xai"]["key_hint"] == "…9999" and by["xai"]["available"]
     assert by["xai"]["selected_model"] == "xai:grok-a"  # model đầu tiên = đại diện mặc định
     assert [m["id"] for m in by["xai"]["models"]] == ["xai:grok-a", "xai:grok-b"]
@@ -280,7 +286,7 @@ def test_bundled_catalog_is_current():
         by.setdefault(m.provider, []).append(m)
     assert all(len(v) <= MAX_MODELS_PER_PROVIDER for v in by.values())
     first = {p: v[0].model for p, v in by.items()}
-    assert first["gemini"] == "gemini-4-neon" and first["openai"] == "gpt-6.3-astra"
+    assert first["gemini"] == "gemini-helium" and first["openai"] == "gpt-6.3-astra"
     assert first["xai"] == "grok-4.7" and first["openrouter"].count("/") == 1
     assert first["anthropic"] == "claude-fable-5-2"
 

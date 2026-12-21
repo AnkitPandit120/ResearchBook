@@ -1,19 +1,22 @@
 import { useState } from "react";
 import { BookOpenCheck, HelpCircle, Lightbulb, Minus, Plus } from "lucide-react";
-import type { StudioOptions, StudioTaskKey } from "../../api/types";
-import { N, t } from "../../i18n";
+import type { DeckThemeId, ReportLength, StudioOptions, StudioTaskKey } from "../../api/types";
+import { N, fmtNum, t } from "../../i18n";
 import { Button, Dialog } from "../common/ui";
 import { Field, INPUT_CLASS } from "../notebook/PasswordInput";
 import { OutputLangNote, useStudioLang } from "./OutputLang";
 import { SourcePickField, useSourcePick } from "./SourcePicker";
+import { ThemePickerField } from "./ThemePicker";
 
 /**
  * Hộp thoại hỏi yêu cầu trước khi chạy MỌI tác vụ Studio (không tác vụ nào chạy ngay khi bấm ô - notebook nhiều nguồn
  * thì chạy nhầm rất tốn token):
  * - "summary"      (Tóm tắt nguồn)    : yêu cầu (tuỳ chọn).
  * - "review"       (Ôn tập & Câu hỏi) : chọn Câu hỏi thường gặp hoặc Hướng dẫn ôn tập + mô tả chủ đề (tuỳ chọn).
- * - "report"       (Báo cáo)          : yêu cầu (BẮT BUỘC - AI cần biết viết báo cáo về cái gì).
- * - "presentation" (Bản trình bày)    : số slide 5-20 + yêu cầu (BẮT BUỘC).
+ * - "report"       (Báo cáo)          : yêu cầu (BẮT BUỘC - AI cần biết viết báo cáo về cái gì) + độ dài Ngắn hơn /
+ *                                        Mặc định / Dài hơn.
+ * - "presentation" (Bản trình bày)    : số slide 5-20 + yêu cầu (BẮT BUỘC) + giao diện slide (4 mẫu hoặc Tuỳ chỉnh: mô tả
+ *                                        để AI thiết kế màu / phông).
  * - "quiz"         (Bài kiểm tra)     : số câu 5-50 + mô tả chủ đề (tuỳ chọn).
  * - "mindmap"      (Sơ đồ tư duy)     : mô tả chủ đề (BẮT BUỘC).
  * - "flashcards"   (Thẻ ghi nhớ)      : số thẻ 5-50 + yêu cầu (tuỳ chọn).
@@ -129,6 +132,13 @@ const PLACEHOLDERS: Record<StudioDialogKind, string> = {
 
 const SAVED_AS_TEXT = N("Kết quả lưu vào Ghi chú đã lưu, sửa và tải về .md, .txt hoặc .docx được.");
 
+/** Độ dài Báo cáo (số từ khớp backend studio/prompts.py REPORT_WORDS). */
+const REPORT_LENGTHS: { key: ReportLength; label: string; hint: string; min: number; max: number }[] = [
+  { key: "short", label: N("Ngắn hơn"), hint: N("Khoảng {min}–{max} từ, chỉ giữ ý chính."), min: 500, max: 900 },
+  { key: "default", label: N("Mặc định"), hint: N("Khoảng {min}–{max} từ, đủ chi tiết."), min: 1200, max: 2200 },
+  { key: "long", label: N("Dài hơn"), hint: N("Khoảng {min}–{max} từ, phân tích kỹ từng phần."), min: 2800, max: 4500 },
+];
+
 /** Hướng dẫn ngắn cách dùng từng chức năng (thay cho thông báo về mức suy luận). */
 const GUIDES: Record<StudioDialogKind, string[]> = {
   summary: [
@@ -147,9 +157,9 @@ const GUIDES: Record<StudioDialogKind, string[]> = {
     SAVED_AS_TEXT,
   ],
   presentation: [
-    N("Mỗi slide có tiêu đề, vài gạch đầu dòng ngắn và ghi chú cho người thuyết trình."),
-    N("Xem trước ngay trong ghi chú, tải về tệp PowerPoint (.pptx) để chỉnh sửa và trình chiếu."),
-    N("Càng nhiều slide càng tốn hạn mức."),
+    N("AI chọn bố cục hợp với từng slide (ý chính, thẻ so sánh, con số, các bước, thông điệp) và viết ghi chú cho người thuyết trình."),
+    N("Chọn một giao diện có sẵn, hoặc Tuỳ chỉnh rồi mô tả màu sắc, phong cách, người xem để AI thiết kế theo."),
+    N("Xem trước và đổi giao diện ngay trong ghi chú, rồi tải về PowerPoint (.pptx). Càng nhiều slide càng tốn hạn mức."),
   ],
   quiz: [
     N("Mỗi câu 4 đáp án A, B, C, D, chỉ một đáp án đúng."),
@@ -188,9 +198,16 @@ export function StudioTaskDialog({
   const countDefault = countCfg?.def ?? 10;
   const [countText, setCountText] = useState(String(countDefault));
   const [tried, setTried] = useState(false);
+  const [length, setLength] = useState<ReportLength>("default");
+  const [theme, setTheme] = useState<DeckThemeId>("clean");
+  const [themePrompt, setThemePrompt] = useState("");
 
   const required = REQUIRED[kind];
   const topicError = required && !topic.trim() ? t(required.error) : null;
+  const themeError =
+    kind === "presentation" && theme === "custom" && !themePrompt.trim()
+      ? t("Hãy mô tả giao diện bạn muốn (màu sắc, phong cách, người xem…).")
+      : null;
   const clampCount = (n: number) => (countCfg ? Math.min(countCfg.max, Math.max(countCfg.min, Math.round(n))) : n);
   const typed = Number(countText);
   const count = Number.isFinite(typed) && countText.trim() !== "" ? clampCount(typed) : countDefault;
@@ -200,12 +217,19 @@ export function StudioTaskDialog({
 
   const submit = () => {
     setTried(true);
-    if (topicError || pick.problem || pick.loading) return;
+    if (topicError || themeError || pick.problem || pick.loading) return;
     const options: StudioOptions = { topic: topic.trim() || null, source_ids: pick.payload };
     if (countCfg) setCountText(String(count));
     if (kind === "quiz") onRun("quiz", t("Bài kiểm tra {n} câu", { n: count }), { ...options, count });
     else if (kind === "flashcards") onRun("flashcards", t("Thẻ ghi nhớ {n} thẻ", { n: count }), { ...options, count });
-    else if (kind === "presentation") onRun("presentation", t("Bản trình bày {n} slide", { n: count }), { ...options, count });
+    else if (kind === "presentation")
+      onRun("presentation", t("Bản trình bày {n} slide", { n: count }), {
+        ...options,
+        count,
+        theme,
+        theme_prompt: theme === "custom" ? themePrompt.trim() : null,
+      });
+    else if (kind === "report") onRun("report", t(TITLES.report), { ...options, length });
     else if (kind === "review") {
       const c = REVIEW_CHOICES.find((x) => x.key === choice)!;
       onRun(c.key, t(c.label), options);
@@ -351,6 +375,56 @@ export function StudioTaskDialog({
             aria-invalid={tried && !!topicError}
           />
         </Field>
+
+        {kind === "report" && (
+          <div className="space-y-1.5">
+            <p id="studio-length-label" className="text-[13px] font-medium text-fg">
+              {t("Độ dài")}
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby="studio-length-label"
+              className="grid grid-cols-3 gap-0.5 rounded-xl border border-line bg-subtle/60 p-0.5"
+            >
+              {REPORT_LENGTHS.map((l) => {
+                const on = length === l.key;
+                return (
+                  <button
+                    key={l.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setLength(l.key)}
+                    className={`cursor-pointer rounded-[10px] px-2 py-1.5 text-[13px] font-medium transition ${
+                      on ? "bg-surface text-fg shadow-sm ring-1 ring-line" : "text-fg-2 hover:text-fg"
+                    }`}
+                  >
+                    {t(l.label)}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs leading-relaxed text-fg-3">
+              {(() => {
+                const l = REPORT_LENGTHS.find((x) => x.key === length)!;
+                return t(l.hint, { min: fmtNum(l.min), max: fmtNum(l.max) });
+              })()}
+            </p>
+          </div>
+        )}
+
+        {kind === "presentation" && (
+          <div className="space-y-1.5">
+            <p className="text-[13px] font-medium text-fg">{t("Giao diện slide")}</p>
+            <ThemePickerField
+              theme={theme}
+              onTheme={setTheme}
+              prompt={themePrompt}
+              onPrompt={setThemePrompt}
+              error={tried ? themeError : null}
+            />
+          </div>
+        )}
 
         <div className="rounded-xl border border-line bg-subtle/45 px-3.5 py-3">
           <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-fg-2">

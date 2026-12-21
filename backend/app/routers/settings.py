@@ -54,9 +54,15 @@ KEY_URLS = {
     "mai": "https://ai.azure.com/",
     "perplexity": "https://www.perplexity.ai/account/api/keys",
     "mistral": "https://console.mistral.ai/api-keys",
+    "cohere": "https://dashboard.cohere.com/api-keys",
+    "cerebras": "https://cloud.cerebras.ai/",
+    "nvidia": "https://build.nvidia.com/",
+    "together": "https://api.together.ai/settings/projects/~current/api-keys",
 }
 # Lưu ý hiện dưới tên hãng (vùng / loại key dễ nhầm). Dịch lúc trả về (_provider_out).
 PROVIDER_NOTES = {
+    "cohere": N_("Dùng chung key với bộ đọc hiểu và xếp hạng lại của Cohere."),
+    "nvidia": N_("Bấm “Chạy thử” để kiểm tra key. Chi phí NVIDIA chưa được tính vào hạn mức USD."),
     "kimi": N_("Dùng key tạo ở platform.kimi.ai (bản quốc tế). Key của bản Trung Quốc (platform.kimi.com) không "
                "dùng được ở đây. Dòng Kimi K3 cần nạp tối thiểu 1 USD."),
     "qwen": N_("Dùng key của vùng Singapore (Alibaba Cloud Model Studio quốc tế). Key vùng Bắc Kinh (Trung Quốc) "
@@ -242,11 +248,11 @@ async def set_endpoint(provider_id: str, body: EndpointUpdate, registry: ModelRe
 
 
 # Hãng chat dùng chung key với bộ đọc hiểu (embedding): đổi key / bật lại thì sổ tay đang dùng hãng đó đọc tiếp.
-_EMBED_SHARED = ("gemini", "openai", "openrouter")
+_EMBED_SHARED = ("gemini", "openai", "openrouter", "cohere")
 
 
 def _restart_embedding() -> None:
-    """Có key Gemini/OpenAI/OpenRouter mới -> quên lỗi cũ, nhúng nền các đoạn còn thiếu (tìm theo ý nghĩa)."""
+    """Có key dùng chung mới -> quên lỗi cũ, nhúng nền các đoạn còn thiếu (tìm theo ý nghĩa)."""
     try:
         from ..retrieval.embedding import clear_errors, embed_in_background
 

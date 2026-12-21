@@ -132,7 +132,7 @@ Fija cuadernos, iconos y descripciones, carpetas de fuentes, activa / desactiva 
 
 ## 🌐 Proveedores de IA compatibles
 
-Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Groq · OpenRouter · Perplexity · Command Code, y cualquier pasarela **compatible con OpenAI** o **compatible con Anthropic** (incluidos los modelos locales). Basta con un proveedor; cada cuaderno elige su propio modelo.
+Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Cohere · Groq · OpenRouter · Perplexity · Command Code · Cerebras · NVIDIA · Together AI, y cualquier pasarela **compatible con OpenAI** o **compatible con Anthropic** (incluidos los modelos locales). Basta con un proveedor; cada cuaderno elige su propio modelo.
 
 ---
 

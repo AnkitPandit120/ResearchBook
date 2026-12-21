@@ -266,8 +266,10 @@ class OpenAICompatProvider(HTTPProvider):
             if resp.status_code >= 400:
                 raise await self.abort_from_http(resp)
             data = resp.json()
+        # Together trả mảng trực tiếp, các API khác bọc trong data.
+        rows = data if isinstance(data, list) else data.get("data") or []
         out = []
-        for m in data.get("data") or []:
+        for m in rows:
             mid = str(m.get("id") or "")
             if not mid or m.get("active") is False:
                 continue
@@ -481,6 +483,77 @@ def _drop_images(body: dict[str, Any], model: ModelInfo) -> None:
     for msg in body["messages"]:
         if isinstance(msg["content"], list):
             msg["content"] = next(p["text"] for p in msg["content"] if p["type"] == "text")
+
+
+class _VisionChatProvider(OpenAICompatProvider):
+    """Chỉ gửi ảnh khi model đã bật vision trong danh mục."""
+    attachment_types = ("image/png", "image/jpeg", "image/webp")
+
+    def build_request(self, messages, system, model, max_output_tokens):
+        url, headers, body = super().build_request(messages, system, model, max_output_tokens)
+        _drop_images(body, model)
+        return url, headers, body
+
+
+class CohereProvider(_VisionChatProvider):
+    id = "cohere"
+    label = "Cohere"
+    key_env = "COHERE_API_KEY"
+    # COHERE_BASE_URL là gốc dùng chung với Embed và Rerank.
+    base_url = "https://api.cohere.ai"
+    chat_path = "/compatibility/v1/chat/completions"
+    models_path = "/v1/models?endpoint=chat&page_size=100"
+    max_tokens_field = "max_tokens"
+    include_usage_option = False
+
+    async def list_remote_models(self):
+        url, headers = self.key_check_request()
+        async with self._client() as client:
+            resp = await client.get(url, headers=headers)
+            if resp.status_code >= 400:
+                raise await self.abort_from_http(resp)
+            return [self.remote_model({**m, "id": m["name"]})
+                    for m in resp.json().get("models", []) if m.get("name") and not m.get("is_deprecated")]
+
+
+class CerebrasProvider(OpenAICompatProvider):
+    id = "cerebras"
+    label = "Cerebras"
+    key_env = "CEREBRAS_API_KEY"
+    base_url = "https://api.cerebras.ai/v1"
+    include_usage_option = False  # usage có sẵn trong chunk cuối
+
+
+class NvidiaProvider(_VisionChatProvider):
+    id = "nvidia"
+    label = "NVIDIA"
+    key_env = "NVIDIA_API_KEY"
+    base_url = "https://integrate.api.nvidia.com/v1"
+    max_tokens_field = "max_tokens"
+    include_usage_option = False
+
+    def key_check_request(self):
+        # /models công khai, trả 200 ngay cả khi không có key.
+        return None
+
+    async def list_remote_models(self):
+        models = await super().list_remote_models()
+        return [m for m in models if not any(part in m["model"] for part in
+                ("embed", "rerank", "nemoguard", "safety-guard", "detector", "nvclip", "gliner"))]
+
+
+class TogetherProvider(_VisionChatProvider):
+    id = "together"
+    label = "Together AI"
+    key_env = "TOGETHER_API_KEY"
+    base_url = "https://api.together.ai/v1"
+    max_tokens_field = "max_tokens"
+
+    def remote_model(self, m):
+        return {**super().remote_model(m), "_chat": m.get("type") in (None, "chat", "language")}
+
+    async def list_remote_models(self):
+        return [m for m in await super().list_remote_models() if m.pop("_chat")]
 
 
 class KimiProvider(OpenAICompatProvider):

@@ -103,6 +103,153 @@ export function parsePresentation(content: string): Deck | null {
   };
 }
 
+// ------------------------------------------------------------------ bố cục từng slide (giống bản .pptx)
+
+/** Một dòng nội dung của slide: gạch đầu dòng / ý đánh số / tên thẻ "### " / dòng chữ thường. */
+export interface SlideItem {
+  /** Markdown trong dòng, đã bỏ trích dẫn [n]. */
+  text: string;
+  level: number;
+  bullet: boolean;
+  /** Dòng "### " (tên thẻ). */
+  head: boolean;
+  /** Ý đánh số: "1." / "2)" (text không gồm số). */
+  marker: string;
+}
+
+export type SlideLayout = "section" | "cards" | "stats" | "steps" | "statement" | "bullets";
+
+const ITEM_BULLET = /^(\s*)[-*+•]\s+(.*)$/;
+const ITEM_NUMBER = /^(\s*)(\d{1,3}[.)])\s+(.*)$/;
+const ITEM_HEAD = /^\s{0,3}#{3,6}\s+(.*?)\s*#*\s*$/;
+const CITES = /\s*\[\s*\d{1,3}(?:\s*(?:[,;]|[-–])\s*\d{1,3})*\s*\](?!\()/g;
+const LEAD = /^\s*\*\*([^*\n]{1,90}?)\*\*\s*(?:[:：—–-]\s*)?(.*)$/;
+
+/** Bỏ trích dẫn [n] khỏi chữ trên slide (bản .pptx gom nguồn vào trang cuối) -> [chữ, các số đã trích]. */
+export function stripCites(text: string): [string, number[]] {
+  const nums: number[] = [];
+  const clean = text.replace(CITES, (m) => {
+    for (const part of m.matchAll(/(\d{1,3})\s*[-–]\s*(\d{1,3})|(\d{1,3})/g)) {
+      if (part[3]) nums.push(Number(part[3]));
+      else for (let n = Number(part[1]); n <= Number(part[2]) && n - Number(part[1]) <= 20; n++) nums.push(n);
+    }
+    return "";
+  });
+  return [clean.replace(/\s+/g, " ").trim(), nums];
+}
+
+/** Nội dung slide (body của parsePresentation) -> các dòng, theo cùng quy tắc với backend pptx_export.parse_deck. */
+export function slideItems(body: string): { items: SlideItem[]; cited: number[] } {
+  const items: SlideItem[] = [];
+  const cited: number[] = [];
+  let stack: number[] = [];
+  const push = (raw: string, item: Omit<SlideItem, "text">) => {
+    const [text, nums] = stripCites(raw);
+    cited.push(...nums);
+    if (text) items.push({ text, ...item });
+  };
+  for (const raw of body.split("\n")) {
+    const line = raw.replace(/\s+$/, "");
+    if (!line.trim() || RULE.test(line) || FENCE.test(line)) {
+      stack = [];
+      continue;
+    }
+    const h = line.match(ITEM_HEAD);
+    if (h) {
+      stack = [];
+      push(h[1], { level: 0, bullet: false, head: true, marker: "" });
+      continue;
+    }
+    const b = line.match(ITEM_BULLET);
+    const n = b ? null : line.match(ITEM_NUMBER);
+    if (b || n) {
+      const indent = (b ?? n)![1].replace(/\t/g, "    ").length;
+      while (stack.length && stack[stack.length - 1] > indent) stack.pop();
+      if (!stack.length || stack[stack.length - 1] < indent) stack.push(indent);
+      push(b ? b[2] : n![3], { level: Math.min(stack.length - 1, 2), bullet: !!b, head: false, marker: n ? n[2] : "" });
+      continue;
+    }
+    stack = [];
+    push(line.trim(), { level: 0, bullet: false, head: false, marker: "" });
+  }
+  return { items, cited };
+}
+
+/** "**Ý chính**: giải thích" -> ["Ý chính", "giải thích"]; không có phần in đậm đầu dòng -> [null, chữ]. */
+export function splitLead(md: string): [string | null, string] {
+  const m = md.match(LEAD);
+  return m ? [m[1].trim(), m[2].trim()] : [null, md];
+}
+
+const plainText = (md: string) => md.replace(/\*\*|__|`|~~|<\/?(?:u|ins|s|del|strike)>/gi, "").replace(/\*/g, "");
+
+/** "**62%** ý nghĩa" -> ["62%", "ý nghĩa"]: con số ngắn (có chữ số) in đậm ở đầu + phần giải thích. */
+export function statParts(md: string): [string, string] | null {
+  const [lead, rest] = splitLead(md);
+  return lead && rest && plainText(lead).length <= 14 && /\d/.test(lead) ? [lead, rest] : null;
+}
+
+/** Các thẻ: [tên thẻ, các dòng bên dưới]. */
+export function cardGroups(items: SlideItem[]): [string, SlideItem[]][] {
+  const groups: [string, SlideItem[]][] = [];
+  for (const it of items) {
+    if (it.head) groups.push([it.text, []]);
+    else if (groups.length) groups[groups.length - 1][1].push(it);
+  }
+  return groups;
+}
+
+/** Các bước: ý đánh số cấp ngoài cùng + các dòng ngay sau nó. */
+export function stepGroups(items: SlideItem[]): [string, SlideItem[]][] {
+  const groups: [string, SlideItem[]][] = [];
+  for (const it of items) {
+    if (it.level === 0 && it.marker) groups.push([it.text, []]);
+    else if (groups.length) groups[groups.length - 1][1].push(it);
+  }
+  return groups;
+}
+
+/** Bố cục của slide theo cấu trúc - GIỐNG slide_layout() ở backend/app/studio/pptx_export.py. */
+export function slideLayout(items: SlideItem[]): SlideLayout {
+  if (!items.length) return "section";
+  const heads = items.filter((i) => i.head);
+  if (items[0].head && heads.length >= 2 && heads.length <= 4 && cardGroups(items).every(([, body]) => body.length))
+    return "cards";
+  if (!heads.length && items.length >= 2 && items.length <= 4 && items.every((i) => i.level === 0 && i.bullet && statParts(i.text)))
+    return "stats";
+  const top = items.filter((i) => i.level === 0);
+  if (!heads.length && top.length >= 3 && top.length <= 6 && top.every((i) => i.marker) && items[0].marker) return "steps";
+  if (items.length === 1 && !items[0].bullet && !items[0].head && !items[0].marker) return "statement";
+  return "bullets";
+}
+
+/**
+ * Bố cục từng slide của cả bộ: như slideLayout, cộng hai quy tắc của bản .pptx - trang gạch đầu dòng thứ 2, 4, 6...
+ * ít ý (<= 5) thì tiêu đề nằm cột trái ("split"); tên phần chỉ ghi phía trên tiêu đề khi có từ hai trang chuyển phần.
+ */
+export function deckLayouts(slides: Slide[]): { layout: SlideLayout | "split"; items: SlideItem[]; cited: number[];
+  section: string; sectionNo: number }[] {
+  const parsed = slides.map((s) => ({ ...slideItems(s.body), title: s.title }));
+  const labelled = parsed.filter((p) => !p.items.length).length >= 2;
+  let bullets = 0;
+  let section = "";
+  let sectionNo = 0;
+  return parsed.map((p) => {
+    let layout: SlideLayout | "split" = slideLayout(p.items);
+    if (layout === "section") {
+      sectionNo += 1;
+      section = labelled ? p.title : "";
+      return { layout, items: p.items, cited: p.cited, section: "", sectionNo };
+    }
+    if (layout === "bullets") {
+      bullets += 1;
+      const chars = p.items.reduce((n, i) => n + plainText(i.text).length, 0);
+      if (bullets % 2 === 0 && p.items.length <= 5 && plainText(p.title).length <= 70 && chars <= 600) layout = "split";
+    }
+    return { layout, items: p.items, cited: p.cited, section, sectionNo };
+  });
+}
+
 /**
  * Đếm slide khi bản trình bày đang được viết (thanh tiến trình): nhận từng mẩu chữ của luồng, chỉ xét các dòng đã
  * trọn vẹn nên không giữ cả bài trong bộ nhớ. Trả về số tiêu đề "## " đã thấy.

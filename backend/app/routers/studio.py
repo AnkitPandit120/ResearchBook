@@ -19,6 +19,7 @@ from ..studio import audio as audio_mod
 from ..i18n import use as use_lang
 from ..studio.prompts import (DEFAULT_LANG, FLASH_DEFAULT, FLASH_MAX, FLASH_MIN, QUIZ_DEFAULT, QUIZ_MAX, QUIZ_MIN,
                               TASKS, TOPIC_MAX_CHARS, auto_reasoning, custom_task, out_lang, slide_count)
+from ..studio import deck_design
 from ..studio.templates import get_template
 from ..studio.service import StudioRequest, run_studio
 
@@ -60,6 +61,11 @@ class StudioRunBody(BaseModel):
     tts_model: str | None = Field(default=None, max_length=80)
     template_id: str | None = Field(default=None, max_length=64)
     source_ids: list[Annotated[str, Field(max_length=64)]] | None = Field(default=None, min_length=1, max_length=50)
+    # Báo cáo: Ngắn hơn / Mặc định / Dài hơn.
+    length: str | None = Field(default=None, pattern="^(short|default|long)$")
+    # Bản trình bày: giao diện có sẵn, hoặc "custom" + mô tả (AI thiết kế màu / phông theo mô tả).
+    theme: str | None = Field(default=None, pattern="^(clean|midnight|editorial|vivid|custom)$")
+    theme_prompt: str | None = Field(default=None, max_length=deck_design.PROMPT_MAX_CHARS)
 
 
 def gemini_tts(registry: ModelRegistry):
@@ -122,6 +128,12 @@ def studio_lang(notebook_id: str, db: sqlite3.Connection = Depends(get_db)):
     lead, expert = audio_mod.HOST_NAMES[lang]
     return {"lang": lang, "setting": setting, "doc_lang": doc,
             "hosts": {audio_mod.HOSTS[0]: lead, audio_mod.HOSTS[1]: expert}}
+
+@router.get("/studio/deck-themes")
+def deck_themes():
+    """Các giao diện có sẵn của Bản trình bày (màu, phông) để giao diện vẽ bản xem trước giống tệp .pptx."""
+    return {"presets": [t.as_dict() for t in deck_design.THEMES.values()], "default": deck_design.DEFAULT_THEME}
+
 
 @router.get("/studio/tasks", response_model=list[StudioTaskOut])
 def list_tasks():
@@ -212,6 +224,7 @@ def run_task(
         raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không có tác vụ Studio này"))
     if task.topic_required and not topic:
         raise HTTPException(422, tr(TOPIC_REQUIRED.get(task.key, TOPIC_REQUIRED["mindmap"])))
+    deck_theme = deck_theme_choice(body.theme, body.theme_prompt) if task.key == "presentation" else None
     try:
         info, provider = studio_model(registry, body.model, nb["studio_model"])
     except ModelError as exc:
@@ -258,6 +271,19 @@ def run_task(
         template_id=template.id if template else None,
         source_ids=source_ids,
         source_title=source_title,
+        length=body.length if task.key == "report" else None,
+        deck_theme=deck_theme,
         **tts,
     )
     return StreamingResponse(run_studio(req), media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+def deck_theme_choice(theme: str | None, prompt: str | None) -> dict:
+    """Lựa chọn giao diện của bản trình bày -> meta["deck_theme"]. Tuỳ chỉnh mà chưa mô tả -> 422."""
+    theme = theme or deck_design.DEFAULT_THEME
+    if theme != deck_design.CUSTOM:
+        return {"id": theme}
+    description = deck_design.clean_prompt(prompt)
+    if not description:
+        raise HTTPException(422, tr("Hãy mô tả giao diện bạn muốn (màu sắc, phong cách, người xem…)."))
+    return {"id": deck_design.CUSTOM, "prompt": description}

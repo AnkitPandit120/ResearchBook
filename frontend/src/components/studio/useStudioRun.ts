@@ -19,7 +19,7 @@ export interface StudioRun {
   reasoning: ReasoningLevel | null;
   strategy: "single" | "map_reduce" | null;
   parts: number;
-  stage: "connecting" | "map" | "reduce" | "write" | "audio" | "encode";
+  stage: "connecting" | "map" | "reduce" | "design" | "write" | "audio" | "encode";
   progress: { done: number; total: number; message: string } | null;
   /**
    * Số câu (Bài kiểm tra) / thẻ (Thẻ ghi nhớ) / slide (Bản trình bày) AI đã soạn xong - chỉ đếm để hiện tiến trình,
@@ -68,6 +68,10 @@ export function useStudioRun(notebookId: string) {
           count: options.count ?? null,
           ...(task === "custom" ? { template_id: options.template_id ?? null } : {}),
           ...(options.source_ids?.length ? { source_ids: options.source_ids } : {}),
+          ...(task === "report" && options.length ? { length: options.length } : {}),
+          ...(task === "presentation" && options.theme
+            ? { theme: options.theme, theme_prompt: options.theme === "custom" ? options.theme_prompt ?? null : null }
+            : {}),
           ...(task === "audio"
             ? {
                 minutes: options.minutes ?? 5,

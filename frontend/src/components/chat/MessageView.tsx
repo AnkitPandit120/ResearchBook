@@ -1,6 +1,7 @@
 import { linkCitations } from "../../lib/citations";
+import { remarkInlineTags } from "../../lib/inlineTags";
 import { isValidElement, useMemo, useState, type ReactElement, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   BookOpen,
@@ -96,6 +97,12 @@ function ThinkingMarkdown({ text }: { text: string }) {
 
 // ------------------------------------------------------------------ câu trả lời có [n]
 
+/**
+ * GFM (bảng, ~~gạch ngang~~; "~" đơn không tính để "10~20" không bị gạch) + <u>gạch chân</u> / <s>gạch ngang</s> mà thanh
+ * định dạng của ghi chú viết ra - giống cách bản tải về .docx / .pptx đọc.
+ */
+const ANSWER_PLUGINS: NonNullable<Options["remarkPlugins"]> = [[remarkGfm, { singleTilde: false }], remarkInlineTags];
+
 export function AnswerMarkdown({
   content,
   citations,
@@ -114,7 +121,7 @@ export function AnswerMarkdown({
   return (
     <div className="prose-chat text-[15px] leading-[1.78] text-fg sm:text-[15.5px]">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={ANSWER_PLUGINS}
         components={{
           pre: ({ children, node }) => {
             const code = mermaidCode(children);

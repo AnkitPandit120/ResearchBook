@@ -49,7 +49,7 @@ export default function SettingsPage() {
   return (
     <div className="min-h-full">
       <header className="sticky top-0 z-10 border-b border-line/85 bg-canvas/88 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center gap-2 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[76rem] items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={goBack}
@@ -67,12 +67,12 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
-        {/* Luôn một hàng; màn hẹp (điện thoại) thì cuộn ngang. */}
+      <main className="mx-auto max-w-[76rem] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {/* Luôn một hàng, trải hết bề ngang (các tab chia đều); màn hẹp (điện thoại) thì cuộn ngang. */}
         <div
           role="tablist"
           aria-label={t("Mục cài đặt")}
-          className="mb-6 inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-subtle/75 p-0.5"
+          className="mb-6 flex w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-subtle/75 p-0.5"
         >
           {TABS.map(({ key, label, tab: short, icon: Icon }) => (
             <button
@@ -83,7 +83,7 @@ export default function SettingsPage() {
               title={t(label)}
               // Giữ nguyên state (trang đã mở Cài đặt) khi đổi tab để nút quay lại vẫn đúng.
               onClick={() => setParams(key === "ai" ? {} : { tab: key }, { replace: true, state: location.state })}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] transition sm:px-3.5 sm:text-[13px] ${
+              className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12.5px] transition sm:flex-1 sm:px-3.5 sm:text-[13px] ${
                 tab === key
                   ? "bg-raised font-medium text-fg shadow-[0_1px_2px_rgba(25,24,21,0.06)]"
                   : "text-fg-2 hover:text-fg"

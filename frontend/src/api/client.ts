@@ -19,6 +19,8 @@ import type {
   AutoTemplate,
   PromptTemplateInput,
   GlobalSearchResponse,
+  DeckTheme,
+  DeckThemeId,
   Note,
   NoteExportFormat,
   Source,
@@ -440,6 +442,11 @@ export const api = {
     withUnlock(`/api/notes/${encodeURIComponent(id)}/audio${download ? "?download=true" : ""}`),
   redoNoteAudio: (id: string, body: { tts_model?: string; voices?: Record<string, string> } = {}) =>
     request<Note>(`/notes/${encodeURIComponent(id)}/audio`, { method: "POST", body: JSON.stringify(body) }),
+  /** Giao diện có sẵn của Bản trình bày (màu, phông) để vẽ bản xem trước. */
+  deckThemes: () => request<{ presets: DeckTheme[]; default: DeckThemeId }>("/studio/deck-themes"),
+  /** Đổi giao diện của một Bản trình bày; Tuỳ chỉnh với mô tả mới thì AI thiết kế lại (tốn một lần gọi nhỏ). */
+  setDeckTheme: (id: string, body: { theme: DeckThemeId; prompt?: string | null; model?: string | null }) =>
+    request<Note>(`/notes/${encodeURIComponent(id)}/deck-theme`, { method: "PUT", body: JSON.stringify(body) }),
   searchAll: (query: string, topK = 40) =>
     request<GlobalSearchResponse>("/search", { method: "POST", body: JSON.stringify({ query, top_k: topK }) }),
   listPromptTemplates: () => request<PromptTemplate[]>("/prompt-templates"),

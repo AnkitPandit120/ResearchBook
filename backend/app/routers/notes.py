@@ -27,7 +27,7 @@ router = APIRouter(tags=["notes"])
 
 _COLS = "id, notebook_id, kind, title, content, citations, message_id, meta, created_at, updated_at"
 _CITE = re.compile(r"\[\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*\]")
-_MD = re.compile(r"[#*_`>|~]+")
+_MD = re.compile(r"</?(?:u|ins|s|del|strike)>|[#*_`>|~]+", re.I)
 
 
 def _note(row: sqlite3.Row, db: sqlite3.Connection) -> Note:
@@ -236,6 +236,50 @@ def note_audio(note_id: str, download: bool = False, db: sqlite3.Connection = De
     headers = {"Content-Disposition": f"attachment; filename=\"{ascii_filename(note.title, '.mp3')}\"; "
                                       f"filename*=UTF-8''{quote(name)}"} if download else {}
     return FileResponse(path, media_type="audio/mpeg", headers={**headers, "Cache-Control": "no-cache"})
+
+
+class DeckThemeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    theme: str = Field(pattern="^(clean|midnight|editorial|vivid|custom)$")
+    prompt: str | None = Field(default=None, max_length=600)
+    model: str | None = Field(default=None, max_length=200)
+
+
+@router.put("/notes/{note_id}/deck-theme", response_model=Note)
+async def set_deck_theme(note_id: str, body: DeckThemeUpdate, db: sqlite3.Connection = Depends(get_db),
+                         registry: ModelRegistry = Depends(get_registry)):
+    """Đổi giao diện của Bản trình bày (dùng khi tải .pptx và xem trước). Tuỳ chỉnh với mô tả mới: AI thiết kế lại
+    màu / phông (một lần gọi nhỏ bằng model Studio của notebook); mô tả không đổi thì dùng lại thiết kế đã có."""
+    from ..providers.registry import ModelError
+    from ..services import budget
+    from ..studio.service import redesign_theme
+    from .studio import _fit_level, deck_theme_choice, studio_model
+
+    note = _get(db, note_id)
+    if note.kind != "presentation":
+        raise HTTPException(400, tr("Chỉ bản trình bày mới đổi được giao diện slide."))
+    meta = dict(note.meta or {})
+    choice = deck_theme_choice(body.theme, body.prompt)
+    old = meta.get("deck_theme") if isinstance(meta.get("deck_theme"), dict) else {}
+    if choice["id"] == "custom":
+        if old.get("id") == "custom" and old.get("prompt") == choice["prompt"] and old.get("spec") \
+                and not old.get("fallback"):
+            choice = old
+        else:
+            nb = db.execute("SELECT studio_model FROM notebooks WHERE id = ?", (note.notebook_id,)).fetchone()
+            try:
+                info, provider = studio_model(registry, body.model, nb["studio_model"] if nb else None)
+            except ModelError as exc:
+                raise HTTPException(404 if exc.code == "unknown_model" else 409, exc.message) from exc
+            st = budget.status(db)
+            if st.blocked_for(info.provider):
+                raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, st.message_for(info.provider))
+            choice = await redesign_theme(note.notebook_id, info, provider, _fit_level(info, "low"),
+                                          choice["prompt"], str(meta.get("lang") or "vi"))
+    meta["deck_theme"] = choice
+    with db:
+        db.execute("UPDATE notes SET meta = ? WHERE id = ?", (json.dumps(meta, ensure_ascii=False), note.id))
+    return _get(db, note.id)
 
 
 class AudioRedo(BaseModel):

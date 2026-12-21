@@ -240,7 +240,13 @@ export function VersionBadge() {
         }`}
       >
         <span className="flex items-center gap-1.5 pl-1 pr-1.5" title={t("ResearchBook phiên bản {version}", { version: data.version })}>
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-6 shrink-0" />
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.svg`}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="size-6 shrink-0 select-none"
+          />
           <span className="rounded-md bg-subtle px-1.5 py-px font-mono text-[11px] font-medium tabular-nums text-fg-2">
             v {data.version}
           </span>

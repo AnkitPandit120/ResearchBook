@@ -70,6 +70,7 @@ NATIVE_DEFAULTS: dict[str, dict[str, Any]] = {
     "anthropic": {"off": "disabled", "low": "low", "medium": "medium", "high": "high"},
     "gemini": {"off": "minimal", "low": "low", "medium": "medium", "high": "high"},
     "deepseek": {"off": "disabled", "low": "low", "medium": "high", "high": "max"},
+    "cerebras": {"off": "none", "low": "low", "medium": "medium", "high": "high"},
     "groq": {"off": "none", "low": "low", "medium": "medium", "high": "high"},
     "xai": {"off": "none", "low": "low", "medium": "medium", "high": "high"},
     "openrouter": {"off": "none", "low": "low", "medium": "medium", "high": "high"},
@@ -143,7 +144,7 @@ def validate_native(provider: str, value: Any) -> str | None:
             return None
         return Msg(N_("{provider} chỉ nhận: {allowed} hoặc số {field}"), provider="Gemini",
                    allowed=", ".join(GEMINI_LEVELS), field="thinkingBudget")
-    for name, allowed in (("deepseek", DEEPSEEK_EFFORTS), ("groq", GROQ_EFFORTS),
+    for name, allowed in (("deepseek", DEEPSEEK_EFFORTS), ("groq", GROQ_EFFORTS), ("cerebras", ("none", "low", "medium", "high")),
                           ("xai", XAI_EFFORTS), ("openrouter", OPENROUTER_EFFORTS), ("kimi", KIMI_EFFORTS),
                           ("qwen", QWEN_EFFORTS), ("zai", ZAI_EFFORTS), ("minimax", MINIMAX_EFFORTS),
                           ("meta", META_EFFORTS), ("mai", MAI_EFFORTS),
@@ -273,7 +274,7 @@ _BUILDERS = {
     "openai": _openai, "anthropic": _anthropic, "gemini": _gemini,
     "deepseek": _deepseek, "groq": _groq, "xai": _xai, "openrouter": _openrouter,
     "kimi": _effort_only, "qwen": _qwen, "zai": _zai, "minimax": _minimax, "meta": _effort_only,
-    "mai": _effort_only, "perplexity": _xai, "mistral": _xai,
+    "mai": _effort_only, "perplexity": _xai, "mistral": _xai, "cerebras": _xai,
 }
 
 

@@ -226,6 +226,7 @@ def test_embedding_settings_lists_providers(client):
     data = client.get("/api/settings/embedding").json()
     providers = {p["id"]: p for p in data["providers"]}
     assert set(providers) == {"gemini", "openai", "openrouter", "voyage", "cohere", "jina"}
+    assert providers["cohere"]["shared"] and providers["cohere"]["key_env"] == "COHERE_API_KEY"
     assert providers["openai"]["shared"] and not providers["voyage"]["shared"]
     assert providers["voyage"]["key_env"] == "VOYAGE_API_KEY" and providers["voyage"]["has_key"] is False
     assert [m["id"] for m in providers["voyage"]["models"]] == ["voyage:voyage-4-large", "voyage:voyage-4",
@@ -270,7 +271,8 @@ def test_set_verify_and_delete_embedding_key(client, mock_verify, monkeypatch):
         assert r["ok"] and r["provider"]["has_key"] is False
         assert embedding_settings.keystore.current("VOYAGE_API_KEY") == ""
     finally:
-        for env in ("VOYAGE_API_KEY", "JINA_API_KEY", "COHERE_API_KEY"):
+        client.delete("/api/settings/embedding/cohere/key")
+        for env in ("VOYAGE_API_KEY", "JINA_API_KEY"):
             embedding_settings.keystore.write(env, None)
 
 
@@ -283,13 +285,14 @@ def test_saved_key_makes_provider_selectable_for_notebook(client, mock_verify, m
         assert opts["cohere:embed-v5.0-pro"]["available"] is False
         assert opts["cohere:embed-v5.0-pro"]["reason"] == "Chưa có API key của Cohere."
         assert "voyage:voyage-4-lite" in opts and "openrouter:nvidia/nemotron-3.5-embed-8b:free" in opts
-        assert client.put("/api/settings/embedding/cohere/key", json={"key": "co-GOODKEY999"}).json()["ok"]
+        response = client.put("/api/settings/ai/cohere/key", json={"key": "co-GOODKEY999", "verify": False})
+        assert response.json()["ok"]
         opts = {o["id"]: o for o in client.get(f"/api/notebooks/{nid}/embeddings").json()}
         assert opts["cohere:embed-v5.0-pro"]["available"] is True
         st = client.put(f"/api/notebooks/{nid}/embedding", json={"embedding": "cohere:embed-v5.0-pro"}).json()
         assert st["embedding"] == "cohere:embed-v5.0-pro" and st["label"] == "Cohere Embed 5 Pro"
     finally:
-        embedding_settings.keystore.write("COHERE_API_KEY", None)
+        client.delete("/api/settings/ai/cohere/key")
         client.delete(f"/api/notebooks/{nid}")
 
 

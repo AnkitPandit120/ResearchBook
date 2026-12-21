@@ -102,84 +102,87 @@ function OnHost() {
   };
 
   return (
-    <div className="space-y-6">
-      <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-              <Smartphone className="size-5 text-accent-text" /> {t("Mở từ điện thoại")}
-            </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
-              {tr(
-                "Điện thoại, máy tính bảng trong <b>cùng mạng WiFi</b> mở được ResearchBook của máy này bằng trình duyệt, sau khi nhập mật khẩu. Máy tính này phải đang bật và đang chạy ResearchBook.",
-                { b: (c) => <b className="font-medium text-fg">{c}</b> },
-              )}
-            </p>
+    // Màn rộng: phần bật / mật khẩu / kết nối bên trái, khung "An toàn" bên phải (màn hẹp xếp chồng).
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="min-w-0 space-y-6">
+        <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
+                <Smartphone className="size-5 text-accent-text" /> {t("Mở từ điện thoại")}
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
+                {tr(
+                  "Điện thoại, máy tính bảng trong <b>cùng mạng WiFi</b> mở được ResearchBook của máy này bằng trình duyệt, sau khi nhập mật khẩu. Máy tính này phải đang bật và đang chạy ResearchBook.",
+                  { b: (c) => <b className="font-medium text-fg">{c}</b> },
+                )}
+              </p>
+            </div>
+            {st.has_password && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={st.enabled}
+                aria-label={st.enabled ? t("Tắt truy cập từ điện thoại") : t("Bật truy cập từ điện thoại")}
+                disabled={busy !== null}
+                onClick={() => void toggle()}
+                className={`relative mt-1 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-60 ${
+                  st.enabled ? "bg-ok" : "bg-muted"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className={`inline-block size-5 rounded-full bg-raised shadow transition-transform ${st.enabled ? "translate-x-[22px]" : "translate-x-0.5"}`}
+                />
+              </button>
+            )}
           </div>
-          {st.has_password && (
+
+          {(!st.has_password || changing) && (
+            <PasswordForm
+              first={!st.has_password}
+              busy={busy === "password"}
+              onCancel={st.has_password ? () => setChanging(false) : undefined}
+              onSubmit={async (password) => {
+                const ok = await run(
+                  "password",
+                  () => api.updateRemote(st.has_password ? { password } : { password, enabled: true }),
+                  st.has_password ? t("Đã đổi mật khẩu; các thiết bị phải đăng nhập lại") : t("Đã bật truy cập từ điện thoại"),
+                );
+                if (ok) setChanging(false);
+              }}
+            />
+          )}
+          {st.has_password && !changing && (
             <button
               type="button"
-              role="switch"
-              aria-checked={st.enabled}
-              aria-label={st.enabled ? t("Tắt truy cập từ điện thoại") : t("Bật truy cập từ điện thoại")}
-              disabled={busy !== null}
-              onClick={() => void toggle()}
-              className={`relative mt-1 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-60 ${
-                st.enabled ? "bg-ok" : "bg-muted"
-              }`}
+              onClick={() => setChanging(true)}
+              className="mt-3 cursor-pointer text-xs font-medium text-accent-text hover:underline"
             >
-              <span
-                aria-hidden
-                className={`inline-block size-5 rounded-full bg-raised shadow transition-transform ${st.enabled ? "translate-x-[22px]" : "translate-x-0.5"}`}
-              />
+              {t("Đổi mật khẩu")}
             </button>
           )}
-        </div>
+          {st.error && (
+            <p className="mt-3 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+              <TriangleAlert className="mt-px size-3.5 shrink-0" /> {st.error}
+            </p>
+          )}
+        </section>
 
-        {(!st.has_password || changing) && (
-          <PasswordForm
-            first={!st.has_password}
-            busy={busy === "password"}
-            onCancel={st.has_password ? () => setChanging(false) : undefined}
-            onSubmit={async (password) => {
-              const ok = await run(
-                "password",
-                () => api.updateRemote(st.has_password ? { password } : { password, enabled: true }),
-                st.has_password ? t("Đã đổi mật khẩu; các thiết bị phải đăng nhập lại") : t("Đã bật truy cập từ điện thoại"),
-              );
-              if (ok) setChanging(false);
-            }}
-          />
-        )}
-        {st.has_password && !changing && (
-          <button
-            type="button"
-            onClick={() => setChanging(true)}
-            className="mt-3 cursor-pointer text-xs font-medium text-accent-text hover:underline"
-          >
-            {t("Đổi mật khẩu")}
-          </button>
-        )}
-        {st.error && (
-          <p className="mt-3 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
-            <TriangleAlert className="mt-px size-3.5 shrink-0" /> {st.error}
+        {st.enabled && st.running && <ConnectCard st={st} />}
+        {st.enabled && !st.running && !st.error && (
+          <p className="flex items-center gap-2 text-sm text-fg-3">
+            <Loader2 className="size-4 animate-spin" /> {t("Đang mở cổng cho điện thoại…")}
           </p>
         )}
-      </section>
+        {st.has_password && <Devices st={st} busy={busy} run={run} />}
+      </div>
 
-      {st.enabled && st.running && <ConnectCard st={st} />}
-      {st.enabled && !st.running && !st.error && (
-        <p className="flex items-center gap-2 text-sm text-fg-3">
-          <Loader2 className="size-4 animate-spin" /> {t("Đang mở cổng cho điện thoại…")}
-        </p>
-      )}
-      {st.has_password && <Devices st={st} busy={busy} run={run} />}
-
-      <section className="rounded-2xl border border-line bg-subtle/40 p-5 text-[13px] leading-relaxed text-fg-2">
+      <section className="rounded-2xl border border-line bg-subtle/40 p-5 text-[13px] leading-relaxed text-fg-2 lg:sticky lg:top-20">
         <h3 className="flex items-center gap-2 text-[14px] font-medium text-fg">
           <ShieldCheck className="size-4 text-ok" /> {t("An toàn")}
         </h3>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
+        <ul className="mt-2 list-disc space-y-1.5 pl-5">
           <li>{t("Chỉ máy trong cùng mạng nội bộ vào được; mọi trang cần mật khẩu. Đoán sai nhiều lần thì bị khoá tạm.")}</li>
           <li>{t("Kết nối được mã hoá (HTTPS) nên người cùng WiFi không đọc được mật khẩu hay nội dung.")}</li>
           <li>

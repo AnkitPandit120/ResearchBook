@@ -117,9 +117,16 @@ export default function NotebookListPage() {
   return (
     <div className="min-h-full">
       <header className="sticky top-0 z-10 border-b border-line/85 bg-canvas/88 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-4 py-3 sm:px-6">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-9 shrink-0" />
-          <span className="font-serif text-[20px] font-medium tracking-tight text-fg max-sm:hidden">ResearchBook</span>
+        <div className="mx-auto flex max-w-[88rem] items-center gap-2.5 px-4 py-3 sm:px-6 lg:px-8">
+          {/* Logo + tên: không bôi đen / kéo được (kéo chuột chọn chữ trên thanh đầu trang không tô vào đây). */}
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.svg`}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="size-9 shrink-0 select-none"
+          />
+          <span className="select-none font-serif text-[20px] font-medium tracking-tight text-fg max-sm:hidden">ResearchBook</span>
 
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {hasNotebooks && <SearchBox value={query} onChange={setQuery} />}
@@ -148,7 +155,8 @@ export default function NotebookListPage() {
       {/* Phiên bản + nút Cập nhật: chỉ ở trang này (góc dưới bên trái). */}
       {!remoteView && <VersionBadge />}
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      {/* pb-20: hàng thẻ cuối không bị viên phiên bản (cố định góc dưới trái) che khi cuộn hết trang. */}
+      <main className="mx-auto max-w-[88rem] px-4 pb-20 pt-8 sm:px-6 sm:pt-10 lg:px-8">
         {/* Màn rộng: chữ tự xuống dòng để hai nút luôn ở bên phải (câu tiếng Pháp / Tây Ban Nha dài hơn tiếng Việt).
             Điện thoại: nút xuống dưới chữ. */}
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:flex-nowrap">
@@ -203,7 +211,7 @@ export default function NotebookListPage() {
                   </h2>
                 )}
                 {view === "grid" ? (
-                  <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                     {g.items.map((nb) => (
                       <NotebookCard key={nb.id} nb={nb} />
                     ))}
@@ -330,7 +338,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
           {t("Mọi luận điểm đều đính kèm mốc [1][2], bấm là mở và tô sáng đoạn gốc.")}
         </Feature>
         <Feature icon={Sparkles} title={t("Tổng hợp tại Studio")}>
-          {t("Tạo tóm tắt, mục lục chủ đề, FAQ, hướng dẫn ôn tập và xuất ra Markdown.")}
+          {t("Tạo tóm tắt, báo cáo, slide, bài kiểm tra, thẻ ghi nhớ; tải về Word, PowerPoint hoặc Markdown.")}
         </Feature>
       </div>
     </div>

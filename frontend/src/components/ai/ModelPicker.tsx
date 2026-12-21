@@ -5,6 +5,7 @@ import type { ModelOption, ModelsResponse, ReasoningLevel } from "../../api/type
 import { t } from "../../i18n";
 import { allowedLevels, formatPrice, formatTokens, LEVEL_HINT, LEVEL_LABEL, LEVELS } from "../../lib/models";
 import { Popover } from "../common/Popover";
+import { providerGroups } from "../../lib/providerGroups";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { useSettingsFrom } from "../common/SettingsLink";
 
@@ -97,55 +98,62 @@ export function ModelPicker({
       {(close) => (
         <div className={fullWidth ? "w-full" : "w-[18rem] max-w-[calc(100vw-2rem)]"}>
           {/* Các model người dùng đã tick cho mỗi nhà cung cấp (đổi trong Cài đặt). */}
-          {data.models.map((m) => {
-            const active = m.id === value?.id;
-            const meta = [
-              m.provider_label,
-              m.context_window ? t("{size} token", { size: formatTokens(m.context_window) }) : "",
-              m.price
-                ? m.price.input === 0 && m.price.output === 0
-                  ? t("Miễn phí")
-                  : `${formatPrice(m.price.input)} / ${formatPrice(m.price.output)}`
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" · ");
-            return (
-              <button
-                key={m.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={active}
-                title={m.price_note ?? undefined}
-                onClick={() => {
-                  onChange(m);
-                  close();
-                }}
-                className={`flex w-full cursor-pointer items-start gap-2 rounded-lg px-2.5 py-1.5 text-left transition ${
-                  active ? "bg-accent-soft/70" : "hover:bg-subtle"
-                }`}
-              >
-                <span className="mt-px">
-                  <ProviderLogo id={m.provider} label={m.provider_label} kind={m.provider_kind} size="sm" decorative />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className={`truncate text-[13px] text-fg ${active ? "font-semibold" : "font-medium"}`}>{m.label}</span>
-                    {active && <Check className="size-3.5 shrink-0 text-accent-text" aria-hidden />}
-                    {m.id === savedDefaultId && (
-                      <span
-                        title={t("Mặc định của notebook")}
-                        className="shrink-0 rounded bg-muted/80 px-1 py-px text-[9.5px] font-semibold uppercase tracking-wide text-fg-3"
-                      >
-                        {t("Mặc định")}
+          {providerGroups(data.models, (m) => m.provider, (m) => !!m.provider_kind).map((group) => (
+            <div key={group.id} role="group" aria-label={group.title}>
+              <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-fg-3">
+                {group.title}
+              </div>
+              {group.items.map((m) => {
+                const active = m.id === value?.id;
+                const meta = [
+                  m.provider_label,
+                  m.context_window ? t("{size} token", { size: formatTokens(m.context_window) }) : "",
+                  m.price
+                    ? m.price.input === 0 && m.price.output === 0
+                      ? t("Miễn phí")
+                      : `${formatPrice(m.price.input)} / ${formatPrice(m.price.output)}`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    title={m.price_note ?? undefined}
+                    onClick={() => {
+                      onChange(m);
+                      close();
+                    }}
+                    className={`flex w-full cursor-pointer items-start gap-2 rounded-lg px-2.5 py-1.5 text-left transition ${
+                      active ? "bg-accent-soft/70" : "hover:bg-subtle"
+                    }`}
+                  >
+                    <span className="mt-px">
+                      <ProviderLogo id={m.provider} label={m.provider_label} kind={m.provider_kind} size="sm" decorative />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className={`truncate text-[13px] text-fg ${active ? "font-semibold" : "font-medium"}`}>{m.label}</span>
+                        {active && <Check className="size-3.5 shrink-0 text-accent-text" aria-hidden />}
+                        {m.id === savedDefaultId && (
+                          <span
+                            title={t("Mặc định của notebook")}
+                            className="shrink-0 rounded bg-muted/80 px-1 py-px text-[9.5px] font-semibold uppercase tracking-wide text-fg-3"
+                          >
+                            {t("Mặc định")}
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                  <span className="block truncate text-[11px] tabular-nums text-fg-3">{meta}</span>
-                </span>
-              </button>
-            );
-          })}
+                      <span className="block truncate text-[11px] tabular-nums text-fg-3">{meta}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
 
           {data.errors.length > 0 && (
             <div className="mx-1 mt-1.5 rounded-lg border border-warn-line bg-warn-soft px-2.5 py-2 text-[11px] leading-snug text-warn">

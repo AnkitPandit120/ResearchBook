@@ -22,6 +22,8 @@ import {
   Mail,
   Maximize2,
   MessageSquareQuote,
+  PenLine,
+  Presentation,
   Quote,
   ScanText,
   Repeat,
@@ -199,18 +201,42 @@ const CHAPTERS: Chapter[] = [
   },
   {
     id: "studio",
-    title: N("Studio: học và ôn tập"),
-    lead: N("Cột phải biến tài liệu thành ghi chú, bài kiểm tra, thẻ ghi nhớ hay bản nghe."),
+    title: N("Studio: ôn tập, báo cáo và slide"),
+    lead: N("Cột phải biến nguồn thành ghi chú, báo cáo, slide, bài kiểm tra, thẻ ghi nhớ hay bản nghe."),
     steps: [
       {
         icon: Sparkles,
-        title: N("Tóm tắt, ôn tập, sơ đồ tư duy"),
+        title: N("Chọn tác vụ, nêu yêu cầu"),
         body: () =>
           tr(
-            "Chọn một tác vụ: <b>Tóm tắt nguồn</b>, <b>Ôn tập & Câu hỏi</b>, <b>Mục lục chủ đề</b>, <b>Dòng thời gian</b> hoặc <b>Sơ đồ tư duy</b>. Kết quả lưu thành ghi chú có trích dẫn, sửa được và tải về dạng .md.",
+            "Bấm một ô: <b>Tóm tắt nguồn</b>, <b>Ôn tập & Câu hỏi</b>, <b>Báo cáo</b>, <b>Sơ đồ tư duy</b>… Tác vụ nào cũng hỏi yêu cầu trước khi tạo; nút <b>Nguồn</b> trong hộp thoại thu hẹp nguồn cho riêng lần này. <b>Báo cáo</b> có ba độ dài: <b>Ngắn hơn</b>, <b>Mặc định</b>, <b>Dài hơn</b>.",
             bold,
           ),
-        fig: { scene: "studio", alt: N("Ghi chú tóm tắt do Studio tạo"), caption: N("Ghi chú Studio vẫn giữ trích dẫn."), narrow: true },
+        fig: {
+          scene: "studio",
+          alt: N("Tạo báo cáo trong Studio rồi tải về"),
+          caption: N("Kết quả thành ghi chú có trích dẫn, tải về được."),
+          narrow: true,
+        },
+      },
+      {
+        icon: PenLine,
+        title: N("Sửa và tải ghi chú về"),
+        body: () =>
+          tr(
+            "Kết quả lưu vào <b>Ghi chú đã lưu</b>, giữ nguyên trích dẫn. Bấm <b>Sửa nội dung</b> để chỉnh, thanh công cụ nhỏ có in đậm (<kbd>Ctrl+B</kbd>), in nghiêng (<kbd>Ctrl+I</kbd>), gạch chân (<kbd>Ctrl+U</kbd>) và gạch ngang. Nút <b>Tải về</b> lưu ra .md, .txt hoặc Word (.docx); bản .md và Word giữ nguyên các kiểu chữ đó.",
+            bold,
+          ),
+      },
+      {
+        icon: Presentation,
+        title: N("Bản trình bày"),
+        body: () =>
+          tr(
+            "Nêu yêu cầu, chọn 5–20 slide và một <b>Giao diện slide</b>: <b>Tinh gọn</b>, <b>Đêm</b>, <b>Tạp chí</b>, <b>Rực rỡ</b>, hoặc <b>Tuỳ chỉnh</b> - tả màu sắc, phong cách, người xem để AI tự phối màu, chọn font và viết slide theo đúng mô tả. Slide tự đổi bố cục (thẻ, số liệu lớn, các bước, trích dẫn, hai cột) chứ không chỉ gạch đầu dòng. Xem trước ngay trong ghi chú, đổi giao diện nếu muốn rồi bấm <b>Tải về PowerPoint (.pptx)</b>.",
+            bold,
+          ),
+        fig: { scene: "deck", alt: N("Chọn giao diện cho bản trình bày"), caption: N("Đổi giao diện là cả bộ slide đổi theo.") },
       },
       {
         icon: ListOrdered,
@@ -228,6 +254,15 @@ const CHAPTERS: Chapter[] = [
         body: () =>
           t(
             "Nghe nội dung nguồn như podcast: hai người trò chuyện hoặc một người đọc, dài 2, 5 hoặc 10 phút. Tệp MP3 tải về được. Cần API key Google Gemini.",
+          ),
+      },
+      {
+        icon: Wand2,
+        title: N("Mẫu prompt"),
+        body: () =>
+          tr(
+            "Ô <b>Mẫu prompt</b> có sẵn các mẫu như <b>Phân tích bài báo khoa học</b>, <b>Phản biện lập luận</b>, <b>Thuật ngữ và khái niệm</b>; bấm <b>Tạo mẫu</b> để lưu yêu cầu hay dùng của bạn và dùng lại ở mọi notebook. Chọn mẫu, ghi thêm phần cần <b>Tập trung vào</b> nếu muốn rồi bấm <b>Chạy mẫu</b>. Chọn mẫu ở <b>Tự chạy với mỗi nguồn mới</b> thì mỗi nguồn thêm vào sẽ tự có ghi chú theo mẫu đó.",
+            bold,
           ),
       },
     ],
@@ -397,14 +432,14 @@ export function AboutPanel() {
             )}
           </p>
         </div>
-        <div className="grid gap-px bg-line sm:grid-cols-2">
+        <div className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, text }, i) => (
             <div
               key={title}
-              // Số ô lẻ: ô cuối trải hết hàng (không để lộ ô trống trong lưới 2 cột).
+              // Số ô lẻ: ô cuối trải hết hàng (không để lộ ô trống trong lưới 2 cột). Màn rộng 3 cột: 9 ô vừa đủ 3 hàng.
               className={`flex gap-3 bg-surface px-5 py-4 sm:px-7 ${
                 i === FEATURES.length - 1 && FEATURES.length % 2 ? "sm:col-span-2" : ""
-              }`}
+              } ${i === FEATURES.length - 1 && FEATURES.length % 3 === 0 ? "xl:col-span-1" : ""}`}
             >
               <Icon className="mt-0.5 size-[18px] shrink-0 text-accent-text" aria-hidden />
               <div>

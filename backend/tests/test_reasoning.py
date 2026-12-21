@@ -250,9 +250,10 @@ def test_bundled_models_json_maps_every_level():
     models = reg.all_models()
     assert reg.errors == []
     for m in models:
-        if (m.provider, m.model) in (("xai", "grok-4.20-0309-non-reasoning"), ("mai", "MAI-Thinking-1"))                 or m.provider == "commandcode" or (m.provider == "perplexity" and not m.supports_reasoning):
-            # Grok 4.20 non-reasoning báo 400 nếu gửi reasoning_effort; MAI-Thinking-1 không nhận mức;
-            # Command Code (cổng nhiều hãng) không gửi mức suy luận; Perplexity chỉ gửi cho model đã biết mức.
+        if ((m.provider, m.model) in (("xai", "grok-4.20-0309-non-reasoning"), ("mai", "MAI-Thinking-1"))
+                or m.provider in ("commandcode", "cohere", "nvidia", "together")
+                or (m.provider == "perplexity" and not m.supports_reasoning)):
+            # Các kết nối này để model dùng mức mặc định của hãng.
             assert not m.supports_reasoning
             assert map_reasoning(m.provider, m, "high").params == {}
             continue
@@ -288,7 +289,7 @@ def test_providers_without_key_are_hidden_not_crashing(tmp_path):
         "gemini": False, "openai": True, "anthropic": False, "deepseek": False, "xai": False,
         "openrouter": False, "groq": False, "kimi": False, "qwen": False, "zai": False, "minimax": False,
         "meta": False, "commandcode": False, "mai": False,
-        "perplexity": False, "mistral": False}
+        "perplexity": False, "mistral": False, "cohere": False, "cerebras": False, "nvidia": False, "together": False}
     assert [m.id for m in reg.available_models()] == ["openai:o-1"]
     assert reg.default_model().id == "openai:o-1" and reg.studio_default_model().id == "openai:o-1"
     with pytest.raises(ModelError) as ei:

@@ -229,102 +229,122 @@ function BudgetForm({ budget }: { budget: BudgetStatus }) {
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
   return (
-    <form onSubmit={save} className="mt-5 border-t border-line pt-4">
-      <div className="space-y-2.5">
-        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-3">
-          {t("Nhà cung cấp chính chủ · theo USD")}
-        </div>
-        <LimitRow
-          id="budget-daily"
-          label={t("Giới hạn mỗi ngày")}
-          on={draft.dailyOn}
-          value={draft.daily}
-          invalid={draft.dailyOn && daily === null}
-          onToggle={(on) => set({ dailyOn: on })}
-          onValue={(v) => set({ daily: v })}
-        />
-        <LimitRow
-          id="budget-monthly"
-          label={t("Giới hạn mỗi tháng")}
-          on={draft.monthlyOn}
-          value={draft.monthly}
-          invalid={draft.monthlyOn && monthly === null}
-          onToggle={(on) => set({ monthlyOn: on })}
-          onValue={(v) => set({ monthly: v })}
-        />
-        <div className="pt-2">
-          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-3">{t("Custom Provider · theo token")}</div>
-          <p className="mt-0.5 text-xs text-fg-3">
-            {t("Cổng API bên thứ 3 không có bảng giá nên giới hạn theo tổng token vào + ra (cộng chung mọi Custom Provider).")}
-          </p>
-        </div>
-        <LimitRow
-          id="budget-tok-daily"
-          label={t("Giới hạn token mỗi ngày")}
-          unit="tokens"
-          on={draft.tokDailyOn}
-          value={draft.tokDaily}
-          invalid={draft.tokDailyOn && tokDaily === null}
-          onToggle={(on) => set({ tokDailyOn: on })}
-          onValue={(v) => set({ tokDaily: groupDigits(v) })}
-        />
-        <LimitRow
-          id="budget-tok-monthly"
-          label={t("Giới hạn token mỗi tháng")}
-          unit="tokens"
-          on={draft.tokMonthlyOn}
-          value={draft.tokMonthly}
-          invalid={draft.tokMonthlyOn && tokMonthly === null}
-          onToggle={(on) => set({ tokMonthlyOn: on })}
-          onValue={(v) => set({ tokMonthly: groupDigits(v) })}
-        />
-        <div className={`flex flex-wrap items-center justify-between gap-2 transition-opacity ${anyOn ? "" : "opacity-45"}`}>
-          <span className="text-sm text-fg-2">{t("Khi vượt hạn mức")}</span>
-          <div role="radiogroup" aria-label={t("Khi vượt hạn mức")} className="inline-flex gap-0.5 rounded-xl border border-line bg-subtle/75 p-0.5 text-xs">
-            {(
-              [
-                { key: "block", label: t("Dừng gọi AI") },
-                { key: "warn", label: t("Chỉ cảnh báo") },
-              ] as const
-            ).map((o) => (
-              <button
-                key={o.key}
-                type="button"
-                role="radio"
-                aria-checked={draft.action === o.key}
-                disabled={!anyOn}
-                onClick={() => set({ action: o.key })}
-                className={`cursor-pointer rounded-lg px-3 py-1 transition disabled:cursor-default ${
-                  draft.action === o.key
-                    ? "bg-raised font-medium text-fg shadow-[0_1px_2px_rgba(25,24,21,0.06)]"
-                    : "text-fg-2 hover:text-fg"
-                }`}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </div>
+    <form onSubmit={save} className="mt-5 border-t border-line pt-5">
+      {/* Hai nhóm hạn mức đặt cạnh nhau (màn hẹp: xếp chồng): công tắc và ô số luôn gần nhau, không bị kéo ra hai mép
+          thẻ khi trang Cài đặt rộng. */}
+      <div className="grid gap-3 lg:grid-cols-2">
+        <LimitGroup
+          title={t("Nhà cung cấp tích hợp sẵn · theo USD")}
+          hint={t("Ước tính theo bảng giá của từng model, cộng chung mọi nhà cung cấp tích hợp sẵn.")}
+        >
+          <LimitRow
+            id="budget-daily"
+            label={t("Giới hạn mỗi ngày")}
+            on={draft.dailyOn}
+            value={draft.daily}
+            invalid={draft.dailyOn && daily === null}
+            onToggle={(on) => set({ dailyOn: on })}
+            onValue={(v) => set({ daily: v })}
+          />
+          <LimitRow
+            id="budget-monthly"
+            label={t("Giới hạn mỗi tháng")}
+            on={draft.monthlyOn}
+            value={draft.monthly}
+            invalid={draft.monthlyOn && monthly === null}
+            onToggle={(on) => set({ monthlyOn: on })}
+            onValue={(v) => set({ monthly: v })}
+          />
+        </LimitGroup>
+        <LimitGroup
+          title={t("Custom Provider · theo token")}
+          hint={t("Cổng API bên thứ 3 không có bảng giá nên giới hạn theo tổng token vào + ra (cộng chung mọi Custom Provider).")}
+        >
+          <LimitRow
+            id="budget-tok-daily"
+            label={t("Giới hạn token mỗi ngày")}
+            unit="tokens"
+            on={draft.tokDailyOn}
+            value={draft.tokDaily}
+            invalid={draft.tokDailyOn && tokDaily === null}
+            onToggle={(on) => set({ tokDailyOn: on })}
+            onValue={(v) => set({ tokDaily: groupDigits(v) })}
+          />
+          <LimitRow
+            id="budget-tok-monthly"
+            label={t("Giới hạn token mỗi tháng")}
+            unit="tokens"
+            on={draft.tokMonthlyOn}
+            value={draft.tokMonthly}
+            invalid={draft.tokMonthlyOn && tokMonthly === null}
+            onToggle={(on) => set({ tokMonthlyOn: on })}
+            onValue={(v) => set({ tokMonthly: groupDigits(v) })}
+          />
+        </LimitGroup>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 flex-1 text-xs leading-relaxed text-fg-3">
+      {/* Chân: ghi chú cách tính bên trái; cách xử lý khi vượt hạn mức + nút Lưu bên phải. */}
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-8">
+        <p className="text-xs leading-relaxed text-fg-3">
           {t(
             "\"Mỗi ngày\" tính từ 0:00 tới 23:59 giờ Việt Nam (GMT+7). \"Mỗi tháng\" luôn tính từ ngày 1 của tháng, kể cả khi bạn bật hạn mức giữa tháng. Số tiền là ước tính theo giá của từng model (OpenRouter và xAI dùng số tiền thật hãng báo về); chốt chặn chắc chắn nhất vẫn là giới hạn chi tiêu trên trang của hãng.",
           )}
         </p>
-        {dirty && (
-          <div className="flex shrink-0 gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
-              {t("Huỷ")}
-            </Button>
-            <Button size="sm" variant="primary" type="submit" disabled={saving || invalid}>
-              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} {t("Lưu")}
-            </Button>
+        <div className="flex flex-col items-stretch gap-3 lg:items-end">
+          <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 transition-opacity ${anyOn ? "" : "opacity-45"}`}>
+            <span className="text-sm text-fg-2">{t("Khi vượt hạn mức")}</span>
+            <div role="radiogroup" aria-label={t("Khi vượt hạn mức")} className="inline-flex gap-0.5 rounded-xl border border-line bg-subtle/75 p-0.5 text-xs">
+              {(
+                [
+                  { key: "block", label: t("Dừng gọi AI") },
+                  { key: "warn", label: t("Chỉ cảnh báo") },
+                ] as const
+              ).map((o) => (
+                <button
+                  key={o.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={draft.action === o.key}
+                  disabled={!anyOn}
+                  onClick={() => set({ action: o.key })}
+                  className={`cursor-pointer rounded-lg px-3 py-1 transition disabled:cursor-default ${
+                    draft.action === o.key
+                      ? "bg-raised font-medium text-fg shadow-[0_1px_2px_rgba(25,24,21,0.06)]"
+                      : "text-fg-2 hover:text-fg"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
+          {dirty && (
+            <div className="flex shrink-0 justify-end gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
+                {t("Huỷ")}
+              </Button>
+              <Button size="sm" variant="primary" type="submit" disabled={saving || invalid}>
+                {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} {t("Lưu")}
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
     </form>
+  );
+}
+
+/** Một nhóm hạn mức (theo USD / theo token): tiêu đề nhỏ, một câu giải thích, các dòng công tắc + ô số. */
+function LimitGroup({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-line bg-subtle/35 p-4">
+      <div>
+        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-3">{title}</div>
+        <p className="mt-0.5 text-xs leading-relaxed text-fg-3">{hint}</p>
+      </div>
+      {/* mt-auto: hai ô cạnh nhau có câu giải thích dài ngắn khác nhau thì các dòng công tắc vẫn thẳng hàng. */}
+      <div className="mt-auto space-y-2.5">{children}</div>
+    </div>
   );
 }
 

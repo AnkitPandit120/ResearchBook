@@ -3,7 +3,7 @@ import { AskScene, CiteScene, EmbedScene, StyleScene } from "./ChatScenes";
 import { SIZE } from "./sizes";
 import type { SceneProps } from "./Stage";
 import { AddScene, CreateScene, KeysScene } from "./StartScenes";
-import { CardsScene, StudioScene } from "./StudioScenes";
+import { CardsScene, DeckScene, StudioScene } from "./StudioScenes";
 
 /** Ảnh minh hoạ động của từng bước trong "Hướng dẫn dùng sổ tay" (Cài đặt → Giới thiệu). */
 export const SCENES = {
@@ -15,6 +15,7 @@ export const SCENES = {
   style: StyleScene,
   embed: EmbedScene,
   studio: StudioScene,
+  deck: DeckScene,
   cards: CardsScene,
 } satisfies Record<keyof typeof SIZE, ComponentType<SceneProps>>;
 

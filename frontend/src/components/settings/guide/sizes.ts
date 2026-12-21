@@ -8,5 +8,6 @@ export const SIZE = {
   style: [340, 300],
   embed: [340, 300],
   studio: [340, 322],
+  deck: [400, 250],
   cards: [400, 230],
 } as const satisfies Record<string, readonly [number, number]>;

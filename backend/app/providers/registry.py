@@ -30,7 +30,8 @@ from .errors import Msg, friendly_message, render
 from .gemini import GeminiProvider
 from .model_info import LEVELS, ModelInfo, nearest_level
 from .openai import OpenAIProvider
-from .openai_compat import (CommandCodeProvider, DeepSeekProvider, GroqProvider, KimiProvider, MAIProvider, MetaProvider,
+from .openai_compat import (CerebrasProvider, CohereProvider, CommandCodeProvider, DeepSeekProvider, GroqProvider,
+                            KimiProvider, MAIProvider, MetaProvider, NvidiaProvider, TogetherProvider,
                             MiniMaxProvider, MistralProvider, OpenRouterProvider, PerplexityProvider, QwenProvider,
                             XAIProvider, ZaiProvider)
 from .pricing import parse_price
@@ -55,6 +56,10 @@ PROVIDER_CLASSES: dict[str, type[LLMProvider]] = {
     "mai": MAIProvider,
     "perplexity": PerplexityProvider,
     "mistral": MistralProvider,
+    "cohere": CohereProvider,
+    "cerebras": CerebrasProvider,
+    "nvidia": NvidiaProvider,
+    "together": TogetherProvider,
 }
 MAX_MODELS_PER_PROVIDER = 20
 SETTINGS_HINT = N_("Cài đặt (biểu tượng bánh răng) → AI & API key")  # dịch lúc dùng: tr(SETTINGS_HINT)

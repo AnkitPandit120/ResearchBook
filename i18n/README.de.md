@@ -132,7 +132,7 @@ Notebooks anheften, Symbole und Beschreibungen, Quellenordner, Quellen aktiviere
 
 ## 🌐 Unterstützte KI-Anbieter
 
-Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Groq · OpenRouter · Perplexity · Command Code sowie jedes **OpenAI-kompatible** oder **Anthropic-kompatible** Gateway (auch lokale Modelle). Ein Anbieter reicht; jedes Notebook wählt sein eigenes Modell.
+Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Cohere · Groq · OpenRouter · Perplexity · Command Code · Cerebras · NVIDIA · Together AI sowie jedes **OpenAI-kompatible** oder **Anthropic-kompatible** Gateway (auch lokale Modelle). Ein Anbieter reicht; jedes Notebook wählt sein eigenes Modell.
 
 ---
 

@@ -1,7 +1,7 @@
 """Cài đặt → Đọc hiểu nguồn: các hãng embedding, model, và key của hãng CHỈ dùng để đọc hiểu.
 
-- Voyage AI, Cohere, Jina AI: key riêng, nhập ở đây, lưu vào backend/.env (VOYAGE_API_KEY...).
-- Gemini, OpenAI, OpenRouter: dùng chung key với phần trò chuyện -> nhập ở mục AI & API key.
+- Voyage AI, Jina AI: key riêng, nhập ở đây, lưu vào backend/.env (VOYAGE_API_KEY...).
+- Gemini, OpenAI, OpenRouter, Cohere: dùng chung key với phần trò chuyện -> nhập ở mục AI & API key.
 - KHÔNG BAO GIỜ trả key về trình duyệt (chỉ 4 ký tự cuối).
 - Kiểm tra key trước khi lưu: Cohere có API kiểm tra miễn phí; Voyage / Jina không có nên gửi thử một
   chữ "ping" (~1 token, không đáng kể). Key bị hãng từ chối thì không lưu.
@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from ..retrieval import onnx_models
 from ..retrieval import rerank as rerank_mod
@@ -37,6 +37,7 @@ from ..schemas import (
     RerankChoiceOut,
     RerankResult,
 )
+from ..providers.registry import ModelRegistry, get_registry
 from ..services import ai_config, keystore
 
 router = APIRouter(prefix="/settings/embedding", tags=["settings"])
@@ -95,7 +96,8 @@ def _own_provider(provider_id: str) -> EmbedProvider:
     p = PROVIDERS.get(provider_id)
     if p is None:
         raise HTTPException(404, tr("Không có hãng đọc hiểu này"))
-    if p.shared:
+    # Giữ tương thích cho phiên bản cũ đã lưu key Cohere tại màn hình đọc hiểu.
+    if p.shared and p.id != "cohere":
         raise HTTPException(409, tr("Key của {provider} dùng chung với phần trò chuyện: hãy nhập ở Cài đặt → "
                                     "AI & API key.", provider=p.label))
     if keystore.is_system(p.key_env):
@@ -138,7 +140,7 @@ def get_embedding_settings():
 
 
 @router.put("/{provider_id}/key", response_model=EmbeddingKeyResult)
-async def set_embedding_key(provider_id: str, body: KeyUpdate):
+async def set_embedding_key(provider_id: str, body: KeyUpdate, registry: ModelRegistry = Depends(get_registry)):
     p = _own_provider(provider_id)
     try:
         key = keystore.validate(body.key)
@@ -159,6 +161,8 @@ async def set_embedding_key(provider_id: str, body: KeyUpdate):
         keystore.write(p.key_env, key)
     except (keystore.KeyError_, OSError) as exc:
         raise HTTPException(500, tr("Không lưu được key trên máy này. Hãy thử lại.")) from exc
+    if p.shared:
+        await registry.set_key(p.id, key)
     clear_errors()          # lỗi "key bị từ chối" cũ không còn đúng
     embed_in_background()   # sổ tay đang chọn hãng này đọc tiếp ngay
     if verified:
@@ -172,12 +176,14 @@ async def set_embedding_key(provider_id: str, body: KeyUpdate):
 
 
 @router.delete("/{provider_id}/key", response_model=EmbeddingKeyResult)
-def delete_embedding_key(provider_id: str):
+async def delete_embedding_key(provider_id: str, registry: ModelRegistry = Depends(get_registry)):
     p = _own_provider(provider_id)
     try:
         keystore.write(p.key_env, None)
     except (keystore.KeyError_, OSError) as exc:
         raise HTTPException(500, tr("Không lưu được key trên máy này. Hãy thử lại.")) from exc
+    if p.shared:
+        await registry.set_key(p.id, None)
     clear_errors()
     return EmbeddingKeyResult(ok=True, verified=False,
                               message=tr("Đã xoá key của {provider}. Sổ tay đang dùng {provider} sẽ tạm dùng bộ "

@@ -2,7 +2,7 @@
 
 Bố cục: tiêu đề (Báo cáo / Bản trình bày: dòng "# ..." đầu bài; ghi chú khác: tiêu đề ghi chú), dòng thông tin (loại
 ghi chú · notebook · cập nhật), thân bài từ Markdown (tiêu đề -> Heading 1..; gạch đầu dòng / đánh số nhiều cấp; bảng;
-**đậm** / *nghiêng* / `mã`; link bấm được; trích dẫn [n] giữ nguyên), mục "Nguồn trích dẫn" và dòng "Xuất từ
+**đậm** / *nghiêng* / <u>gạch chân</u> / ~~gạch ngang~~ / `mã`; link bấm được; trích dẫn [n] giữ nguyên), mục "Nguồn trích dẫn" và dòng "Xuất từ
 ResearchBook". Chữ khung theo ngôn ngữ của ghi chú (export_doc), khổ A4 (tiếng Anh: Letter), ngôn ngữ của tài liệu đặt
 theo ghi chú để Word kiểm tra chính tả đúng tiếng; tiếng Trung dùng phông Microsoft YaHei cho chữ Hán.
 """
@@ -105,11 +105,13 @@ def _add_runs(par, text: str, *, bold: bool = False, italic: bool = False, size=
                 if not piece:
                     continue
                 if r.url and r.url.startswith(("http://", "https://", "mailto:")):
-                    _hyperlink(par, piece, r.url, bold or r.bold, italic or r.italic)
+                    _hyperlink(par, piece, r.url, bold or r.bold, italic or r.italic, r.strike)
                     continue
                 run = par.add_run(piece)
                 run.bold = bold or r.bold or None
                 run.italic = italic or r.italic or None
+                run.underline = r.underline or None
+                run.font.strike = r.strike or None
                 if r.code:
                     run.font.name = CODE_FONT
                 if size is not None:
@@ -118,7 +120,7 @@ def _add_runs(par, text: str, *, bold: bool = False, italic: bool = False, size=
                     run.font.color.rgb = RGBColor.from_string(color)
 
 
-def _hyperlink(par, text: str, url: str, bold: bool, italic: bool) -> None:
+def _hyperlink(par, text: str, url: str, bold: bool, italic: bool, strike: bool = False) -> None:
     from docx.opc.constants import RELATIONSHIP_TYPE as RT
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
@@ -138,6 +140,8 @@ def _hyperlink(par, text: str, url: str, bold: bool, italic: bool) -> None:
         rpr.append(OxmlElement("w:b"))
     if italic:
         rpr.append(OxmlElement("w:i"))
+    if strike:
+        rpr.append(OxmlElement("w:strike"))
     run.append(rpr)
     t = OxmlElement("w:t")
     t.text = text

@@ -899,6 +899,50 @@ export interface StudioOptions {
   tts_model?: string | null;
   template_id?: string | null;
   source_ids?: string[] | null;
+  /** Báo cáo: Ngắn hơn / Mặc định / Dài hơn. */
+  length?: ReportLength | null;
+  /** Bản trình bày: giao diện có sẵn hoặc "custom" + mô tả (AI thiết kế màu / phông). */
+  theme?: DeckThemeId | null;
+  theme_prompt?: string | null;
+}
+
+export type ReportLength = "short" | "default" | "long";
+
+/** Giao diện Bản trình bày: 4 mẫu có sẵn + Tuỳ chỉnh. */
+export type DeckThemeId = "clean" | "midnight" | "editorial" | "vivid" | "custom";
+export type DeckThemeBase = Exclude<DeckThemeId, "custom">;
+
+/** Màu (hex không có #) và phông của một giao diện (backend studio/deck_design.py Theme.as_dict()). */
+export interface DeckTheme {
+  id: DeckThemeId;
+  base: DeckThemeBase;
+  bg: string;
+  surface: string;
+  title: string;
+  text: string;
+  muted: string;
+  line: string;
+  accent: string;
+  accent2: string;
+  on_accent: string;
+  cover_bg: string;
+  cover_bg2: string | null;
+  cover_title: string;
+  cover_text: string;
+  title_font: string;
+  body_font: string;
+  title_bold: boolean;
+  rounded: boolean;
+  name: string;
+}
+
+/** Lựa chọn lưu trong meta của ghi chú Bản trình bày. spec: màu / phông AI đã chọn cho giao diện Tuỳ chỉnh. */
+export interface DeckThemeChoice {
+  id: DeckThemeId;
+  prompt?: string;
+  spec?: Record<string, string | null>;
+  /** AI không thiết kế được: đang dùng giao diện gần nhất theo mô tả. */
+  fallback?: boolean;
 }
 
 export interface AutoTemplate {
@@ -966,6 +1010,10 @@ export interface Note {
     };
     /** Tóm tắt âm thanh: đọc giọng lỗi (kịch bản vẫn lưu; bấm Đọc lại). */
     audio_error?: string;
+    /** Báo cáo: độ dài đã chọn. */
+    length?: ReportLength;
+    /** Bản trình bày: giao diện slide. */
+    deck_theme?: DeckThemeChoice;
   } | null;
   created_at: string;
   updated_at: string;
@@ -984,7 +1032,13 @@ export type StudioEvent =
       source_count: number;
       lang?: StudioLangCode;
     }
-  | { type: "progress"; stage: "map" | "reduce" | "write" | "audio" | "encode"; done: number; total: number; message: string }
+  | {
+      type: "progress";
+      stage: "map" | "reduce" | "design" | "write" | "audio" | "encode";
+      done: number;
+      total: number;
+      message: string;
+    }
   | { type: "token"; text: string }
   | { type: "citations"; citations: Citation[]; invalid: number[] }
   | ({ type: "usage"; calls?: number } & Usage)

@@ -291,7 +291,8 @@ function AddonActions({ a }: { a: AddonStatus }) {
   };
 
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1.5">
+    // Nhãn trạng thái và nút cùng một hàng, canh giữa theo chiều dọc (màn hẹp mới xuống dòng).
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
       {a.busy !== null ? (
         <span className="inline-flex h-8 items-center gap-1.5 text-[13px] font-medium text-fg-2">
           <Loader2 className="size-4 animate-spin text-accent-text" aria-hidden />

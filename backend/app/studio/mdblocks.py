@@ -3,7 +3,8 @@
 Chỉ cần đủ cho nội dung ghi chú (Studio, câu trả lời đã lưu, ghi chú tự viết): tiêu đề #, đoạn văn (GIỮ xuống dòng
 đơn - bài kiểm tra "A. / B. / C.", kịch bản podcast "Minh: ..." viết mỗi ý một dòng), danh sách gạch đầu dòng và
 đánh số (lồng nhiều cấp), bảng | a | b |, trích dẫn "> ", khối mã ```, đường kẻ ---. Trong dòng: **đậm**, *nghiêng*,
-`mã`, [chữ](link), ![ảnh](link) -> chữ thay thế, ~~gạch~~ -> chữ thường.
+<u>gạch chân</u> (cả <ins>), ~~gạch ngang~~ (cả <s>, <del>), `mã`, [chữ](link), ![ảnh](link) -> chữ thay thế. Thanh định
+dạng của ô sửa ghi chú viết đúng các dấu này; giao diện hiển thị chúng (frontend/src/lib/inlineTags.ts).
 """
 
 from __future__ import annotations
@@ -36,6 +37,11 @@ class Run:
     italic: bool = False
     code: bool = False
     url: str | None = None
+    underline: bool = False
+    strike: bool = False
+
+    def style(self) -> tuple:
+        return self.bold, self.italic, self.code, self.url, self.underline, self.strike
 
 
 _FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
@@ -171,6 +177,8 @@ _INLINE = re.compile(
     r"|\*\*\*(?P<bi>.+?)\*\*\*"
     r"|(?P<bmark>\*\*|__)(?P<bold>.+?)(?P=bmark)"
     r"|~~(?P<strike>.+?)~~"
+    r"|<(?P<utag>u|ins)>(?P<under>.+?)</(?P=utag)>"
+    r"|<(?P<stag>s|del|strike)>(?P<strike2>.+?)</(?P=stag)>"
     r"|(?<![\w*])\*(?P<it>[^*\s](?:[^*]*?[^*\s])?)\*(?![\w*])"
     r"|(?<![\w_])_(?P<it2>[^_\s](?:[^_]*?[^_\s])?)_(?![\w_])"
     r"|(?P<br><br\s*/?>)",
@@ -186,49 +194,67 @@ def _restore(text: str) -> str:
     return "".join(_UNESCAPE.get(ch, ch) for ch in text)
 
 
-def _runs(text: str, bold: bool, italic: bool) -> list[Run]:
+@dataclass(frozen=True)
+class _Style:
+    bold: bool = False
+    italic: bool = False
+    underline: bool = False
+    strike: bool = False
+
+    def run(self, text: str, **kw) -> Run:
+        return Run(text, self.bold, self.italic, underline=self.underline, strike=self.strike, **kw)
+
+    def but(self, **kw) -> "_Style":
+        return _Style(**{**self.__dict__, **kw})
+
+
+def _runs(text: str, st: _Style) -> list[Run]:
     out: list[Run] = []
     pos = 0
     for m in _INLINE.finditer(text):
         if m.start() > pos:
-            out.append(Run(text[pos:m.start()], bold, italic))
+            out.append(st.run(text[pos:m.start()]))
         if m.group("code") is not None:
-            out.append(Run(m.group("code"), bold, italic, code=True))
+            out.append(st.run(m.group("code"), code=True))
         elif m.group("img") is not None:
             if m.group("img").strip():
-                out.append(Run(m.group("img"), bold, italic))
+                out.append(st.run(m.group("img")))
         elif m.group("link") is not None:
-            for r in _runs(m.group("link"), bold, italic):
+            for r in _runs(m.group("link"), st):
                 r.url = m.group("url")
                 out.append(r)
         elif m.group("auto") is not None:
-            out.append(Run(m.group("auto"), bold, italic, url=m.group("auto")))
+            out.append(st.run(m.group("auto"), url=m.group("auto")))
         elif m.group("bi") is not None:
-            out += _runs(m.group("bi"), True, True)
+            out += _runs(m.group("bi"), st.but(bold=True, italic=True))
         elif m.group("bold") is not None:
-            out += _runs(m.group("bold"), True, italic)
+            out += _runs(m.group("bold"), st.but(bold=True))
         elif m.group("strike") is not None:
-            out += _runs(m.group("strike"), bold, italic)
+            out += _runs(m.group("strike"), st.but(strike=True))
+        elif m.group("under") is not None:
+            out += _runs(m.group("under"), st.but(underline=True))
+        elif m.group("strike2") is not None:
+            out += _runs(m.group("strike2"), st.but(strike=True))
         elif m.group("it") is not None or m.group("it2") is not None:
-            out += _runs(m.group("it") if m.group("it") is not None else m.group("it2"), bold, True)
+            out += _runs(m.group("it") if m.group("it") is not None else m.group("it2"), st.but(italic=True))
         elif m.group("br") is not None:
-            out.append(Run("\n", bold, italic))
+            out.append(st.run("\n"))
         pos = m.end()
     if pos < len(text):
-        out.append(Run(text[pos:], bold, italic))
+        out.append(st.run(text[pos:]))
     return out
 
 
 def inline_runs(text: str) -> list[Run]:
-    """Chữ trong một dòng -> các đoạn chữ có định dạng (đậm / nghiêng / mã / link)."""
-    runs = _runs(_escape(xml_safe(text)), False, False)
+    """Chữ trong một dòng -> các đoạn chữ có định dạng (đậm / nghiêng / gạch chân / gạch ngang / mã / link)."""
+    runs = _runs(_escape(xml_safe(text)), _Style())
     merged: list[Run] = []
     for r in runs:
         r.text = _restore(r.text)
         if not r.text:
             continue
         prev = merged[-1] if merged else None
-        if prev and (prev.bold, prev.italic, prev.code, prev.url) == (r.bold, r.italic, r.code, r.url):
+        if prev and prev.style() == r.style():
             prev.text += r.text
         else:
             merged.append(r)

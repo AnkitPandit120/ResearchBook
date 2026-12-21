@@ -132,7 +132,7 @@ Payez directement les fournisseurs pour ce que vous consommez. Limites quotidien
 
 ## 🌐 Fournisseurs d'IA pris en charge
 
-Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Groq · OpenRouter · Perplexity · Command Code, ainsi que toute passerelle **compatible OpenAI** ou **compatible Anthropic** (modèles locaux compris). Un seul fournisseur suffit ; chaque notebook choisit son propre modèle.
+Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Cohere · Groq · OpenRouter · Perplexity · Command Code · Cerebras · NVIDIA · Together AI, ainsi que toute passerelle **compatible OpenAI** ou **compatible Anthropic** (modèles locaux compris). Un seul fournisseur suffit ; chaque notebook choisit son propre modèle.
 
 ---
 

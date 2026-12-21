@@ -26,6 +26,7 @@ import { fmtNum, t, tr } from "../../i18n";
 import { formatPrice } from "../../lib/models";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { ErrorState, InlineError, Spinner } from "../common/Status";
+import { SettingsIntro } from "./SettingsIntro";
 import { Button, askConfirm, toast } from "../common/ui";
 
 export const EMBEDDING_SETTINGS_KEY = ["settings", "embedding"] as const;
@@ -58,37 +59,27 @@ export function EmbeddingPanel() {
 
   return (
     <div className="space-y-6">
-      <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-          <BrainCircuit className="size-5 text-accent-text" /> {t("Đọc hiểu nguồn")}
-        </h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
-          {tr(
-            "Bộ đọc hiểu giúp AI tìm đúng đoạn liên quan theo <b>ý nghĩa</b>, kể cả khi bạn hỏi bằng lời của mình. Bộ chạy ngay trên máy miễn phí, tài liệu không rời khỏi máy (tải ở tab Bộ cài). Bộ của các hãng AI hiểu nghĩa tốt hơn với tài liệu dài, chỉ tốn một ít phí khi đọc lần đầu.",
-            { b: (c) => <strong className="font-medium text-fg">{c}</strong> },
-          )}
-        </p>
-        <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-fg-2">
-          <li className="flex items-start gap-2">
-            <Sparkles className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
-            <span>
-              {tr("Mỗi sổ tay tự chọn bộ của mình: bấm dòng <b>AI đã đọc hiểu…</b> ở cuối khung Nguồn.", {
-                b: (c) => <strong className="font-medium text-fg">{c}</strong>,
-              })}
-            </span>
-          </li>
-          <li className="flex items-start gap-2">
-            <Repeat className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
-            <span>
-              {t("Đổi qua lại không phải đọc lại: mỗi bộ giữ phần đã đọc, chỉ nguồn mới thêm (hoặc tải lên lại) mới phải đọc.")}
-            </span>
-          </li>
-          <li className="flex items-start gap-2">
-            <Lock className="mt-0.5 size-3.5 shrink-0 text-fg-3" aria-hidden />
-            <span>{t("Key chỉ lưu trên máy tính này; sau khi lưu, ứng dụng chỉ hiện 4 ký tự cuối.")}</span>
-          </li>
-        </ul>
-      </section>
+      <SettingsIntro
+        icon={BrainCircuit}
+        title={t("Đọc hiểu nguồn")}
+        description={tr(
+          "Bộ đọc hiểu giúp AI tìm đúng đoạn liên quan theo <b>ý nghĩa</b>, kể cả khi bạn hỏi bằng lời của mình. Bộ chạy ngay trên máy miễn phí, tài liệu không rời khỏi máy (tải ở tab Bộ cài). Bộ của các hãng AI hiểu nghĩa tốt hơn với tài liệu dài, chỉ tốn một ít phí khi đọc lần đầu.",
+          { b: (c) => <strong className="font-medium text-fg">{c}</strong> },
+        )}
+        points={[
+          {
+            icon: Sparkles,
+            text: tr("Mỗi sổ tay tự chọn bộ của mình: bấm dòng <b>AI đã đọc hiểu…</b> ở cuối khung Nguồn.", {
+              b: (c) => <strong className="font-medium text-fg">{c}</strong>,
+            }),
+          },
+          {
+            icon: Repeat,
+            text: t("Đổi qua lại không phải đọc lại: mỗi bộ giữ phần đã đọc, chỉ nguồn mới thêm (hoặc tải lên lại) mới phải đọc."),
+          },
+          { icon: Lock, muted: true, text: t("Key chỉ lưu trên máy tính này; sau khi lưu, ứng dụng chỉ hiện 4 ký tự cuối.") },
+        ]}
+      />
 
       <NewNotebookChoice data={data} />
       <RerankChoice data={data} />
@@ -335,7 +326,7 @@ function RerankChoice({ data }: { data: EmbeddingSettings }) {
       </div>
       <NotInstalled items={data.rerank_choices.filter((c) => !c.available && c.addon && c.id !== current)} />
       {available.length === 0 && (
-        <p className="mt-2 px-1 text-xs text-fg-3">{t("Thêm key Voyage AI, Cohere hoặc Jina AI bên dưới để bật.")}</p>
+        <p className="mt-2 px-1 text-xs text-fg-3">{t("Thêm key Voyage AI hoặc Jina AI bên dưới, hoặc key Cohere ở mục AI & API key.")}</p>
       )}
     </section>
   );

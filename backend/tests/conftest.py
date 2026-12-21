@@ -15,6 +15,7 @@ os.environ["MAX_FILES_PER_UPLOAD"] = "3"
 # .env (python-dotenv không ghi đè biến đã có), tắt embedding/OCR/ngân sách mặc định.
 for _k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY",
            "GROQ_API_KEY", "GITHUB_TOKEN", "XAI_API_KEY", "OPENROUTER_API_KEY",
+           "CEREBRAS_API_KEY", "NVIDIA_API_KEY", "TOGETHER_API_KEY",
            "VOYAGE_API_KEY", "COHERE_API_KEY", "JINA_API_KEY"):
     os.environ[_k] = ""
 os.environ["EMBEDDING_PROVIDER"] = "off"

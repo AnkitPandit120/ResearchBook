@@ -45,7 +45,9 @@ def test_bundled_models_have_prices():
     reg = ModelRegistry(build_providers({}), settings.models_file)
     assert reg.errors == []
     for m in reg.all_models():
-        if m.model.endswith(":free"):  # biến thể miễn phí của OpenRouter
+        if m.provider == "nvidia":
+            assert m.price is None, m.id  # Chưa có giá công khai, không tính là miễn phí.
+        elif m.model.endswith(":free") or m.id == "cohere:command-a-plus-05-2026":
             assert m.price is not None and m.price.input == 0 and m.price.output == 0, m.id
         else:
             assert m.price is not None and m.price.input > 0, m.id

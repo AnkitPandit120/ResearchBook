@@ -132,7 +132,7 @@ Ghim notebook, biểu tượng và mô tả, thư mục cho nguồn, bật / t�
 
 ## 🌐 Hãng AI hỗ trợ
 
-Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Groq · OpenRouter · Perplexity · Command Code, và mọi cổng API **tương thích OpenAI** hoặc **tương thích Anthropic** (kể cả model chạy trên máy). Chỉ cần một hãng là dùng được; mỗi notebook chọn model riêng.
+Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Cohere · Groq · OpenRouter · Perplexity · Command Code · Cerebras · NVIDIA · Together AI, và mọi cổng API **tương thích OpenAI** hoặc **tương thích Anthropic** (kể cả model chạy trên máy). Chỉ cần một hãng là dùng được; mỗi notebook chọn model riêng.
 
 ---
 

@@ -56,13 +56,20 @@ Chỉ cần **một** hãng; có nhiều key thì chọn được nhiều model 
 | Perplexity | https://www.perplexity.ai/account/api/keys | `PERPLEXITY_API_KEY` | Orchestrator API: một key dùng model của nhiều hãng, không tìm web; model OpenAI / Claude cần nạp tích luỹ từ $50 (Tier 1) |
 | Mistral AI | https://console.mistral.ai/api-keys | `MISTRAL_API_KEY` | Mistral 5 Flash / Nano rất rẻ, luôn suy luận |
 | Microsoft AI (MAI) | https://ai.azure.com | `MAI_API_KEY` + `MAI_BASE_URL` | Qua Microsoft Foundry (cần tài khoản Azure): deploy MAI-Code-2-Flash / MAI-Thinking-1, dán key **và endpoint** của resource; tên model = tên deployment |
+| Cohere | https://dashboard.cohere.com/api-keys | `COHERE_API_KEY` | Dùng chung cho Command A+, Command A, Embed và Rerank |
+| Cerebras | https://cloud.cerebras.ai (mục API Keys) | `CEREBRAS_API_KEY` | GPT-OSS, Qwen và Inkling. Cửa sổ ngữ cảnh tùy gói |
+| NVIDIA | https://build.nvidia.com/ | `NVIDIA_API_KEY` | Dùng Chạy thử để kiểm tra key. Chưa có bảng giá cho hạn mức USD |
+| Together AI | https://api.together.ai/settings/projects/~current/api-keys | `TOGETHER_API_KEY` | Dùng đúng mã model phân biệt hoa thường |
 
-Không bắt buộc: các hãng dưới đây **chỉ dùng để AI đọc hiểu nguồn** (embedding), không dùng để trò chuyện. Mỗi sổ tay tự chọn bộ đọc hiểu; mặc định là bộ chạy trên máy (miễn phí). Gemini, OpenAI và OpenRouter dùng luôn key ở bảng trên.
+**Hãng phát triển AI (13)** gồm Google Gemini (có Gemini Helium, `gemini-helium`), OpenAI, Anthropic, DeepSeek, xAI, Kimi, Qwen, Z.ai, MiniMax, Meta, Microsoft AI (đường dẫn riêng cho MAI), Mistral và Cohere.
+
+**Nền tảng đa hãng (7)** gồm OpenRouter, Groq, Command Code, Perplexity (Orchestrator), Cerebras, NVIDIA và Together AI. Các cổng người dùng tự thêm được liệt kê riêng.
+
+Không bắt buộc: các hãng dưới đây **chỉ dùng để AI đọc hiểu nguồn** (embedding), không dùng để trò chuyện. Mỗi sổ tay tự chọn bộ đọc hiểu; mặc định là bộ chạy trên máy (miễn phí). Gemini, OpenAI, OpenRouter và Cohere dùng luôn key ở bảng trên.
 
 | Hãng | Lấy key ở | Biến trong `.env` | Ghi chú |
 |---|---|---|---|
 | Voyage AI | https://dashboard.voyageai.com/organization/api-keys | `VOYAGE_API_KEY` | 200 triệu token đầu của mỗi model Voyage 4 miễn phí; chưa thêm thẻ thanh toán thì bị giới hạn tốc độ (app tự chờ rồi đọc tiếp). Key tạo trong MongoDB Atlas cần thêm `VOYAGE_BASE_URL=https://ai.mongodb.com/v1` |
-| Cohere | https://dashboard.cohere.com/api-keys | `COHERE_API_KEY` | Key dùng thử miễn phí nhưng giới hạn tốc độ, không dùng cho mục đích thương mại |
 | Jina AI | https://jina.ai/api-dashboard/key-manager | `JINA_API_KEY` | Key mới được tặng sẵn một lượng token |
 
 > Nên đặt **giới hạn chi tiêu (spending limit / budget)** ngay trong trang quản lý của hãng. Đây là chốt chặn chắc chắn nhất; con số chi phí hiện trong ResearchBook chỉ là ước tính.
@@ -173,7 +180,7 @@ ResearchBook hoạt động theo kiến trúc **RAG** (tạo sinh tăng cường
 
 **Chọn bộ đọc hiểu (embedding) cho từng notebook** (từ v1.7): bấm dòng "AI đã đọc hiểu…" ở cuối cột Nguồn.
 
-- Ngoài bộ chạy trên máy, có thể dùng bộ của **Gemini, OpenAI, OpenRouter** (dùng luôn key trò chuyện) hoặc **Voyage AI, Cohere, Jina AI** (dán key ở *Cài đặt → Đọc hiểu nguồn*). Bộ của các hãng đọc trọn mỗi đoạn trong một lần và hiểu nghĩa tốt hơn với tài liệu dài.
+- Ngoài bộ chạy trên máy, có thể dùng bộ của **Gemini, OpenAI, OpenRouter, Cohere** (dùng luôn key trò chuyện) hoặc **Voyage AI, Jina AI** (dán key ở *Cài đặt → Đọc hiểu nguồn*). Bộ của các hãng đọc trọn mỗi đoạn trong một lần và hiểu nghĩa tốt hơn với tài liệu dài.
 - Mỗi đoạn được mã hoá kèm "Tên nguồn - Chương / Mục" của nó, nên câu hỏi gọi tên chương / mục tìm được đúng đoạn cả theo ý nghĩa.
 - Bộ **đọc theo ngữ cảnh** (Voyage Context 4, Perplexity Embed v2 Context qua OpenRouter) mã hoá mỗi đoạn cùng các đoạn liền trước / sau của tài liệu (nhóm tối đa ~28.000 token, bắt đầu ở đầu chương / mục, đầu nhóm ghi đường dẫn tiêu đề đầy đủ), nên vector của đoạn "biết" đoạn đó thuộc phần nào, đang bàn về điều gì. Hợp với tài liệu dài nhiều chương, nhiều mục (giáo trình, sách, báo cáo, luận văn, văn bản luật...).
 - Mỗi bộ **giữ phần đã đọc**: đổi A → B → A không phải đọc lại. Chỉ nguồn mới thêm hoặc tải lên lại mới phải đọc; xoá nguồn thì phần đọc của mọi bộ bị xoá theo. Trong lúc bộ mới đang đọc, AI tạm tìm bằng bộ đã đọc xong.
@@ -291,7 +298,7 @@ Dùng ResearchBook của máy tính ngay trên điện thoại / máy tính bả
 
 (Vẫn đọc `BUDGET_DAILY_USD`, `BUDGET_MONTHLY_USD`, `BUDGET_ACTION` trong `backend\.env` cho tới khi bạn lưu hạn mức trên web lần đầu; sau đó giá trị trên web được dùng.)
 
-- **Custom Provider** (cổng API bên thứ 3) không có bảng giá nên có hạn mức riêng **theo token** (vào + ra, cộng chung mọi Custom Provider): bật "Giới hạn token mỗi ngày / mỗi tháng" trong cùng thẻ. Hạn mức USD chỉ áp dụng cho hãng chính chủ, hạn mức token chỉ áp dụng cho Custom Provider.
+- **Custom Provider** (cổng API bên thứ 3) không có bảng giá nên có hạn mức riêng **theo token** (vào + ra, cộng chung mọi Custom Provider): bật "Giới hạn token mỗi ngày / mỗi tháng" trong cùng thẻ. Hạn mức USD chỉ áp dụng cho nhà cung cấp tích hợp sẵn có bảng giá, hạn mức token chỉ áp dụng cho Custom Provider.
 - "Mỗi ngày" tính từ 0:00 tới 23:59 **giờ Việt Nam (GMT+7)**; "mỗi tháng" luôn tính từ **ngày 1** của tháng (kể cả khi bật hạn mức giữa tháng).
 - Khi đã bật hạn mức, trong notebook bấm **Tuỳ chỉnh → Hạn mức sử dụng** để xem thanh 0-100% (xanh < 60%, vàng 60-89%, đỏ từ 90%) và đồng hồ đếm ngược tới lúc đặt lại.
 
@@ -375,15 +382,15 @@ Danh mục model của từng hãng (đã rà soát theo tài liệu chính th�
 ```jsonc
 {
   "provider": "gemini",              // gemini | openai | anthropic | deepseek | xai | openrouter | groq
-  "model": "gemini-4-hydrogen",      // tên model của hãng (OpenRouter: "hãng/tên")
-  "label": "Gemini 4 Hydrogen",      // tên hiển thị
+  "model": "gemini-helium",      // tên model của hãng (OpenRouter: "hãng/tên")
+  "label": "Gemini Helium",          // tên hiển thị
   "context_window": 1048576,
-  "max_output_tokens": 32000,
+  "max_output_tokens": 65536,
   "supports_reasoning": true,
-  "reasoning_levels": ["low", "medium", "high"],
-  "default_reasoning": "medium",
+  "reasoning_levels": ["off", "low", "medium", "high"],
+  "default_reasoning": "high",
   "streaming": true,
-  "price": { "input": 1.5, "output": 7.5 },
+  "price": { "input": 1.5, "output": 7.5, "cached_input": 0.075 },
   "price_note": "ghi chú giá hiển thị trong bộ chọn",
   "cheap": false,                    // true = gợi ý cho Studio
   "vision": true                     // đọc được ảnh / PDF scan (dùng cho OCR)

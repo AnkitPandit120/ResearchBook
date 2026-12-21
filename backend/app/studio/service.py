@@ -57,6 +57,8 @@ from ..retrieval.service import _full
 from ..services import budget
 from ..services.chunker import estimate_tokens
 from . import audio as audio_mod
+from . import deck_design
+from .deck_design import CUSTOM as CUSTOM_THEME
 from .prompts import (DEFAULT_LANG, FLASH_DEFAULT, TASKS, Task, map_prompt, merge_prompt, note_title, out_lang,
                       reduce_prompt, system_prompt, task_instructions)
 
@@ -70,6 +72,8 @@ MAP_CONCURRENCY = 3                 # số phần chạy song song (máy yếu /
 MAX_PARTS = 40                      # quá nhiều phần: báo lỗi thay vì đốt tiền
 MAP_OUTPUT_TOKENS = 4_000
 FINAL_OUTPUT_TOKENS = 16_000
+LONG_REPORT_OUTPUT_TOKENS = 24_000  # Báo cáo "Dài hơn" (tới ~4.500 từ + phần suy luận)
+THEME_OUTPUT_TOKENS = 1_500         # AI thiết kế giao diện Tuỳ chỉnh của bản trình bày (một object JSON nhỏ)
 QUIZ_TOKENS_PER_QUESTION = 260      # bài kiểm tra 50 câu cần nhiều chữ hơn mặc định
 FLASH_TOKENS_PER_CARD = 160
 REDUCE_BUDGET_SHARE = 0.8           # ghi chú gộp vượt mức này của ngân sách -> gộp thêm tầng
@@ -112,19 +116,35 @@ class StudioRequest:
     source_ids: tuple[str, ...] | None = None
     source_title: str | None = None
     extra_meta: dict = field(default_factory=dict)
+    # Báo cáo: độ dài "short" | "default" | "long". Bản trình bày: giao diện {"id": ..., "prompt": ...} (lưu vào meta
+    # "deck_theme"; "custom" chưa có "spec" thì AI thiết kế trước khi viết - xem _design_theme).
+    length: str | None = None
+    deck_theme: dict | None = None
+
+    @property
+    def design(self) -> str | None:
+        """Mô tả giao diện Tuỳ chỉnh (gửi kèm yêu cầu viết slide để AI theo giọng văn / đối tượng người xem)."""
+        theme = self.deck_theme or {}
+        return theme.get("prompt") if theme.get("id") == CUSTOM_THEME else None
 
     @property
     def instructions(self) -> str:
         return task_instructions(self.task, self.topic, self.count, self.minutes, self.audio_style, self.lang,
-                                 self.lang_auto)
+                                 self.lang_auto, length=self.length, design=self.design)
 
     @property
     def final_tokens(self) -> int:
         if self.task.key == "quiz":
-            return max(FINAL_OUTPUT_TOKENS, (self.count or 10) * QUIZ_TOKENS_PER_QUESTION + 2_000)
-        if self.task.key == "flashcards":
-            return max(FINAL_OUTPUT_TOKENS, (self.count or FLASH_DEFAULT) * FLASH_TOKENS_PER_CARD + 2_000)
-        return FINAL_OUTPUT_TOKENS
+            wanted = max(FINAL_OUTPUT_TOKENS, (self.count or 10) * QUIZ_TOKENS_PER_QUESTION + 2_000)
+        elif self.task.key == "flashcards":
+            wanted = max(FINAL_OUTPUT_TOKENS, (self.count or FLASH_DEFAULT) * FLASH_TOKENS_PER_CARD + 2_000)
+        elif self.task.key == "report" and self.length == "long":
+            wanted = LONG_REPORT_OUTPUT_TOKENS
+        else:
+            wanted = FINAL_OUTPUT_TOKENS
+        # Không xin quá giới hạn của model (hãng báo lỗi 400 khi max_tokens vượt mức model cho phép).
+        cap = self.model.max_output_tokens
+        return min(wanted, cap) if cap else wanted
 
 
 def part_budget_for(model: ModelInfo) -> int:
@@ -165,14 +185,14 @@ class _Usage:
 
 
 async def _call(req: StudioRequest, messages: list[ChatMessage], usage: _Usage, max_tokens: int,
-                on_token=None, *, light: bool = False) -> str:
+                on_token=None, *, light: bool = False, system: str | None = None) -> str:
     """Một lần gọi AI. Trả về toàn bộ chữ; lỗi -> StudioError.
     light=True: bước đọc từng phần / gộp ghi chú -> dùng mức suy luận nhẹ (map_reasoning_level)."""
     usage.calls += 1
     out: list[str] = []
     level = (req.map_reasoning_level or req.reasoning_level) if light else req.reasoning_level
-    stream = req.provider.stream_chat(messages, system_prompt(req.lang), req.model, level,  # type: ignore[arg-type]
-                                      max_output_tokens=max_tokens)
+    stream = req.provider.stream_chat(messages, system or system_prompt(req.lang), req.model,  # type: ignore[arg-type]
+                                      level, max_output_tokens=max_tokens)
     try:
         async for ev in stream:
             if ev.type == "token":
@@ -285,6 +305,12 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
             async def stream_token(text: str) -> None:
                 await emit("token", {"text": text})
 
+            if req.task.key == "presentation" and req.deck_theme and req.deck_theme.get("id") == CUSTOM_THEME \
+                    and not req.deck_theme.get("spec"):
+                await emit("progress", {"stage": "design", "done": 0, "total": 1,
+                                        "message": tr("Đang thiết kế giao diện slide…")})
+                req.deck_theme = await design_theme(req, req.deck_theme.get("prompt") or "", usage)
+
             if strategy == "single":
                 await emit("progress", {"stage": "write", "done": 0, "total": 1,
                                         "message": tr("Đang viết kết quả…")})
@@ -304,6 +330,8 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
                 **({"minutes": req.minutes, "style": req.audio_style} if req.task.key == "audio" else {}),
                 **({"template_id": req.template_id, "template": req.task.title} if req.task.key == "custom" else {}),
                 **({"source_ids": list(req.source_ids)} if req.source_ids is not None else {}),
+                **({"length": req.length} if req.task.key == "report" and req.length else {}),
+                **({"deck_theme": req.deck_theme} if req.task.key == "presentation" and req.deck_theme else {}),
                 **req.extra_meta,
                 "parts": len(parts), "calls": usage.calls, "usage": usage.data,
                 "source_count": source_count, "elapsed_ms": int((time.monotonic() - started) * 1000),
@@ -493,8 +521,54 @@ async def _reduce(req: StudioRequest, notes: list[str], usage: _Usage, emit, bud
         notes = merged
         level += 1
     await emit("progress", {"stage": "write", "done": 0, "total": 1, "message": tr("Đang viết kết quả…")})
-    prompt = reduce_prompt(req.task, req.topic, req.count, req.minutes, req.audio_style, req.lang, req.lang_auto)
+    prompt = reduce_prompt(req.task, req.topic, req.count, req.minutes, req.audio_style, req.lang, req.lang_auto,
+                           length=req.length, design=req.design)
     return await _call(req, [ChatMessage("user", _notes_turn(notes, prompt))], usage, req.final_tokens, on_token)
 
 
-__all__ = ["TASKS", "StudioError", "StudioRequest", "part_budget_for", "run_studio", "split_parts"]
+async def design_theme(req: StudioRequest, description: str, usage: _Usage) -> dict:
+    """AI chọn màu / phông cho giao diện Tuỳ chỉnh theo mô tả -> {"id": "custom", "prompt": ..., "spec": {...}}.
+    AI lỗi hoặc trả lời không đọc được -> spec dự phòng theo từ khoá (bản trình bày vẫn được tạo)."""
+    description = deck_design.clean_prompt(description)
+    spec = None
+    try:
+        text = await _call(req, [ChatMessage("user", deck_design.theme_prompt(description))], usage,
+                           THEME_OUTPUT_TOKENS, light=True, system=deck_design.THEME_SYSTEM)
+        spec = deck_design.parse_spec(text)
+    except StudioError as exc:
+        log.warning("Không thiết kế được giao diện slide: %s", exc.message)
+    fallback = spec is None
+    if spec is None:
+        spec = deck_design.fallback_spec(description)
+    theme = deck_design.theme_from_spec(spec, description)
+    # Lưu spec đã chuẩn hoá (màu đủ tương phản, phông an toàn) để bản xuất và bản xem trước giống nhau.
+    out = {"id": CUSTOM_THEME, "prompt": description, "spec": {**spec, **_spec_of(theme)}}
+    if fallback:
+        out["fallback"] = True          # giao diện thay thế: giao diện báo để người dùng thử lại
+    return out
+
+
+async def redesign_theme(notebook_id: str, model: ModelInfo, provider: LLMProvider, level: str | None,
+                         description: str, lang: str) -> dict:
+    """Đổi giao diện Tuỳ chỉnh của một bản trình bày đã có (Studio → bản trình bày → Giao diện): một lần gọi AI nhỏ,
+    chi phí ghi vào nhật ký như mọi lần chạy Studio."""
+    req = StudioRequest(notebook_id=notebook_id, task=TASKS["presentation"], model=model, provider=provider,
+                        reasoning_level=level, lang=lang)
+    usage = _Usage()
+    try:
+        return await design_theme(req, description, usage)
+    finally:
+        _record_cost(req, usage)
+
+
+def _spec_of(theme: deck_design.Theme) -> dict:
+    return {"name": theme.name, "base": theme.base, "background": theme.bg, "surface": theme.surface,
+            "title": theme.title, "text": theme.text, "muted": theme.muted, "line": theme.line,
+            "accent": theme.accent, "accent2": theme.accent2, "cover_background": theme.cover_bg,
+            "cover_background2": theme.cover_bg2, "cover_title": theme.cover_title, "cover_text": theme.cover_text,
+            "title_font": theme.title_font, "body_font": theme.body_font,
+            "corners": "rounded" if theme.rounded else "square"}
+
+
+__all__ = ["TASKS", "StudioError", "StudioRequest", "design_theme", "part_budget_for", "redesign_theme", "run_studio",
+           "split_parts"]

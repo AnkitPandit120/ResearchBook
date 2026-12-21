@@ -36,7 +36,9 @@ import type {
 } from "../../api/types";
 import { N, fmtNum, t, tr } from "../../i18n";
 import { formatPrice, formatTokens, LEVEL_LABEL } from "../../lib/models";
+import { settingsProviderGroups } from "../../lib/providerGroups";
 import { ProviderLogo } from "../common/ProviderLogo";
+import { SettingsIntro } from "./SettingsIntro";
 import { ErrorState, Spinner } from "../common/Status";
 import { Button, Dialog, askConfirm, toast } from "../common/ui";
 
@@ -50,38 +52,33 @@ export function AIProvidersPanel() {
   if (config.isPending) return <Spinner />;
   if (config.isError) return <ErrorState message={config.error.message} onRetry={() => config.refetch()} />;
 
-  const { providers, errors } = config.data;
-  // Tách hãng chính chủ và cổng bên thứ 3 (Custom Provider) để dễ phân biệt.
-  const official = providers.filter((p) => !p.custom_kind && p.has_key);
-  const custom = providers.filter((p) => p.custom_kind);
-  const others = providers.filter((p) => !p.custom_kind && !p.has_key);
+  const { providers, errors, max_custom } = config.data;
+  const groups = settingsProviderGroups(providers);
+  const hints: Record<string, string> = {
+    direct: t("Kết nối trực tiếp với hãng phát triển model bằng API key của hãng."),
+    platforms: t("Một API key của nền tảng cho phép dùng model của nhiều hãng."),
+    custom: t("Cổng API bên thứ 3 bạn tự thêm (Anthropic / OpenAI Compatible)."),
+  };
 
   return (
     <div className="space-y-6">
-      <section className="rb-card rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-          <KeyRound className="size-5 text-accent-text" /> {t("Nhà cung cấp AI")}
-        </h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-fg-2">
-          {tr(
-            "Kết nối ResearchBook với dịch vụ AI bạn đang dùng. Mở một nhà cung cấp bên dưới, bấm <b>Lấy key</b> để tạo API key trên trang của hãng rồi dán vào đây. Chỉ cần một nhà cung cấp là đủ để bắt đầu.",
-            { b: (c) => <strong className="font-medium text-fg">{c}</strong> },
-          )}
-        </p>
-        <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-fg-2">
-          <li className="flex items-start gap-2">
-            <Sparkles className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
-            <span>
-              {tr("Tick <b>một hoặc nhiều model</b> của mỗi nhà cung cấp để hiện trong ô chọn model của notebook.", {
-                b: (c) => <strong className="font-medium text-fg">{c}</strong>,
-              })}
-            </span>
-          </li>
-          <li className="flex items-start gap-2">
-            <Lock className="mt-0.5 size-3.5 shrink-0 text-fg-3" aria-hidden />
-            <span>{t("Key chỉ lưu trên máy tính này; sau khi lưu, ứng dụng chỉ hiện 4 ký tự cuối.")}</span>
-          </li>
-        </ul>
+      <SettingsIntro
+        icon={KeyRound}
+        title={t("Nhà cung cấp AI")}
+        description={tr(
+          "Kết nối ResearchBook với dịch vụ AI bạn đang dùng. Mở một nhà cung cấp bên dưới, bấm <b>Lấy key</b> để tạo API key trên trang của hãng rồi dán vào đây. Chỉ cần một nhà cung cấp là đủ để bắt đầu.",
+          { b: (c) => <strong className="font-medium text-fg">{c}</strong> },
+        )}
+        points={[
+          {
+            icon: Sparkles,
+            text: tr("Tick <b>một hoặc nhiều model</b> của mỗi nhà cung cấp để hiện trong ô chọn model của notebook.", {
+              b: (c) => <strong className="font-medium text-fg">{c}</strong>,
+            }),
+          },
+          { icon: Lock, muted: true, text: t("Key chỉ lưu trên máy tính này; sau khi lưu, ứng dụng chỉ hiện 4 ký tự cuối.") },
+        ]}
+      >
         {errors.length > 0 && (
           <div className="mt-3 rounded-xl border border-warn-line bg-warn-soft px-3.5 py-2.5 text-xs leading-relaxed text-warn" role="alert">
             <div className="mb-0.5 font-medium">{t("Danh sách model có lỗi:")}</div>
@@ -103,25 +100,17 @@ export function AIProvidersPanel() {
             </Button>
           </div>
         </div>
-      </section>
+      </SettingsIntro>
 
-      <ProviderGroup
-        title={t("Đang dùng · Chính chủ ({count})", { count: official.length })}
-        hint={t("Kết nối thẳng tới hãng AI bằng API key của hãng.")}
-        providers={official}
-        max={config.data.max_custom}
-      />
-      <ProviderGroup
-        title={t("Đang dùng · Custom Provider ({count})", { count: custom.length })}
-        hint={t("Cổng API bên thứ 3 bạn tự thêm (Anthropic / OpenAI Compatible).")}
-        providers={custom}
-        max={config.data.max_custom}
-      />
-      <ProviderGroup
-        title={official.length || custom.length ? t("Thêm nhà cung cấp khác") : t("Chọn nhà cung cấp để bắt đầu")}
-        providers={others}
-        max={config.data.max_custom}
-      />
+      {groups.map(({ id, title, items, active }) => (
+        <ProviderGroup
+          key={`${id}-${active}`}
+          title={`${active ? t("Đang dùng") + " · " : ""}${title} (${items.length})`}
+          hint={active ? undefined : hints[id]}
+          providers={items}
+          max={max_custom}
+        />
+      ))}
 
       {adding && <CustomProviderDialog kind={adding} onClose={() => setAdding(null)} />}
     </div>
@@ -170,6 +159,7 @@ function useApplyProvider() {
     }
     void qc.invalidateQueries({ queryKey: AI_CONFIG_KEY });
     void qc.invalidateQueries({ queryKey: keys.models });
+    void qc.invalidateQueries({ queryKey: ["settings", "embedding"] });
   };
 }
 
@@ -208,17 +198,14 @@ function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number
             <span className="truncate text-[14.5px] font-medium text-fg">{p.label}</span>
             {p.custom_kind && <Tag>{p.custom_kind === "anthropic" ? "Anthropic API" : "OpenAI API"}</Tag>}
           </span>
-          <span className="mt-0.5 block truncate text-xs text-fg-3">
-            {p.has_key && picked.length
-              ? picked.length > 2
-                ? t("Trong notebook: {names} và {n} model khác", {
-                    names: picked.slice(0, 2).map((m) => m.label).join(", "),
-                    n: picked.length - 2,
-                  })
-                : t("Trong notebook: {names}", { names: picked.map((m) => m.label).join(", ") })
-              : p.custom_kind
-                ? t("Chưa có model - mở ra để nhập model")
-                : t("{n} model sẵn có", { n: p.models.length })}
+          <span className="mt-0.5 block break-words text-xs text-fg-3">
+            {p.available && enabled && picked.length
+              ? t("Trong notebook: {names}", { names: picked.map((m) => m.label).join(", ") })
+              : p.has_key
+                ? status.text
+                : p.custom_kind
+                  ? t("Chưa có model - mở ra để nhập model")
+                  : t("{n} model sẵn có", { n: p.models.length })}
           </span>
         </span>
         <span className={`hidden shrink-0 items-center gap-1.5 text-xs font-medium sm:inline-flex ${status.cls}`}>
@@ -911,6 +898,7 @@ function CustomProviderInfo({ p }: { p: ProviderSettings }) {
       await api.deleteCustomProvider(p.id);
       void qc.invalidateQueries({ queryKey: AI_CONFIG_KEY });
       void qc.invalidateQueries({ queryKey: keys.models });
+      void qc.invalidateQueries({ queryKey: ["settings", "embedding"] });
       toast(t("Đã xoá \"{name}\"", { name: p.label }));
     } catch (err) {
       toast((err as Error).message, "error");
@@ -1251,7 +1239,7 @@ function RemotePicker({ provider, onPick }: { provider: ProviderSettings; onPick
 }
 
 const PLACEHOLDER: Record<string, string> = {
-  gemini: "gemini-4-hydrogen",
+  gemini: "gemini-helium",
   openai: "gpt-6.2-sol",
   anthropic: "claude-sonnet-5-5",
   deepseek: "deepseek-flash",
@@ -1267,6 +1255,10 @@ const PLACEHOLDER: Record<string, string> = {
   mai: N("tên deployment, vd. MAI-Code-2-Flash"),
   perplexity: N("hãng/tên-model, vd. perplexity/glm-5.3"),
   mistral: "mistral-small-latest",
+  cohere: "command-a-plus-05-2026",
+  cerebras: "gpt-oss-120b",
+  nvidia: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  together: "deepseek-ai/DeepSeek-V4.1-Flash",
 };
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {

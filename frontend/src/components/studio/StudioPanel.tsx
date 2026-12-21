@@ -44,6 +44,7 @@ import { Popover } from "../common/Popover";
 import { Button, IconButton, PanelToggleButton, askConfirm, toast } from "../common/ui";
 import { SourceGateNotice } from "../sources/SourceGateNotice";
 import { MindMap } from "./MindMap";
+import { MarkdownEditor } from "./MarkdownEditor";
 import { QuizView } from "./Quiz";
 import { AudioDialog } from "./AudioDialog";
 import { AudioNoteView } from "./AudioNote";
@@ -70,10 +71,10 @@ const ACTIONS: {
   { dialog: "review", label: N("Ôn tập & Câu hỏi"), hint: N("FAQ / hướng dẫn ôn theo chủ đề"), icon: BookOpenCheck },
   { dialog: "report", label: N("Báo cáo"), hint: N("Báo cáo chi tiết theo yêu cầu"), icon: FileChartColumn },
   { dialog: "presentation", label: N("Bản trình bày"), hint: N("Slide PowerPoint theo yêu cầu"), icon: Presentation },
-  { dialog: "quiz", label: N("Bài kiểm tra"), hint: N("Trắc nghiệm A-B-C-D, 5-50 câu"), icon: ClipboardCheck },
+  { dialog: "quiz", label: N("Bài kiểm tra"), hint: N("Trắc nghiệm A-B-C-D"), icon: ClipboardCheck },
   { dialog: "mindmap", label: N("Sơ đồ tư duy"), hint: N("Vẽ nhánh ý theo chủ đề"), icon: Network },
-  { dialog: "flashcards", label: N("Thẻ ghi nhớ"), hint: N("Hỏi - đáp lật thẻ, 5-50 thẻ"), icon: Layers },
-  { dialog: "audio", label: N("Tóm tắt âm thanh"), hint: N("Nghe như podcast, 2-10 phút"), icon: Headphones },
+  { dialog: "flashcards", label: N("Thẻ ghi nhớ"), hint: N("Hỏi - đáp lật thẻ"), icon: Layers },
+  { dialog: "audio", label: N("Tóm tắt âm thanh"), hint: N("Nghe như podcast"), icon: Headphones },
 ];
 
 const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
@@ -603,13 +604,7 @@ function NoteEditor({
           </p>
         )}
         {editing ? (
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            autoFocus
-            placeholder={t("Viết ghi chú (hỗ trợ Markdown)…")}
-            className="h-full min-h-64 w-full resize-none rounded-xl border border-line-strong/75 bg-raised p-3.5 text-sm leading-relaxed text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent-soft"
-          />
+          <MarkdownEditor value={content} onChange={setContent} placeholder={t("Viết ghi chú (hỗ trợ Markdown)…")} />
         ) : content.trim() ? (
           <div className={expanded ? "mx-auto max-w-4xl" : ""}>
             {note.kind === "mindmap" ? (
@@ -622,11 +617,12 @@ function NoteEditor({
               <AudioNoteView note={note} onCite={onCite} onChanged={onSaved} />
             ) : note.kind === "presentation" ? (
               <PresentationView
+                note={note}
                 content={content}
-                title={note.title}
                 citations={note.citations}
                 onCite={onCite}
                 onDownload={() => downloadNote(note.id, "pptx")}
+                onChanged={onSaved}
                 expanded={expanded}
               />
             ) : (
@@ -691,6 +687,8 @@ function runProgress(run: StudioRun): { pct: number | null; message: string } {
     return { pct: Math.round((p.done / Math.max(1, p.total)) * readShare), message: p.message };
   }
   if (run.stage === "reduce") return { pct: readShare + 5, message: p.message };
+  // Bản trình bày giao diện Tuỳ chỉnh: AI thiết kế màu / phông trước khi viết slide.
+  if (run.stage === "design") return { pct: null, message: p.message };
   // Tóm tắt âm thanh: viết kịch bản (tới 40%), đọc thành giọng (40-95%), nén MP3.
   if (run.task === "audio") {
     if (run.stage === "audio") return { pct: 40 + Math.round((p.done / Math.max(1, p.total)) * 55), message: p.message };

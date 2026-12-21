@@ -3,7 +3,7 @@
     "Danh sách model của từng nhà cung cấp (tối đa 20 model mỗi hãng, xếp theo ngày ra mắt từ mới đến cũ). Model ĐẦU TIÊN của mỗi hãng là model đại diện mặc định; bộ chọn model trong notebook chỉ hiện model đại diện (mỗi hãng một dòng). Đổi model đại diện, thêm model tuỳ chỉnh và nhập API key trong Cài đặt (biểu tượng bánh răng) → AI & API key. ResearchBook tự đọc lại file này khi thay đổi (không cần khởi động lại).",
     "Chỉ model của nhà cung cấp đã có API key (nhập trong Cài đặt hoặc backend/.env) mới hiện ra.",
     "default: model mặc định của chat (bỏ trống = model đầu tiên dùng được). studio_default: model gợi ý cho Studio (bỏ trống = model đầu tiên có \"cheap\": true). ocr_default: model đọc chữ PDF scan / ảnh (bỏ trống = model \"vision\" rẻ nhất đọc được PDF).",
-    "Mỗi model: provider (gemini | openai | anthropic | deepseek | xai | openrouter | groq | kimi | qwen | zai | minimax | meta | commandcode | mai | perplexity | mistral), model (tên model của hãng), label (tên hiển thị), context_window (token), max_output_tokens,",
+    "Mỗi model: provider (gemini | openai | anthropic | deepseek | xai | openrouter | groq | kimi | qwen | zai | minimax | meta | commandcode | mai | perplexity | mistral | cohere | cerebras | nvidia | together), model (tên model của hãng), label (tên hiển thị), context_window (token), max_output_tokens,",
     "supports_reasoning (true/false), reasoning_levels (mức cho phép trong số off/low/medium/high), default_reasoning, streaming, price_note (ghi chú giá, tuỳ chọn), cheap (gợi ý cho tác vụ đơn giản), vision (đọc được ảnh/PDF scan - dùng cho OCR).",
     "reasoning_map (tuỳ chọn): ghi đè giá trị gửi cho hãng theo từng mức. Mặc định: OpenAI off->none, low/medium/high giữ nguyên (reasoning.effort);",
     "Anthropic off->disabled, còn lại là output_config.effort; có thể dùng \"between_tools\", \"omit\", hoặc một số = budget_tokens cho model cũ;",
@@ -21,6 +21,29 @@
   "default": null,
   "studio_default": null,
   "models": [
+    {
+      "provider": "gemini",
+      "model": "gemini-helium",
+      "label": "Gemini Helium",
+      "context_window": 1048576,
+      "max_output_tokens": 65536,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "high",
+      "streaming": true,
+      "price": {
+        "input": 1.5,
+        "output": 7.5,
+        "cached_input": 0.075
+      },
+      "vision": true,
+      "price_note": "$1.50 / $7.50 mỗi 1M token vào/ra; có gói miễn phí"
+    },
     {
       "provider": "gemini",
       "model": "gemini-4-neon",
@@ -2708,6 +2731,223 @@
       "price_note": "$0.15 / $0.60 mỗi 1M token; bật / tắt suy luận",
       "cheap": true,
       "vision": true
+    },
+    {
+      "provider": "cohere",
+      "model": "command-a-plus-05-2026",
+      "label": "Command A+",
+      "context_window": 128000,
+      "max_output_tokens": 64000,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0,
+        "output": 0
+      },
+      "vision": true,
+      "price_note": "Miễn phí trong hạn mức của Cohere"
+    },
+    {
+      "provider": "cohere",
+      "model": "command-a-03-2025",
+      "label": "Command A",
+      "context_window": 256000,
+      "max_output_tokens": 8000,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 2.5,
+        "output": 10
+      }
+    },
+    {
+      "provider": "cerebras",
+      "model": "gpt-oss-120b",
+      "label": "GPT-OSS 120B",
+      "context_window": 131072,
+      "max_output_tokens": 40960,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 0.35,
+        "output": 0.75
+      }
+    },
+    {
+      "provider": "cerebras",
+      "model": "qwen-3.8-27b",
+      "label": "Qwen 3.8 27B",
+      "context_window": 65536,
+      "max_output_tokens": 32768,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "high",
+      "streaming": true,
+      "price": {
+        "input": 0.99,
+        "output": 1.49
+      }
+    },
+    {
+      "provider": "cerebras",
+      "model": "inkling-2-small",
+      "label": "Inkling 2 Small (Preview)",
+      "context_window": 262144,
+      "max_output_tokens": 40960,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "high",
+      "streaming": true,
+      "price": {
+        "input": 0.19,
+        "output": 1.5
+      }
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "label": "Nemotron 3.5 Super VL",
+      "context_window": 262144,
+      "max_output_tokens": 16384,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "vision": true,
+      "streaming": true
+    },
+    {
+      "provider": "nvidia",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "label": "Kimi K3.1 Pro",
+      "context_window": 1048576,
+      "max_output_tokens": 16384,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "vision": true,
+      "streaming": true
+    },
+    {
+      "provider": "nvidia",
+      "model": "qwen/qwen4-35b-a3b",
+      "label": "Qwen4 35B A3B",
+      "context_window": 1048576,
+      "max_output_tokens": 16384,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "vision": true,
+      "streaming": true
+    },
+    {
+      "provider": "nvidia",
+      "model": "google/gemma-3-12b-it",
+      "label": "Gemma 3 12B IT",
+      "context_window": 131072,
+      "max_output_tokens": 8192,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "streaming": true
+    },
+    {
+      "provider": "together",
+      "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+      "label": "DeepSeek V4.1 Flash",
+      "context_window": 1000000,
+      "max_output_tokens": 32768,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.3,
+        "output": 1.2,
+        "cached_input": 0.006
+      }
+    },
+    {
+      "provider": "together",
+      "model": "MiniMaxAI/MiniMax-M3.1-Flash",
+      "label": "MiniMax M3.1 Flash",
+      "context_window": 1048576,
+      "max_output_tokens": 32768,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.15,
+        "output": 0.6,
+        "cached_input": 0.015
+      }
+    },
+    {
+      "provider": "together",
+      "model": "moonshotai/Kimi-K3.1-Pro",
+      "label": "Kimi K3.1 Pro",
+      "context_window": 1048576,
+      "max_output_tokens": 32768,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 2,
+        "output": 10,
+        "cached_input": 0.2
+      }
+    },
+    {
+      "provider": "together",
+      "model": "zai-org/GLM-5.3-Flash",
+      "label": "GLM 5.3 Flash",
+      "context_window": 1048575,
+      "max_output_tokens": 32768,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.15,
+        "output": 0.5,
+        "cached_input": 0.03
+      }
+    },
+    {
+      "provider": "together",
+      "model": "Qwen/Qwen3.5-9B",
+      "label": "Qwen 3.5 9B",
+      "context_window": 262144,
+      "max_output_tokens": 16384,
+      "supports_reasoning": false,
+      "reasoning_levels": [],
+      "default_reasoning": "off",
+      "streaming": true,
+      "price": {
+        "input": 0.17,
+        "output": 0.25
+      }
     }
   ],
   "ocr_default": null

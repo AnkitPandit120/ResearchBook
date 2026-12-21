@@ -8,7 +8,7 @@ import { t } from "../../i18n";
  *
  * File SVG nằm sẵn trong public/logos nên chạy offline, không gọi CDN:
  * - Lobe Icons (@lobehub/icons-static-svg, MIT): bản màu gemini-color, claude-color, deepseek-color,
- *   muse-color, microsoft-color, perplexity-color, mistral-color (1.107.0); kimi-color, qwen-color, zai, minimax-color, voyage,
+ *   muse-color, microsoft-color, perplexity-color, mistral-color, cerebras-color, nvidia-color, together-color (1.107.0); kimi-color, qwen-color, zai, minimax-color, voyage,
  *   cohere-color, jina (1.104.0); anthropic (chữ "A\", 1.103.0).
  * - Hãng chỉ có logo đơn sắc (OpenAI, xAI, Groq, OpenRouter, Command Code): "-color.svg" là hình logo
  *   của Lobe Icons đặt trên ô vuông màu thương hiệu, giống icon ứng dụng của hãng (OpenAI: hoa đen
@@ -41,6 +41,9 @@ const LOGO_FILES: Record<string, string> = {
   mai: "microsoft-color.svg",
   perplexity: "perplexity-color.svg",
   mistral: "mistral-color.svg",
+  cerebras: "cerebras-color.svg",
+  nvidia: "nvidia-color.svg",
+  together: "together-color.svg",
   voyage: "voyage.svg",
   cohere: "cohere-color.svg",
   jina: "jina.svg",
@@ -84,6 +87,9 @@ const FALLBACK_COLORS: Record<string, string> = {
   mai: "bg-[#e6f4fc] text-[#0067b8] dark:bg-[#15263b] dark:text-[#7cc4f5]",
   perplexity: "bg-[#e3f6f8] text-[#127a88] dark:bg-[#132d31] dark:text-[#7fd6e2]",
   mistral: "bg-[#fff0e3] text-[#c2410c] dark:bg-[#3a2416] dark:text-[#ffb27a]",
+  cerebras: "bg-[#fdeee8] text-[#983d19] dark:bg-[#3a2219] dark:text-[#f5a27a]",
+  nvidia: "bg-[#eef7df] text-[#456800] dark:bg-[#243319] dark:text-[#a1d958]",
+  together: "bg-[#eaeafb] text-[#3431c3] dark:bg-[#282644] dark:text-[#aaa9ff]",
   voyage: "bg-[#e6f1f1] text-[#0b4a52] dark:bg-[#142b2e] dark:text-[#8fd3da]",
   cohere: "bg-[#eaf1ec] text-[#39594d] dark:bg-[#1d2b25] dark:text-[#9fc9b4]",
   jina: "bg-[#fdeee8] text-[#c2410c] dark:bg-[#3a2219] dark:text-[#f5a27a]",

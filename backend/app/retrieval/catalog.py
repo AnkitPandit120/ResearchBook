@@ -1,7 +1,7 @@
 """Danh sách bộ đọc hiểu (embedding) chọn được: hãng, model, giá, số chiều, cách kích hoạt.
 
-- Gemini, OpenAI, OpenRouter dùng CHUNG key với nhà cung cấp chat (nhập ở Cài đặt → AI & API key).
-- Voyage AI, Cohere, Jina AI chỉ dùng để đọc hiểu: key riêng (VOYAGE_API_KEY, COHERE_API_KEY, JINA_API_KEY
+- Gemini, OpenAI, OpenRouter, Cohere dùng CHUNG key với nhà cung cấp chat (nhập ở Cài đặt → AI & API key).
+- Voyage AI, Jina AI chỉ dùng để đọc hiểu: key riêng (VOYAGE_API_KEY, JINA_API_KEY
   trong backend/.env, nhập được trên web).
 - `dim` = số chiều vector lưu lại. Các model đều hỗ trợ cắt ngắn (Matryoshka): chọn 1024 (768 với Gemini,
   OpenAI Small để giữ vector đã có) - gần bằng bản đầy đủ về chất lượng mà nhẹ khi tìm trên máy yếu.
@@ -69,7 +69,7 @@ PROVIDERS: dict[str, EmbedProvider] = {p.id: p for p in (
                   note=N_("200 triệu token đầu của mỗi model Voyage 4 được miễn phí. Chưa thêm phương thức thanh "
                           "toán thì bị giới hạn tốc độ thấp (đọc chậm hơn, app tự chờ rồi đọc tiếp). Dùng key tạo ở "
                           "trang của Voyage AI (key tạo trong MongoDB Atlas không dùng được ở đây).")),
-    EmbedProvider("cohere", "Cohere", "COHERE_API_KEY", "https://api.cohere.com",
+    EmbedProvider("cohere", "Cohere", "COHERE_API_KEY", "https://api.cohere.com", shared=True,
                   key_url="https://dashboard.cohere.com/api-keys",
                   note=N_("Key dùng thử (Trial) miễn phí nhưng giới hạn tốc độ và không dùng cho mục đích "
                           "thương mại.")),

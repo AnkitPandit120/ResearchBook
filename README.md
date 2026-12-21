@@ -132,7 +132,7 @@ Pin notebooks, icons and descriptions, source folders, enable / disable sources,
 
 ## 🌐 Supported AI Providers
 
-Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Groq · OpenRouter · Perplexity · Command Code, and any **OpenAI compatible** or **Anthropic compatible** gateway (including local models). One provider is enough; each notebook picks its own model.
+Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Cohere · Groq · OpenRouter · Perplexity · Command Code · Cerebras · NVIDIA · Together AI, and any **OpenAI compatible** or **Anthropic compatible** gateway (including local models). One provider is enough; each notebook picks its own model.
 
 ---
 

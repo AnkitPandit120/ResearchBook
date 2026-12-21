@@ -25,8 +25,8 @@ from app.studio import service as studio_service
 from app.studio.export import KIND_LABELS, LANGS as EXPORT_LANGS, markdown_to_text, note_to_text
 from app.studio.mdblocks import inline_runs, parse_blocks
 from app.studio.pptx_export import DeckError, build_pptx, count_lines, parse_deck, take_citations
-from app.studio.prompts import (COUNTED_TITLES, LANGS, TASKS, TITLES, WORDS, auto_reasoning, language_rule,
-                                note_title, presentation_instructions, slide_count, task_instructions)
+from app.studio.prompts import (COUNTED_TITLES, DECK_WORDS, LANGS, TASKS, TITLES, WORDS, auto_reasoning,
+                                language_rule, note_title, presentation_instructions, slide_count, task_instructions)
 from app.studio.service import unwrap_fence
 
 MEDIA_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -150,8 +150,12 @@ def test_prompts_per_language():
         assert f"\"## {w.report_conclusion}\"" in report and f"\"## {w.report_recommendations}\"" in report
         deck = task_instructions(TASKS["presentation"], topic="x", count=7, lang=lang)
         assert "ĐÚNG 7 trang chiếu" in deck and deck.endswith(language_rule(lang))
-        assert f"# {w.deck_title}\n\n## {w.slide_title}\n- {w.slide_bullet} [số]" in deck
-        assert f"> {w.slide_note}" in deck
+        d = DECK_WORDS[lang]
+        assert f"\"# {w.deck_title}\"" in deck and f"## {w.slide_title}\n- **{d['lead']}**: {w.slide_bullet} [số]" in deck
+        assert f"### {d['card']}" in deck and f"- **{d['figure']}** {d['figure_label']}" in deck
+        assert f"1. **{d['step']}** — {d['step_text']}" in deck and w.slide_note in deck
+        assert "CHUYỂN PHẦN" not in deck          # 7 trang: chưa dùng trang chuyển phần
+        assert "CHUYỂN PHẦN" in task_instructions(TASKS["presentation"], topic="x", count=12, lang=lang)
         # Tiêu đề ghi chú + nhãn loại ghi chú khi xuất: đủ 6 ngôn ngữ.
         assert note_title("report", lang).startswith(TITLES[lang]["report"] + " · ")
         assert note_title("presentation", lang, 12).startswith(COUNTED_TITLES[lang]["presentation"].format(n=12))
@@ -430,8 +434,9 @@ def test_parse_deck_and_citations():
     assert deck.title == "Dự phòng" and deck.cover_notes == ["chào"]
     a, b = deck.slides
     assert a.title == "A" and [(i.text, i.level, i.bullet, i.bold) for i in a.items] == [
-        ("x.", 0, True, False), ("con", 1, True, False), ("1. có số", 0, False, False), ("Mục", 0, False, True),
+        ("x.", 0, True, False), ("con", 1, True, False), ("có số", 0, False, False), ("Mục", 0, False, True),
         ("chữ [18, 60]", 0, False, False)]
+    assert [i.marker for i in a.items] == ["", "", "1.", "", ""]
     assert a.notes == ["ghi chú"] and a.cited == [1, 1, 2, 3, 2]
     assert b.title == "B" and b.items[0].text == "y"
     assert take_citations("Texte [1] : suite [2][9]", {1, 2}) == ("Texte : suite[9]", [1, 2])
@@ -489,7 +494,14 @@ def test_markdown_blocks_and_text():
         (" d", True, False, False, None), (" ", False, False, False, None), ("e", False, False, True, None),
         (" ", False, False, False, None), ("f", False, False, False, "http://x"),
         (" *g* ", False, False, False, None), ("h", True, True, False, None),
-        (" snake_case i", False, False, False, None)]
+        (" snake_case ", False, False, False, None), ("i", False, False, False, None)]
+    assert runs[-1].strike and not any(r.strike or r.underline for r in runs[:-1])
+    # Gạch chân <u> / <ins>, gạch ngang ~~ / <s> / <del>, lồng trong đậm / nghiêng; thẻ lạ giữ nguyên.
+    runs = inline_runs("**<u>đậm gạch</u>** <ins>x</ins> <S>y</S> <del>*z*</del> <b>t</b>")
+    assert [(r.text, r.bold, r.italic, r.underline, r.strike) for r in runs] == [
+        ("đậm gạch", True, False, True, False), (" ", False, False, False, False), ("x", False, False, True, False),
+        (" ", False, False, False, False), ("y", False, False, False, True), (" ", False, False, False, False),
+        ("z", False, True, False, True), (" <b>t</b>", False, False, False, False)]
     text = markdown_to_text("## A\n- x\n  - y\n\n| 中文 | b |\n|---|---|\n| 1 | 2 |")
     assert text == "A\n---\n\n• x\n  ◦ y\n\n中文 | b\n-----+--\n1    | 2"
     assert unwrap_fence("```markdown\n# T\n- a\n```") == "# T\n- a"

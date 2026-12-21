@@ -132,7 +132,7 @@ rsbook
 
 ## 🌐 支持的 AI 提供商
 
-Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Groq · OpenRouter · Perplexity · Command Code，以及任何 **OpenAI 兼容** 或 **Anthropic 兼容** 网关（包括本地模型）。一个提供商就够用；每个笔记本可以选择自己的模型。
+Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistral · Qwen · Z.ai (GLM) · Kimi · MiniMax · Meta · Microsoft AI · Cohere · Groq · OpenRouter · Perplexity · Command Code · Cerebras · NVIDIA · Together AI，以及任何 **OpenAI 兼容** 或 **Anthropic 兼容** 网关（包括本地模型）。一个提供商就够用；每个笔记本可以选择自己的模型。
 
 ---
 

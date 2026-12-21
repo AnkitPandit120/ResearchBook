@@ -152,6 +152,52 @@
   --rb-shadow-composer: 0 4px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 248, 235, 0.03);
 }
 
+/*
+ * "RB Times": Times New Roman của máy, phóng 112%. Times có chiều cao chữ thường (x-height) thấp nên cùng cỡ px
+ * trông nhỏ hẳn so với Inter / Literata / Be Vietnam Pro / Arial; size-adjust bù lại mà không đổi cỡ chữ của các
+ * font khác (emoji, mã, Arial... vẫn như cũ). Chỉ dùng font có sẵn trên máy (local), không tải gì thêm; Linux thiếu
+ * Times thì lấy Liberation Serif / Tinos (cùng kích thước). Không tìm thấy font nào thì --rb-font-times rơi về
+ * "Times New Roman" như trước. Nét thường nhận độ đậm 100-549, nét đậm 550-900 (chữ semibold 600 của giao diện
+ * dùng nét đậm thật, không bị trình duyệt tự tô đậm).
+ */
+@font-face {
+  font-family: "RB Times";
+  font-style: normal;
+  font-weight: 100 549;
+  size-adjust: 112%;
+  src:
+    local("Times New Roman"), local("TimesNewRomanPSMT"), local("Times-Roman"), local("Liberation Serif"),
+    local("LiberationSerif"), local("Tinos"), local("Tinos-Regular");
+}
+@font-face {
+  font-family: "RB Times";
+  font-style: normal;
+  font-weight: 550 900;
+  size-adjust: 112%;
+  src:
+    local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Times-Bold"), local("Liberation Serif Bold"),
+    local("LiberationSerif-Bold"), local("Tinos Bold"), local("Tinos-Bold");
+}
+@font-face {
+  font-family: "RB Times";
+  font-style: italic;
+  font-weight: 100 549;
+  size-adjust: 112%;
+  src:
+    local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"), local("Times-Italic"),
+    local("Liberation Serif Italic"), local("LiberationSerif-Italic"), local("Tinos Italic"), local("Tinos-Italic");
+}
+@font-face {
+  font-family: "RB Times";
+  font-style: italic;
+  font-weight: 550 900;
+  size-adjust: 112%;
+  src:
+    local("Times New Roman Bold Italic"), local("TimesNewRomanPS-BoldItalicMT"), local("Times-BoldItalic"),
+    local("Liberation Serif Bold Italic"), local("LiberationSerif-BoldItalic"), local("Tinos Bold Italic"),
+    local("Tinos-BoldItalic");
+}
+
 html,
 body,
 /*
@@ -165,8 +211,8 @@ body,
   --rb-font-literata: "Literata Variable", Georgia, Cambria, "Times New Roman", serif;
   --rb-font-bevietnam: "Be Vietnam Pro", var(--rb-font-system);
   --rb-font-lora: "Lora Variable", Georgia, Cambria, "Times New Roman", serif;
-  /* Font có sẵn của hệ điều hành; Linux: Liberation (cùng kích thước chữ). */
-  --rb-font-times: "Times New Roman", Times, "Liberation Serif", "Nimbus Roman", Tinos, serif;
+  /* Font có sẵn của hệ điều hành; Linux: Liberation (cùng kích thước chữ). "RB Times" = bản phóng to (@font-face ở trên). */
+  --rb-font-times: "RB Times", "Times New Roman", Times, "Liberation Serif", "Nimbus Roman", Tinos, serif;
   --rb-font-arial: Arial, "Liberation Sans", Helvetica, "Nimbus Sans", Arimo, sans-serif;
   --rb-font-ui: var(--rb-font-inter);
   --rb-font-read: var(--rb-font-literata);
