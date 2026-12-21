@@ -1412,6 +1412,7 @@ function help() {
     ["rsbook uninstall", t("xoá toàn bộ dữ liệu rồi gỡ chương trình")],
     ["rsbook report", t("tạo tệp báo lỗi để gửi người hỗ trợ (không có tài liệu hay API key)")],
     ["rsbook mcp config", t("cấu hình dán sẵn để nối trợ lý AI (Claude, Codex, Antigravity...) qua MCP")],
+    [`rsbook mcp install ${t("[ứng dụng]")}`, t("tự thêm ResearchBook vào cấu hình MCP của ứng dụng đó")],
     [`rsbook lang ${t("[mã]")}`, t("xem / đổi ngôn ngữ ({codes})", { codes: LANGS.map((l) => l.code).join(", ") })],
   ];
   const width = Math.max(21, ...rows.map(([cmd]) => displayWidth(cmd) + 2));
@@ -1482,6 +1483,7 @@ async function main(argv) {
       return langCommand(rest[1]);
     case "mcp":
       if (rest[1] === "config") return require("./mcp.js").printConfig(rest[2]);
+      if (rest[1] === "install") return require("./mcp.js").installConfig(rest[2]);
       // Không process.exit() khi xong: trên Windows, thoát ngay lúc kết nối fetch còn đang đóng làm Node sập
       // ("Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)"). Đặt mã thoát rồi để Node tự kết thúc khi hết việc.
       return require("./mcp.js").run().then((code) => {
@@ -2076,6 +2078,14 @@ function messages() {
       zh: "可直接粘贴的配置，通过 MCP 连接 AI 助手（Claude、Codex、Antigravity 等）",
       es: "configuración lista para pegar y conectar asistentes de IA (Claude, Codex, Antigravity...) por MCP",
       de: "fertige Konfiguration zum Einfügen, um KI-Assistenten (Claude, Codex, Antigravity...) per MCP zu verbinden",
+    },
+    "[ứng dụng]": { en: "[app]", fr: "[app]", zh: "[应用]", es: "[app]", de: "[App]" },
+    "tự thêm ResearchBook vào cấu hình MCP của ứng dụng đó": {
+      en: "add ResearchBook to that app's MCP config for you",
+      fr: "ajouter ResearchBook à la configuration MCP de cette app",
+      zh: "自动把 ResearchBook 加入该应用的 MCP 配置",
+      es: "añadir ResearchBook a la configuración MCP de esa app",
+      de: "ResearchBook automatisch in die MCP-Konfiguration dieser App eintragen",
     },
     "tạo tệp báo lỗi để gửi người hỗ trợ (không có tài liệu hay API key)": {
       en: "create a bug report to send to whoever helps you (no documents or API keys)",

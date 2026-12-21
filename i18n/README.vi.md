@@ -134,11 +134,12 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 
 ResearchBook có sẵn máy chủ **MCP** (Model Context Protocol) chạy trên máy. Claude Code, Claude Desktop, OpenAI Codex, Google Antigravity, Cursor, VS Code, Gemini CLI xem được danh sách notebook, tìm đoạn liên quan kèm số trang, đọc nguồn, thêm tệp, lưu ghi chú và chạy Studio. ResearchBook chưa mở thì tự bật ngầm.
 
-**Cách nối nhanh nhất** - in sẵn cấu hình với đúng đường dẫn trên máy bạn:
+**Cách nối nhanh nhất** - để `rsbook` tự thêm vào cấu hình MCP của ứng dụng (giữ nguyên các máy chủ khác, có bản sao lưu `.researchbook.bak`), hoặc in sẵn cấu hình để dán:
 
 ```bash
-rsbook mcp config            # mọi ứng dụng
-rsbook mcp config codex      # một ứng dụng: claude-code, claude-desktop, codex, antigravity, cursor, vscode, gemini
+rsbook mcp install claude-desktop   # hoặc: claude-code, codex, antigravity, cursor, vscode, gemini
+rsbook mcp config                   # in cấu hình cho mọi ứng dụng
+rsbook mcp config codex             # chỉ một ứng dụng
 ```
 
 Tự viết cấu hình (`mcpServers`):
@@ -156,18 +157,23 @@ Trên Windows dùng `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`. Với C
 | Công cụ | Việc | Phí |
 |---|---|---|
 | `search_notebook` | Tìm đoạn liên quan trong một notebook hoặc **mọi notebook**, chạy hoàn toàn trên máy | Miễn phí |
-| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models` | Xem notebook, đọc nguồn theo trang, đọc ghi chú | Miễn phí |
-| `add_file_source`, `add_url_source`, `add_text_source` | Thêm tệp trên máy, trang web, văn bản; chờ xử lý xong rồi mới báo | Miễn phí* |
-| `create_notebook`, `create_note` | Tạo notebook, lưu ghi chú Markdown | Miễn phí |
-| `ask_notebook` | AI của ResearchBook trả lời có trích dẫn | **Tốn phí** |
-| `create_studio_note` | Studio tạo tóm tắt, câu hỏi thường gặp, mục lục, dòng thời gian, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ | **Tốn phí** |
+| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models`, `list_templates`, `list_chat_sessions`, `read_chat`, `server_info` | Xem notebook, đọc nguồn theo trang, đọc ghi chú và các cuộc trò chuyện cũ | Miễn phí |
+| `add_file_source`, `add_url_source`, `add_text_source`, `wait_sources` | Thêm tệp trên máy, trang web, văn bản và chờ xử lý xong (báo cả bản scan không đọc được chữ) | Miễn phí* |
+| `create_notebook`, `create_note`, `update_notebook`, `update_source`, `update_note` | Tạo và đổi tên notebook, bật/tắt nguồn, viết và sửa ghi chú Markdown | Miễn phí |
+| `delete_notebook`, `delete_source`, `delete_note` | Xoá, chỉ sau khi xem trước và gọi lại lần hai với id kèm `confirm=true` | Miễn phí |
+| `ask_notebook` | AI của ResearchBook trả lời có trích dẫn; hỏi tiếp cuộc trò chuyện cũ hoặc mở cuộc mới | **Tốn phí** |
+| `ask_all_notebooks` | Một câu trả lời có trích dẫn từ mọi notebook cùng lúc | **Tốn phí** |
+| `create_studio_note` | Studio tạo tóm tắt, câu hỏi thường gặp, mục lục, dòng thời gian, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ hoặc chạy mẫu prompt của bạn, trên mọi nguồn hay vài nguồn chọn | **Tốn phí** |
+| `task_status`, `cancel_task` | Theo dõi hoặc dừng việc chạy với `background=true` | Miễn phí |
 
-\* PDF scan / ảnh dùng API key của bạn để AI đọc chữ. Các việc tốn phí đều áp hạn mức chi tiêu và dừng ngay khi trợ lý huỷ lệnh.
+\* PDF scan / ảnh dùng API key của bạn để AI đọc chữ. Các việc tốn phí đều áp hạn mức chi tiêu và dừng ngay khi trợ lý huỷ lệnh. Câu trả lời dài và Studio có thể chạy với `background=true` để trợ lý không bị hết thời gian chờ.
+
+Gọi notebook bằng id hoặc tên, có dấu hay không dấu đều được (`lich su` tìm ra `Lịch sử`). Lỗi trả về kèm mã như `NOT_FOUND`, `LOCKED`, `BUDGET` và cho biết thử lại có ích không.
 
 **Lệnh tắt (prompts)**: `research_question`, `summarize_notebook`, `literature_review` (trong Claude Code: `/mcp__researchbook__research_question`).
 
 - Notebook có mật khẩu không bao giờ dùng được qua MCP.
-- Chỉ đọc (ẩn các việc thêm, ghi và tốn phí): đặt `RESEARCHBOOK_MCP_READONLY=1` trong mục `env` của cấu hình.
+- Chỉ đọc (ẩn các việc thêm, sửa, xoá và tốn phí): đặt `RESEARCHBOOK_MCP_READONLY=1` trong mục `env` của cấu hình.
 - `add_file_source` chỉ lấy tệp trong Documents, Downloads, Desktop, OneDrive (không bao giờ lấy thư mục ẩn như `.ssh`), tối đa 10 tệp, 50 MB mỗi tệp. Thư mục khác: đặt `RESEARCHBOOK_MCP_FILE_DIRS` (cách nhau bằng `;` trên Windows, `:` nơi khác).
 
 ---

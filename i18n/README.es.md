@@ -134,11 +134,12 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 
 ResearchBook incluye un servidor **MCP** (Model Context Protocol) local. Claude Code, Claude Desktop, OpenAI Codex, Google Antigravity, Cursor, VS Code y Gemini CLI pueden listar tus cuadernos, buscar pasajes con número de página, leer fuentes, añadir archivos, guardar notas y usar Studio. Si ResearchBook no está abierto, se inicia en segundo plano.
 
-**Configuración más rápida** - muestra una configuración lista para pegar con las rutas correctas de tu ordenador:
+**Configuración más rápida** - deja que `rsbook` se añada a la configuración MCP de tu app (se conservan los demás servidores y se crea una copia `.researchbook.bak`), o muestra una configuración lista para pegar:
 
 ```bash
-rsbook mcp config            # all apps
-rsbook mcp config codex      # just one: claude-code, claude-desktop, codex, antigravity, cursor, vscode, gemini
+rsbook mcp install claude-desktop   # o: claude-code, codex, antigravity, cursor, vscode, gemini
+rsbook mcp config                   # mostrar la configuración para todas las apps
+rsbook mcp config codex             # solo una app
 ```
 
 Configuración manual (`mcpServers`):
@@ -156,18 +157,23 @@ En Windows usa `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`. Para Codex (
 | Herramienta | Qué hace | Coste |
 |---|---|---|
 | `search_notebook` | Busca pasajes en un cuaderno o en **todos los cuadernos**, íntegramente en tu ordenador | Gratis |
-| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models` | Explora cuadernos, lee las fuentes página a página y lee notas | Gratis |
-| `add_file_source`, `add_url_source`, `add_text_source` | Añade archivos locales, páginas web o texto; espera a que se indexen | Gratis* |
-| `create_notebook`, `create_note` | Crea cuadernos y guarda notas en Markdown | Gratis |
-| `ask_notebook` | La propia IA de ResearchBook responde con citas | **De pago** |
-| `create_studio_note` | Resúmenes, preguntas frecuentes, índices, cronologías, cuestionarios, mapas mentales y tarjetas de estudio de Studio | **De pago** |
+| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models`, `list_templates`, `list_chat_sessions`, `read_chat`, `server_info` | Explora cuadernos, lee las fuentes página a página, lee notas y conversaciones anteriores | Gratis |
+| `add_file_source`, `add_url_source`, `add_text_source`, `wait_sources` | Añade archivos locales, páginas web o texto y espera a que se indexen (avisa de escaneos sin texto legible) | Gratis* |
+| `create_notebook`, `create_note`, `update_notebook`, `update_source`, `update_note` | Crea y renombra cuadernos, activa o desactiva fuentes, escribe y edita notas en Markdown | Gratis |
+| `delete_notebook`, `delete_source`, `delete_note` | Borra, solo tras una vista previa y una segunda llamada con el id y `confirm=true` | Gratis |
+| `ask_notebook` | La propia IA de ResearchBook responde con citas; continúa una conversación o empieza una nueva | **De pago** |
+| `ask_all_notebooks` | Una sola respuesta con citas a partir de todos los cuadernos a la vez | **De pago** |
+| `create_studio_note` | Resúmenes, preguntas frecuentes, índices, cronologías, cuestionarios, mapas mentales, tarjetas de estudio de Studio o tus propias plantillas de prompt, sobre todas las fuentes o algunas elegidas | **De pago** |
+| `task_status`, `cancel_task` | Sigue o detiene un trabajo iniciado con `background=true` | Gratis |
 
-\* Los PDF escaneados y las imágenes usan tu clave de IA para el OCR. Las herramientas de pago respetan tus límites de gasto y se detienen cuando el asistente cancela.
+\* Los PDF escaneados y las imágenes usan tu clave de IA para el OCR. Las herramientas de pago respetan tus límites de gasto y se detienen cuando el asistente cancela. Las respuestas largas y Studio pueden usar `background=true` para que el asistente no agote el tiempo de espera.
+
+Los cuadernos se indican por id o por título, con o sin tildes (`lich su` encuentra `Lịch sử`). Los errores llevan un código como `NOT_FOUND`, `LOCKED` o `BUDGET` e indican si reintentar puede servir.
 
 **Prompts**: `research_question`, `summarize_notebook`, `literature_review` (en Claude Code: `/mcp__researchbook__research_question`).
 
 - Los cuadernos protegidos con contraseña nunca están disponibles por MCP.
-- Modo de solo lectura (oculta las herramientas que añaden, escriben o cuestan dinero): define `RESEARCHBOOK_MCP_READONLY=1` en el `env` del servidor.
+- Modo de solo lectura (oculta las herramientas que añaden, editan, borran o cuestan dinero): define `RESEARCHBOOK_MCP_READONLY=1` en el `env` del servidor.
 - `add_file_source` solo lee de Documentos, Descargas, Escritorio y OneDrive (nunca de carpetas ocultas como `.ssh`), hasta 10 archivos de 50 MB. Permite otras carpetas con `RESEARCHBOOK_MCP_FILE_DIRS` (separadas por `;` en Windows y por `:` en el resto).
 
 ---
@@ -200,6 +206,7 @@ Abre `http://127.0.0.1:8000`. Todo (cuadernos, notas, claves API, copias de segu
 | `rsbook update` | Actualiza a la última versión (o pulsa **Instalar actualización** en la aplicación) |
 | `rsbook lang en` | Idioma del terminal: `en`, `vi`, `fr`, `zh`, `es`, `de` |
 | `rsbook mcp config` | Configuración MCP lista para pegar en asistentes de IA |
+| `rsbook mcp install cursor` | Añade ResearchBook a la configuración MCP de una app de IA |
 | `rsbook report` | Crea un archivo de informe de errores (sin documentos ni claves API) |
 | `rsbook uninstall` | Elimina los datos de ResearchBook y lo desinstala (pide confirmación) |
 | `rsbook --port 8080` | Usa otro puerto |

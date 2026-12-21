@@ -134,11 +134,12 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 
 ResearchBook bringt einen lokalen **MCP**-Server (Model Context Protocol) mit. Claude Code, Claude Desktop, OpenAI Codex, Google Antigravity, Cursor, VS Code und Gemini CLI können deine Notebooks auflisten, Textstellen mit Seitenzahlen suchen, Quellen lesen, Dateien hinzufügen, Notizen speichern und Studio nutzen. Ist ResearchBook nicht geöffnet, startet es im Hintergrund.
 
-**Schnellste Einrichtung** - gib eine fertige Konfiguration zum Einfügen aus, mit den richtigen Pfaden für deinen Computer:
+**Schnellste Einrichtung** - lass `rsbook` sich selbst in die MCP-Konfiguration deiner App eintragen (andere Server bleiben erhalten, eine Sicherung `.researchbook.bak` wird angelegt), oder gib eine fertige Konfiguration zum Einfügen aus:
 
 ```bash
-rsbook mcp config            # all apps
-rsbook mcp config codex      # just one: claude-code, claude-desktop, codex, antigravity, cursor, vscode, gemini
+rsbook mcp install claude-desktop   # oder: claude-code, codex, antigravity, cursor, vscode, gemini
+rsbook mcp config                   # Konfiguration für alle Apps ausgeben
+rsbook mcp config codex             # nur eine App
 ```
 
 Manuelle Konfiguration (`mcpServers`):
@@ -156,18 +157,23 @@ Unter Windows verwendest du `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`.
 | Werkzeug | Was es macht | Kosten |
 |---|---|---|
 | `search_notebook` | Findet Textstellen in einem Notebook oder in **allen Notebooks**, komplett auf deinem Computer | Kostenlos |
-| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models` | Notebooks durchsuchen, Quellen Seite für Seite lesen, Notizen lesen | Kostenlos |
-| `add_file_source`, `add_url_source`, `add_text_source` | Lokale Dateien, Webseiten oder Text hinzufügen; wartet, bis sie indexiert sind | Kostenlos* |
-| `create_notebook`, `create_note` | Notebooks anlegen, Markdown-Notizen speichern | Kostenlos |
-| `ask_notebook` | Die eigene KI von ResearchBook antwortet mit Quellenangaben | **Kostenpflichtig** |
-| `create_studio_note` | Studio-Zusammenfassungen, FAQs, Übersichten, Zeitleisten, Quizze, Mindmaps, Lernkarten | **Kostenpflichtig** |
+| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models`, `list_templates`, `list_chat_sessions`, `read_chat`, `server_info` | Notebooks durchsuchen, Quellen Seite für Seite lesen, Notizen und frühere Unterhaltungen lesen | Kostenlos |
+| `add_file_source`, `add_url_source`, `add_text_source`, `wait_sources` | Lokale Dateien, Webseiten oder Text hinzufügen und warten, bis sie indexiert sind (meldet Scans ohne lesbaren Text) | Kostenlos* |
+| `create_notebook`, `create_note`, `update_notebook`, `update_source`, `update_note` | Notebooks anlegen und umbenennen, Quellen ein- und ausschalten, Markdown-Notizen schreiben und bearbeiten | Kostenlos |
+| `delete_notebook`, `delete_source`, `delete_note` | Löschen, erst nach einer Vorschau und einem zweiten Aufruf mit der ID und `confirm=true` | Kostenlos |
+| `ask_notebook` | Die eigene KI von ResearchBook antwortet mit Quellenangaben; setzt eine Unterhaltung fort oder beginnt eine neue | **Kostenpflichtig** |
+| `ask_all_notebooks` | Eine Antwort mit Quellenangaben aus allen Notebooks auf einmal | **Kostenpflichtig** |
+| `create_studio_note` | Studio-Zusammenfassungen, FAQs, Übersichten, Zeitleisten, Quizze, Mindmaps, Lernkarten oder eigene Prompt-Vorlagen, für alle oder ausgewählte Quellen | **Kostenpflichtig** |
+| `task_status`, `cancel_task` | Mit `background=true` gestartete Arbeit verfolgen oder stoppen | Kostenlos |
 
-\* Gescannte PDFs und Bilder nutzen deinen KI-Schlüssel für die OCR. Kostenpflichtige Werkzeuge halten deine Ausgabenlimits ein und stoppen, wenn der Assistent abbricht.
+\* Gescannte PDFs und Bilder nutzen deinen KI-Schlüssel für die OCR. Kostenpflichtige Werkzeuge halten deine Ausgabenlimits ein und stoppen, wenn der Assistent abbricht. Lange Antworten und Studio können `background=true` nutzen, damit der Assistent nicht in eine Zeitüberschreitung läuft.
+
+Notebooks lassen sich per ID oder Titel ansprechen, mit oder ohne Akzente (`lich su` findet `Lịch sử`). Fehler tragen einen Code wie `NOT_FOUND`, `LOCKED` oder `BUDGET` und sagen, ob ein erneuter Versuch helfen kann.
 
 **Prompts**: `research_question`, `summarize_notebook`, `literature_review` (in Claude Code: `/mcp__researchbook__research_question`).
 
 - Passwortgeschützte Notebooks sind über MCP nie verfügbar.
-- Nur-Lese-Modus (blendet Werkzeuge aus, die etwas hinzufügen, schreiben oder Geld kosten): setze `RESEARCHBOOK_MCP_READONLY=1` im `env` des Servers.
+- Nur-Lese-Modus (blendet Werkzeuge aus, die etwas hinzufügen, bearbeiten, löschen oder Geld kosten): setze `RESEARCHBOOK_MCP_READONLY=1` im `env` des Servers.
 - `add_file_source` liest nur aus Dokumente, Downloads, Desktop und OneDrive (nie aus versteckten Ordnern wie `.ssh`), bis zu 10 Dateien à 50 MB. Weitere Ordner erlaubst du mit `RESEARCHBOOK_MCP_FILE_DIRS` (unter Windows mit `;` getrennt, sonst mit `:`).
 
 ---
@@ -200,6 +206,7 @@ docker run -d --name researchbook --restart unless-stopped \
 | `rsbook update` | Aktualisiert auf die neueste Version (oder klick in der App auf **Update installieren**) |
 | `rsbook lang de` | Sprache im Terminal: `en`, `vi`, `fr`, `zh`, `es`, `de` |
 | `rsbook mcp config` | Fertige MCP-Konfiguration zum Einfügen für KI-Assistenten |
+| `rsbook mcp install cursor` | ResearchBook in die MCP-Konfiguration einer KI-App eintragen |
 | `rsbook report` | Erstellt einen Fehlerbericht (ohne Dokumente, ohne API-Schlüssel) |
 | `rsbook uninstall` | Löscht die Daten von ResearchBook und deinstalliert es (mit Rückfrage) |
 | `rsbook --port 8080` | Verwendet einen anderen Port |

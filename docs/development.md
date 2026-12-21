@@ -508,7 +508,10 @@ start.bat, dev.bat      khởi động từ mã nguồn (logic trong scripts/lau
 bin/rsbook.js           lệnh rsbook của bản cài bằng npm (tải Python; uv chỉ tải khi cần cài thư viện rồi xoá;
                         menu, stop/status/update/uninstall)
 bin/mcp.js              rsbook mcp: máy chủ MCP (stdio, không thư viện ngoài) gọi API của ResearchBook đang chạy:
-                        tools (+ structuredContent), prompts, báo tiến độ, huỷ; rsbook mcp config in cấu hình dán sẵn;
+                        tools (+ structuredContent), prompts, báo tiến độ, huỷ; tìm notebook theo tên không dấu;
+                        lỗi có mã (NOT_FOUND, LOCKED...) + cờ thử lại; xoá phải xem trước rồi confirm bằng id;
+                        việc dài chạy nền (background=true → task_status / cancel_task, mất khi tắt MCP);
+                        rsbook mcp config in cấu hình dán sẵn, rsbook mcp install <app> tự ghi vào tệp cấu hình;
                         biến RESEARCHBOOK_MCP_READONLY / _AUTOSTART / RESEARCHBOOK_URL
 package.json            gói npm "researchbook" (scripts/prepack.js chạy trước khi đóng gói)
 server.json             khai báo cho MCP Registry (prepack tự đồng bộ phiên bản với package.json)

@@ -9,7 +9,26 @@ const path = require("path");
 const { spawn } = require("child_process");
 
 const CLI = path.join(__dirname, "..", "bin", "rsbook.js");
-const seen = { retrieve: [], uploads: 0, uploadBytes: 0 };
+const seen = { retrieve: [], uploads: 0, uploadBytes: 0, deletes: [], chats: [], patches: [] };
+const NOTEBOOKS = [
+  { id: "nb1", title: "Sổ thử", source_count: 1, updated_at: "x" },
+  { id: "nb2", title: "Lịch sử Việt Nam", source_count: 0, updated_at: "x" },
+  { id: "nb3", title: "Lịch sử thế giới", source_count: 0, updated_at: "x" },
+  { id: "nb4", title: "Nhật ký riêng", source_count: 0, updated_at: "x", locked: true },
+];
+const SOURCE = { id: "s1", notebook_id: "nb1", title: "ok", type: "text", status: "ready", enabled: true, chunk_count: 1 };
+
+function sse(res, events, delayMs = 0) {
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  let i = 0;
+  const next = () => {
+    if (i >= events.length) return res.end();
+    const [event, data] = events[i++];
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    setTimeout(next, delayMs);
+  };
+  next();
+}
 
 function fakeBackend() {
   const srv = http.createServer((req, res) => {
@@ -21,8 +40,32 @@ function fakeBackend() {
         res.end(JSON.stringify(obj));
       };
       const u = req.url;
+      if (req.method === "DELETE") {
+        seen.deletes.push(u);
+        res.writeHead(204);
+        return res.end();
+      }
+      if (req.method === "PATCH") {
+        seen.patches.push({ url: u, body: JSON.parse(body.toString("utf8")) });
+        if (u === "/api/notebooks/nb2") return send(200, { ...NOTEBOOKS[1], ...JSON.parse(body.toString("utf8")) });
+        if (u === "/api/notes/n1") return send(200, { id: "n1", notebook_id: "nb1", title: "Ghi chú", content: "x" });
+      }
       if (u === "/api/health") return send(200, { status: "ok", version: "test", schema_version: 99 });
-      if (u === "/api/notebooks") return send(200, [{ id: "nb1", title: "Sổ thử", source_count: 1, updated_at: "x" }]);
+      if (u === "/api/budget") return send(200, { blocked: false });
+      if (u === "/api/notebooks") return send(200, NOTEBOOKS);
+      if (["/api/notebooks/nb2/notes", "/api/notebooks/nb2/chat-sessions", "/api/notebooks/nb2/sources"].includes(u)) return send(200, []);
+      if (u === "/api/notes/n1") return send(200, { id: "n1", notebook_id: "nb1", kind: "manual", title: "Ghi chú", content: "Dòng đầu", updated_at: "x" });
+      if (u === "/api/notebooks/nb1/chat") {
+        seen.chats.push(JSON.parse(body.toString("utf8")));
+        return sse(res, [
+          ["start", { message_id: "m1", session_id: "cs1", model_label: "Thử" }],
+          ["token", { text: "Năm 1010 " }],
+          ["token", { text: "[1]." }],
+          ["citations", { citations: [{ n: 1, chunk_id: 7, source_id: "s1", source_title: "ok", page: 3 }] }],
+          ["usage", { cost_usd: 0.0012 }],
+          ["done", { message_id: "m1", status: "done" }],
+        ], 150);
+      }
       if (u === "/api/notebooks/nb1/retrieve") {
         seen.retrieve.push(JSON.parse(body.toString("utf8")));
         return send(200, { retrievers: ["fts"], chunks: [] });
@@ -32,7 +75,8 @@ function fakeBackend() {
         seen.uploadBytes += body.length;
         return send(201, { created: [{ id: "s1", title: "ok", type: "text", status: "ready", enabled: true, chunk_count: 1 }], rejected: [] });
       }
-      if (u === "/api/sources/s1") return send(200, { id: "s1", title: "ok", type: "text", status: "ready", enabled: true, chunk_count: 1 });
+      if (u === "/api/sources/s1") return send(200, SOURCE);
+      if (u === "/api/sources/s2") return send(200, { ...SOURCE, id: "s2", notebook_id: "nb4" });
       send(404, { detail: "not found" });
     });
   });
@@ -61,6 +105,48 @@ function mcp(env, calls) {
     calls.forEach(([method, params], i) => msgs.push({ jsonrpc: "2.0", id: i + 2, method, params }));
     child.stdin.end(msgs.map((m) => JSON.stringify(m)).join("\n") + "\n");
   });
+}
+
+function session(env) {
+  const child = spawn(process.execPath, [CLI, "mcp"], {
+    stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, RESEARCHBOOK_MCP_AUTOSTART: "0", ...env },
+  });
+  const waiting = new Map();
+  let buf = "";
+  let id = 1;
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (d) => {
+    buf += d;
+    let nl;
+    while ((nl = buf.indexOf("\n")) !== -1) {
+      const m = JSON.parse(buf.slice(0, nl));
+      buf = buf.slice(nl + 1);
+      if (m.id != null && waiting.has(m.id)) {
+        waiting.get(m.id)(m);
+        waiting.delete(m.id);
+      }
+    }
+  });
+  const request = (method, params) =>
+    new Promise((resolve) => {
+      const msgId = ++id;
+      waiting.set(msgId, resolve);
+      child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: msgId, method, params })}\n`);
+    });
+  child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } } })}\n`);
+  return {
+    tool: (name, args) => request("tools/call", { name, arguments: args }),
+    close: () => new Promise((resolve) => {
+      child.on("exit", resolve);
+      child.stdin.end();
+    }),
+  };
+}
+
+function runCli(args, env) {
+  const { spawnSync } = require("child_process");
+  return spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env: { ...process.env, ...env } });
 }
 
 const call = (name, args) => ["tools/call", { name, arguments: args }];
@@ -132,6 +218,130 @@ async function main() {
       for (const n of ["ask_notebook", "create_studio_note", "add_file_source", "create_note", "create_notebook"]) assert.ok(!names.includes(n), n);
       assert.ok(names.includes("search_notebook"));
       assert.ok(r5[1].result.isError);
+    });
+    check("06 chỉ đọc: ẩn cả công cụ sửa, xoá, hỏi mọi notebook", () => {
+      for (const n of ["delete_notebook", "delete_source", "delete_note", "update_note", "update_source", "update_notebook", "ask_all_notebooks"]) {
+        assert.ok(!names.includes(n), n);
+      }
+      assert.ok(names.includes("wait_sources") && names.includes("server_info"));
+    });
+
+    const r6 = await mcp(env, [
+      call("list_sources", { notebook: "lich su viet" }),
+      call("list_sources", { notebook: "Lịch sử" }),
+      call("list_sources", { notebook: "su viet nam xua" }),
+      call("list_sources", { notebook: "nhat ky" }),
+      call("list_sources", { notebook: "khong co" }),
+    ]);
+    check("08 tìm notebook không cần gõ dấu", () => assert.strictEqual(r6[0].result.structuredContent.notebook.id, "nb2"));
+    check("08 tên trùng nhiều notebook báo AMBIGUOUS", () => {
+      assert.ok(r6[1].result.isError);
+      assert.strictEqual(r6[1].result.structuredContent.error.code, "AMBIGUOUS");
+      assert.match(text(r6[1]), /nb2/);
+      assert.match(text(r6[1]), /nb3/);
+    });
+    check("08 gõ gần đúng thì gợi ý tên", () => assert.match(text(r6[2]), /Có phải: "Lịch sử Việt Nam" \(nb2\)/));
+    check("08 notebook có mật khẩu vẫn bị chặn", () => assert.strictEqual(r6[3].result.structuredContent.error.code, "LOCKED"));
+    check("08 lỗi có mã và cờ thử lại", () => {
+      const e = r6[4].result.structuredContent.error;
+      assert.strictEqual(e.code, "NOT_FOUND");
+      assert.strictEqual(e.retriable, false);
+      assert.match(text(r6[4]), /\[NOT_FOUND\]/);
+    });
+
+    const r7 = await mcp(env, [
+      call("delete_notebook", { notebook: "lich su viet nam" }),
+      call("delete_notebook", { notebook: "lich su viet nam", confirm: true }),
+      call("delete_source", { source_id: "s1" }),
+      call("delete_note", { note_id: "n1" }),
+      call("delete_source", { source_id: "s2", confirm: true }),
+    ]);
+    check("09 xoá: lần đầu chỉ xem trước, không gọi DELETE", () => {
+      assert.strictEqual(r7[0].result.structuredContent.status, "needs_confirmation");
+      assert.match(text(r7[0]), /CHƯA xoá/);
+      assert.strictEqual(r7[2].result.structuredContent.status, "needs_confirmation");
+      assert.strictEqual(r7[3].result.structuredContent.status, "needs_confirmation");
+    });
+    check("09 xoá thật bằng tên bị từ chối", () => assert.match(text(r7[1]), /cần đúng id/));
+    check("09 không xoá nguồn trong notebook có mật khẩu", () => assert.strictEqual(r7[4].result.structuredContent.error.code, "LOCKED"));
+    check("09 chưa có lệnh DELETE nào được gửi", () => assert.deepStrictEqual(seen.deletes, []));
+    const r8 = await mcp(env, [
+      call("delete_notebook", { notebook: "nb2", confirm: true }),
+      call("delete_note", { note_id: "n1", confirm: true }),
+      call("update_notebook", { notebook: "nb2", title: "Sử Việt" }),
+      call("update_note", { note_id: "n1", append: "Dòng thêm" }),
+    ]);
+    check("09 xoá thật bằng id", () => {
+      assert.strictEqual(r8[0].result.structuredContent.status, "deleted");
+      assert.deepStrictEqual(seen.deletes, ["/api/notebooks/nb2", "/api/notes/n1"]);
+    });
+    check("10 sửa notebook và nối thêm vào ghi chú", () => {
+      assert.strictEqual(r8[2].result.structuredContent.status, "updated");
+      assert.deepStrictEqual(seen.patches[0], { url: "/api/notebooks/nb2", body: { title: "Sử Việt" } });
+      assert.strictEqual(seen.patches[1].body.content, "Dòng đầu\n\nDòng thêm");
+    });
+
+    const s = session(env);
+    const started = await s.tool("ask_notebook", { notebook: "so thu", question: "Năm nào?", session: "cs1", background: true });
+    const taskId = started.result.structuredContent.task_id;
+    const early = await s.tool("task_status", { task_id: taskId, wait_seconds: 0 });
+    const done = await s.tool("task_status", { task_id: taskId, wait_seconds: 10 });
+    const listed = await s.tool("task_status", {});
+    const cancelled = await s.tool("cancel_task", { task_id: taskId });
+    await s.close();
+    check("11 chạy nền trả task_id ngay", () => {
+      assert.strictEqual(started.result.structuredContent.status, "started");
+      assert.ok(taskId);
+      assert.strictEqual(early.result.structuredContent.status, "running");
+    });
+    check("11 task_status chờ và trả câu trả lời", () => {
+      assert.strictEqual(done.result.structuredContent.status, "done");
+      assert.match(text(done), /Năm 1010 \[1\]\./);
+      assert.strictEqual(done.result.structuredContent.result.session_id, "cs1");
+      assert.strictEqual(seen.chats[0].session_id, "cs1");
+      assert.ok(!("background" in seen.chats[0]));
+    });
+    check("11 liệt kê và huỷ tác vụ đã xong", () => {
+      assert.strictEqual(listed.result.structuredContent.tasks.length, 1);
+      assert.strictEqual(cancelled.result.structuredContent.status, "already_finished");
+    });
+
+    const home = path.join(tmp, "home");
+    const homeEnv = { USERPROFILE: home, HOME: home, APPDATA: path.join(home, "AppData", "Roaming") };
+    const cursorFile = path.join(home, ".cursor", "mcp.json");
+    fs.mkdirSync(path.dirname(cursorFile), { recursive: true });
+    fs.writeFileSync(cursorFile, JSON.stringify({ mcpServers: { khac: { command: "x" }, researchbook: { command: "cu", env: { RESEARCHBOOK_MCP_READONLY: "1" } } } }));
+    const i1 = runCli(["mcp", "install", "cursor"], homeEnv);
+    const i2 = runCli(["mcp", "install", "cursor"], homeEnv);
+    check("12 mcp install giữ máy chủ khác và biến env cũ, có bản sao lưu", () => {
+      assert.strictEqual(i1.status, 0, i1.stderr);
+      const cfg = JSON.parse(fs.readFileSync(cursorFile, "utf8"));
+      assert.deepStrictEqual(cfg.mcpServers.khac, { command: "x" });
+      assert.strictEqual(cfg.mcpServers.researchbook.command, process.execPath);
+      assert.deepStrictEqual(cfg.mcpServers.researchbook.env, { RESEARCHBOOK_MCP_READONLY: "1" });
+      assert.ok(fs.existsSync(`${cursorFile}.researchbook.bak`));
+      assert.match(i2.stdout, /đã có sẵn/);
+    });
+    const codexFile = path.join(home, ".codex", "config.toml");
+    fs.mkdirSync(path.dirname(codexFile), { recursive: true });
+    fs.writeFileSync(codexFile, 'model = "x"\n\n[mcp_servers.researchbook]\ncommand = "cu"\n\n[mcp_servers.researchbook.env]\nA = "1"\n\n[mcp_servers.khac]\ncommand = "y"\n');
+    const i3 = runCli(["mcp", "install", "codex"], homeEnv);
+    check("12 mcp install codex thay đúng bảng researchbook", () => {
+      assert.strictEqual(i3.status, 0, i3.stderr);
+      const toml = fs.readFileSync(codexFile, "utf8");
+      assert.ok(toml.includes(`command = ${JSON.stringify(process.execPath)}`));
+      assert.ok(!toml.includes('command = "cu"'));
+      assert.ok(toml.includes('[mcp_servers.researchbook.env]\nA = "1"'));
+      assert.ok(toml.includes('[mcp_servers.khac]\ncommand = "y"'));
+      assert.ok(toml.startsWith('model = "x"'));
+    });
+    const badFile = path.join(home, ".gemini", "settings.json");
+    fs.mkdirSync(path.dirname(badFile), { recursive: true });
+    fs.writeFileSync(badFile, '{ // chú thích\n "a": 1 }');
+    const i4 = runCli(["mcp", "install", "gemini"], homeEnv);
+    check("12 mcp install không ghi đè tệp JSON có chú thích", () => {
+      assert.strictEqual(i4.status, 1);
+      assert.strictEqual(fs.readFileSync(badFile, "utf8"), '{ // chú thích\n "a": 1 }');
     });
     console.log(`\n${passed} kiểm tra đạt.`);
   } finally {

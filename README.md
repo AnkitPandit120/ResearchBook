@@ -134,11 +134,12 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 
 ResearchBook ships a local **MCP** (Model Context Protocol) server. Claude Code, Claude Desktop, OpenAI Codex, Google Antigravity, Cursor, VS Code and Gemini CLI can list your notebooks, search passages with page numbers, read sources, add files, save notes and run Studio. If ResearchBook is not open, it starts in the background.
 
-**Fastest setup** - print a ready-to-paste config with the right paths for your computer:
+**Fastest setup** - let `rsbook` add itself to your app's MCP config (other servers are kept, a `.researchbook.bak` backup is made), or print a ready-to-paste config:
 
 ```bash
-rsbook mcp config            # all apps
-rsbook mcp config codex      # just one: claude-code, claude-desktop, codex, antigravity, cursor, vscode, gemini
+rsbook mcp install claude-desktop   # or: claude-code, codex, antigravity, cursor, vscode, gemini
+rsbook mcp config                   # print the config for every app
+rsbook mcp config codex             # just one
 ```
 
 Manual config (`mcpServers`):
@@ -156,18 +157,23 @@ On Windows use `"command": "cmd", "args": ["/c", "rsbook", "mcp"]`. For Codex (`
 | Tool | What it does | Cost |
 |---|---|---|
 | `search_notebook` | Find passages in one notebook or **all notebooks**, fully on your computer | Free |
-| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models` | Browse notebooks, read sources page by page, read notes | Free |
-| `add_file_source`, `add_url_source`, `add_text_source` | Add local files, web pages or text; waits until they are indexed | Free* |
-| `create_notebook`, `create_note` | Create notebooks, save Markdown notes | Free |
-| `ask_notebook` | ResearchBook's own AI answers with citations | **Paid** |
-| `create_studio_note` | Studio summaries, FAQs, outlines, timelines, quizzes, mind maps, flashcards | **Paid** |
+| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models`, `list_templates`, `list_chat_sessions`, `read_chat`, `server_info` | Browse notebooks, read sources page by page, read notes and past conversations | Free |
+| `add_file_source`, `add_url_source`, `add_text_source`, `wait_sources` | Add local files, web pages or text and wait until they are indexed (flags scans with no readable text) | Free* |
+| `create_notebook`, `create_note`, `update_notebook`, `update_source`, `update_note` | Create and rename notebooks, turn sources on/off, write and edit Markdown notes | Free |
+| `delete_notebook`, `delete_source`, `delete_note` | Delete, only after a preview and a second call with the id and `confirm=true` | Free |
+| `ask_notebook` | ResearchBook's own AI answers with citations; continue a conversation or start a new one | **Paid** |
+| `ask_all_notebooks` | One cited answer from every notebook at once | **Paid** |
+| `create_studio_note` | Studio summaries, FAQs, outlines, timelines, quizzes, mind maps, flashcards or your own prompt templates, on all or selected sources | **Paid** |
+| `task_status`, `cancel_task` | Follow or stop work started with `background=true` | Free |
 
-\* Scanned PDFs and images use your AI key for OCR. Paid tools respect your spend limits and stop when the assistant cancels.
+\* Scanned PDFs and images use your AI key for OCR. Paid tools respect your spend limits and stop when the assistant cancels. Long answers and Studio runs can use `background=true` so the assistant does not time out.
+
+Notebooks can be named by id or title, with or without accents (`lich su` finds `Lịch sử`). Errors come with a code such as `NOT_FOUND`, `LOCKED` or `BUDGET` and say whether retrying can help.
 
 **Prompts**: `research_question`, `summarize_notebook`, `literature_review` (in Claude Code: `/mcp__researchbook__research_question`).
 
 - Password-protected notebooks are never available over MCP.
-- Read-only mode (hides tools that add, write or cost money): set `RESEARCHBOOK_MCP_READONLY=1` in the server's `env`.
+- Read-only mode (hides tools that add, edit, delete or cost money): set `RESEARCHBOOK_MCP_READONLY=1` in the server's `env`.
 - `add_file_source` only reads from Documents, Downloads, Desktop and OneDrive (never hidden folders such as `.ssh`), up to 10 files of 50 MB. Allow other folders with `RESEARCHBOOK_MCP_FILE_DIRS` (separated by `;` on Windows, `:` elsewhere).
 
 ---
@@ -200,6 +206,7 @@ Open `http://127.0.0.1:8000`. Everything (notebooks, notes, API keys, backups, o
 | `rsbook update` | Update to the latest version (or click **Install update** in the app) |
 | `rsbook lang en` | Terminal language: `en`, `vi`, `fr`, `zh`, `es`, `de` |
 | `rsbook mcp config` | Ready-to-paste MCP config for AI assistants |
+| `rsbook mcp install cursor` | Add ResearchBook to an AI app's MCP config for you |
 | `rsbook report` | Create a bug report file (no documents, no API keys) |
 | `rsbook uninstall` | Delete ResearchBook's data and uninstall (asks for confirmation) |
 | `rsbook --port 8080` | Use another port |

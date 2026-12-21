@@ -134,11 +134,12 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 
 ResearchBook 内置一个本地 **MCP**（Model Context Protocol）服务器。Claude Code、Claude Desktop、OpenAI Codex、Google Antigravity、Cursor、VS Code 和 Gemini CLI 可以列出你的笔记本、搜索带页码的段落、阅读资料、添加文件、保存笔记并运行 Studio。如果 ResearchBook 没有打开，它会在后台自动启动。
 
-**最快的配置方式** - 打印一份可直接粘贴的配置，路径已按你的电脑填好：
+**最快的配置方式** - 让 `rsbook` 自动把自己加入应用的 MCP 配置（保留其他服务器，并生成备份 `.researchbook.bak`），或打印一份可直接粘贴的配置：
 
 ```bash
-rsbook mcp config            # all apps
-rsbook mcp config codex      # just one: claude-code, claude-desktop, codex, antigravity, cursor, vscode, gemini
+rsbook mcp install claude-desktop   # 或: claude-code, codex, antigravity, cursor, vscode, gemini
+rsbook mcp config                   # 打印所有应用的配置
+rsbook mcp config codex             # 只打印一个应用
 ```
 
 手动配置（`mcpServers`）：
@@ -156,18 +157,23 @@ rsbook mcp config codex      # just one: claude-code, claude-desktop, codex, ant
 | 工具 | 作用 | 费用 |
 |---|---|---|
 | `search_notebook` | 在一个笔记本或**所有笔记本**中查找段落，完全在你的电脑上运行 | 免费 |
-| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models` | 浏览笔记本、逐页阅读资料、阅读笔记 | 免费 |
-| `add_file_source`, `add_url_source`, `add_text_source` | 添加本地文件、网页或文本；等待索引完成 | 免费* |
-| `create_notebook`, `create_note` | 创建笔记本，保存 Markdown 笔记 | 免费 |
-| `ask_notebook` | 由 ResearchBook 自带的 AI 给出带引用的回答 | **付费** |
-| `create_studio_note` | Studio 摘要、常见问题、大纲、时间线、测验、思维导图、抽认卡 | **付费** |
+| `list_notebooks`, `list_sources`, `read_source`, `get_chunk`, `list_notes`, `read_note`, `list_models`, `list_templates`, `list_chat_sessions`, `read_chat`, `server_info` | 浏览笔记本、逐页阅读资料、阅读笔记和以往的对话 | 免费 |
+| `add_file_source`, `add_url_source`, `add_text_source`, `wait_sources` | 添加本地文件、网页或文本并等待索引完成（会标出读不出文字的扫描件） | 免费* |
+| `create_notebook`, `create_note`, `update_notebook`, `update_source`, `update_note` | 创建和重命名笔记本，启用或停用资料，撰写和修改 Markdown 笔记 | 免费 |
+| `delete_notebook`, `delete_source`, `delete_note` | 删除，须先预览，再用 id 和 `confirm=true` 第二次调用 | 免费 |
+| `ask_notebook` | 由 ResearchBook 自带的 AI 给出带引用的回答；可继续旧对话或开始新对话 | **付费** |
+| `ask_all_notebooks` | 一次性从所有笔记本得出一个带引用的回答 | **付费** |
+| `create_studio_note` | Studio 摘要、常见问题、大纲、时间线、测验、思维导图、抽认卡，或你自己的提示词模板，可用于全部或选定的资料 | **付费** |
+| `task_status`, `cancel_task` | 跟踪或停止以 `background=true` 启动的任务 | 免费 |
 
-\* 扫描版 PDF 和图片会使用你的 AI 密钥进行 OCR。付费工具遵守你的花费上限，并会在助手取消时停止。
+\* 扫描版 PDF 和图片会使用你的 AI 密钥进行 OCR。付费工具遵守你的花费上限，并会在助手取消时停止。较长的回答和 Studio 可使用 `background=true`，避免助手等待超时。
+
+笔记本可用 id 或标题指定，带不带变音符号都可以（`lich su` 能找到 `Lịch sử`）。错误会附带 `NOT_FOUND`、`LOCKED`、`BUDGET` 等代码，并说明重试是否有用。
 
 **提示词**：`research_question`、`summarize_notebook`、`literature_review`（在 Claude Code 中：`/mcp__researchbook__research_question`）。
 
 - 受密码保护的笔记本永远不会通过 MCP 提供。
-- 只读模式（隐藏会添加、写入或产生费用的工具）：在服务器的 `env` 中设置 `RESEARCHBOOK_MCP_READONLY=1`。
+- 只读模式（隐藏会添加、修改、删除或产生费用的工具）：在服务器的 `env` 中设置 `RESEARCHBOOK_MCP_READONLY=1`。
 - `add_file_source` 只读取“文档”、“下载”、“桌面”和 OneDrive 中的文件（绝不读取 `.ssh` 等隐藏文件夹），最多 10 个文件，每个不超过 50 MB。如需允许其他文件夹，请设置 `RESEARCHBOOK_MCP_FILE_DIRS`（Windows 上用 `;` 分隔，其他系统用 `:`）。
 
 ---
@@ -200,6 +206,7 @@ docker run -d --name researchbook --restart unless-stopped \
 | `rsbook update` | 更新到最新版本（或在应用中点击 **安装更新**） |
 | `rsbook lang en` | 终端语言：`en`、`vi`、`fr`、`zh`、`es`、`de` |
 | `rsbook mcp config` | 为 AI 助手生成可直接粘贴的 MCP 配置 |
+| `rsbook mcp install cursor` | 自动把 ResearchBook 加入某个 AI 应用的 MCP 配置 |
 | `rsbook report` | 生成错误报告文件（不含文档，不含 API 密钥） |
 | `rsbook uninstall` | 删除 ResearchBook 的数据并卸载（会先请求确认） |
 | `rsbook --port 8080` | 使用其他端口 |
