@@ -464,6 +464,7 @@
  "Không còn thông báo nào.": "No quedan notificaciones.",
  "Không có": "Nada",
  "Không có dữ liệu.": "Sin datos.",
+ "Không có ghi chú nào khớp “{query}”.": "Ninguna nota coincide con «{query}».",
  "Không có model mới nào được nhập": "No se importó ningún modelo nuevo",
  "Không có model nào.": "No hay modelos.",
  "Không có nguồn nào khớp “{query}”.": "Ninguna fuente coincide con “{query}”.",
@@ -911,6 +912,8 @@
  "Tìm": "Buscar",
  "Tìm emoji": "Buscar emoji",
  "Tìm emoji: sách, mèo, tim, cat…": "Busca en inglés: book, cat, heart…",
+ "Tìm ghi chú": "Buscar notas",
+ "Tìm ghi chú…": "Buscar notas…",
  "Tìm nguồn": "Buscar fuentes",
  "Tìm nguồn…": "Buscar fuentes…",
  "Tìm notebook": "Buscar cuadernos",
@@ -1263,6 +1266,10 @@
  "Đang dùng · đã đọc xong": "En uso · lectura completa",
  "Đang gỡ": "Desinstalando",
  "Đang gửi…": "Enviando…",
+ "Đang hiện {shown}/{n} ghi chú": {
+  "one": "Mostrando {shown}/{n} nota",
+  "other": "Mostrando {shown}/{n} notas"
+ },
  "Đang hỏi nhà cung cấp…": "Consultando al proveedor…",
  "Đang khoá": "Bloqueado",
  "Đang kiểm tra…": "Comprobando…",

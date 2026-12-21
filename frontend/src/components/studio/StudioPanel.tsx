@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -21,6 +21,8 @@ import {
   Plus,
   Presentation,
   RotateCcw,
+  Search,
+  SearchX,
   Sparkles,
   Square,
   Trash2,
@@ -49,6 +51,7 @@ import { FlashcardsView } from "./Flashcards";
 import { PresentationView } from "./PresentationView";
 import { StudioTaskDialog, type StudioDialogKind } from "./StudioTaskDialog";
 import { TemplatesDialog } from "./TemplatesDialog";
+import { indexNotes, searchNotes } from "./noteSearch";
 import { useStudioRun, type StudioRun } from "./useStudioRun";
 
 /**
@@ -185,6 +188,7 @@ export default function StudioPanel({
   const [openId, setOpenId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<StudioDialogKind | "audio" | "templates" | null>(null);
   const [templateSource, setTemplateSource] = useState<{ id: string; title: string } | null>(null);
+  const [queryByNotebook, setQueryByNotebook] = useState<{ notebookId: string; query: string }>({ notebookId, query: "" });
   const sources = useSources(notebookId);
   const processing = !!sources.data?.some((s) => s.status === "pending" || s.status === "processing");
   const auto = useQuery({
@@ -213,6 +217,12 @@ export default function StudioPanel({
 
   const refresh = () => qc.invalidateQueries({ queryKey: keys.notes(notebookId) });
   const opened = notes.data?.find((n) => n.id === openId);
+  const query = queryByNotebook.notebookId === notebookId ? queryByNotebook.query : "";
+  const setQuery = (value: string) => setQueryByNotebook({ notebookId, query: value });
+  const noteIndex = useMemo(() => indexNotes(notes.data ?? []), [notes.data]);
+  const shownNotes = useMemo(() => searchNotes(noteIndex, query), [noteIndex, query]);
+  const trimmedQuery = query.trim();
+  const filtering = shownNotes.length !== noteIndex.length;
 
   // Mức suy luận do Studio tự chọn theo tác vụ (Thấp / Vừa / Cao) nên chỉ gửi model.
   const runTask = (key: StudioTaskKey, label: string, modelId?: string, options: StudioOptions = {}) => {
@@ -390,6 +400,7 @@ export default function StudioPanel({
                 try {
                   const n = await api.createNote(notebookId, { title: t("Ghi chú mới"), content: "" });
                   await refresh();
+                  setQuery("");
                   setOpenId(n.id);
                 } catch (e) {
                   toast((e as Error).message, "error");
@@ -399,6 +410,34 @@ export default function StudioPanel({
               <Plus className="size-3.5 text-accent-text" /> {t("Thêm ghi chú")}
             </Button>
           </div>
+          {(!!notes.data?.length || !!query) && (
+            <label className="relative mb-2 block">
+              <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-3" aria-hidden />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && (setQuery(""), e.currentTarget.blur())}
+                placeholder={t("Tìm ghi chú…")}
+                aria-label={t("Tìm ghi chú")}
+                className="h-7 w-full rounded-lg border border-line bg-surface pl-7 pr-6 text-xs text-fg outline-none transition placeholder:text-fg-3 focus:border-accent"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label={t("Xoá tìm kiếm")}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-fg-3 hover:text-fg"
+                >
+                  <X className="size-3" />
+                </button>
+              )}
+            </label>
+          )}
+          {filtering && shownNotes.length > 0 && (
+            <p className="mb-1.5 px-0.5 text-[10.5px] text-fg-3" role="status">
+              {t("Đang hiện {shown}/{n} ghi chú", { shown: shownNotes.length, n: noteIndex.length })}
+            </p>
+          )}
           {notes.isPending ? (
             <div className="flex justify-center py-6 text-fg-3" role="status" aria-label={t("Đang tải ghi chú")}>
               <Loader2 className="size-4 animate-spin text-accent-text" />
@@ -409,9 +448,19 @@ export default function StudioPanel({
             <p className="rounded-xl border border-dashed border-line bg-subtle/25 px-3.5 py-7 text-center text-xs leading-relaxed text-fg-3">
               {t('Chưa có ghi chú. Bấm một tác vụ ở trên, "Lưu vào ghi chú" dưới câu trả lời, hoặc tự viết ghi chú.')}
             </p>
+          ) : shownNotes.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line bg-subtle/25 px-3.5 py-6 text-center" role="status">
+              <SearchX className="size-5 text-fg-3/70" aria-hidden />
+              <p className="text-xs leading-relaxed text-fg-3">
+                {t("Không có ghi chú nào khớp “{query}”.", { query: trimmedQuery })}
+              </p>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setQuery("")}>
+                {t("Xoá tìm kiếm")}
+              </Button>
+            </div>
           ) : (
             <ul className="space-y-1.5">
-              {notes.data.map((n) => (
+              {shownNotes.map((n) => (
                 <li key={n.id}>
                   <button
                     type="button"

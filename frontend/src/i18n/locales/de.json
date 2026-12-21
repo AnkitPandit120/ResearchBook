@@ -461,6 +461,7 @@
  "Không còn thông báo nào.": "Keine Benachrichtigungen mehr.",
  "Không có": "Keine",
  "Không có dữ liệu.": "Keine Daten.",
+ "Không có ghi chú nào khớp “{query}”.": "Keine Notizen passen zu „{query}“.",
  "Không có model mới nào được nhập": "Keine neuen Modelle importiert",
  "Không có model nào.": "Keine Modelle.",
  "Không có nguồn nào khớp “{query}”.": "Keine Quellen passen zu „{query}“.",
@@ -908,6 +909,8 @@
  "Tìm": "Suchen",
  "Tìm emoji": "Emoji suchen",
  "Tìm emoji: sách, mèo, tim, cat…": "Auf Englisch suchen: book, cat, heart…",
+ "Tìm ghi chú": "Notizen durchsuchen",
+ "Tìm ghi chú…": "Notizen durchsuchen…",
  "Tìm nguồn": "Quellen durchsuchen",
  "Tìm nguồn…": "Quellen durchsuchen…",
  "Tìm notebook": "Notebooks durchsuchen",
@@ -1257,6 +1260,10 @@
  "Đang dùng · đã đọc xong": "In Nutzung · vollständig gelesen",
  "Đang gỡ": "Wird entfernt",
  "Đang gửi…": "Wird gesendet…",
+ "Đang hiện {shown}/{n} ghi chú": {
+  "one": "{shown}/{n} Notiz angezeigt",
+  "other": "{shown}/{n} Notizen angezeigt"
+ },
  "Đang hỏi nhà cung cấp…": "Anbieter wird abgefragt…",
  "Đang khoá": "Gesperrt",
  "Đang kiểm tra…": "Wird geprüft…",
