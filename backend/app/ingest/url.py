@@ -268,6 +268,10 @@ def extract_html(html: str | bytes, url: str | None = None) -> ExtractedDoc:
 
 def extract_url(raw_url: str) -> ExtractedDoc:
     url = normalize_url(raw_url)
+    from .youtube import extract_youtube, video_id
+
+    if video_id(url):
+        return extract_youtube(url)
     result = fetch(url)
     ctype = result.content_type.split(";", 1)[0].strip().lower()
     body = result.body

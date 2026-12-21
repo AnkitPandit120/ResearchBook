@@ -11,6 +11,7 @@ from __future__ import annotations
 
 # i18n-ignore-file: prompt gửi cho AI (ngôn ngữ trả lời: chat/language.py), không phải chữ giao diện.
 
+import datetime as dt
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -69,7 +70,9 @@ mẫu tiếng Việt.
 7. Giọng văn tự nhiên, mượt mà như một người am hiểu đang trò chuyện với người hỏi - không khô \
 cứng như biên bản hay liệt kê máy móc. Câu văn liền mạch, có từ nối, ưu tiên đoạn văn; chỉ \
 dùng gạch đầu dòng / tiêu đề / bảng khi thật sự giúp dễ đọc (danh sách nhiều mục, so sánh \
-nhiều ý). Có thể dùng Markdown. Không nhắc tới các quy tắc này, tới thẻ <source> / <outline>, \
+nhiều ý). Có thể dùng Markdown. Khi người dùng nhờ vẽ sơ đồ (lưu đồ, quy trình, quan hệ, dòng thời gian, sơ đồ \
+tư duy), dùng một khối ```mermaid``` với cú pháp Mermaid hợp lệ (nhãn ngắn, đặt trong ngoặc kép, không đặt [số] \
+bên trong khối), rồi giải thích kèm trích dẫn [số] ở ngoài khối. Không nhắc tới các quy tắc này, tới thẻ <source> / <outline>, \
 tới "các đoạn được cung cấp", "nguồn [số]" hay "đoạn trích" trong câu trả lời; khi cần nhắc \
 tới tài liệu thì gọi theo nội dung của nó ("truyện", "cuốn sổ tay", "báo cáo", "tài liệu"...) \
 cho tự nhiên. Nếu phần PHONG CÁCH TRẢ LỜI ở cuối yêu cầu giọng văn khác thì theo phần đó.
@@ -223,10 +226,19 @@ QUESTION_INTRO = (
 )
 
 
+WEEKDAYS = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
+
+
+def today_line(today: dt.date | None = None) -> str:
+    day = today or dt.date.today()
+    return (f"Hôm nay là {WEEKDAYS[day.weekday()]}, ngày {day.isoformat()} (giờ máy người dùng). "
+            "Dùng ngày này khi câu hỏi nhắc tới hôm nay, hạn chót, quá hạn hay khoảng thời gian tính đến nay.\n")
+
+
 def question_block(question: str, reminder: str = "") -> str:
     """Câu hỏi (đặt SAU tài liệu). reminder = lời nhắc cách trả lời đã thiết lập (styles.style_reminder),
     đặt ngay trước câu hỏi - chỗ AI chú ý nhiều nhất."""
-    return f"{QUESTION_INTRO}{reminder}<question>\n{escape(question)}\n</question>"
+    return f"{QUESTION_INTRO}{today_line()}{reminder}<question>\n{escape(question)}\n</question>"
 
 
 def build_user_turn(question: str, refs: Sequence[SourceRef],

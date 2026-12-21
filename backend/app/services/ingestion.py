@@ -28,7 +28,7 @@ from .vi_text import chunk_search_text
 
 log = logging.getLogger(__name__)
 
-FILE_SOURCE_TYPES = {"pdf", "docx", "txt", "md", "pptx", "xlsx", "image"}
+FILE_SOURCE_TYPES = {"pdf", "docx", "txt", "md", "pptx", "xlsx", "image", "audio", "video"}
 
 _executor: ThreadPoolExecutor | None = None
 _active: set[str] = set()  # nguồn đang xếp hàng hoặc đang xử lý
@@ -132,6 +132,13 @@ def _extract(row, conn) -> ExtractedDoc:
             mime = IMAGE_MIME.get(path.suffix.lower(), "image/png")
             return run_ocr_sync(path.read_bytes(), mime, notebook_id=row["notebook_id"],
                                 filename=row["original_name"] or path.name)
+        if source_type in ("audio", "video"):
+            from ..ingest import MEDIA_MIME
+            from ..ingest.media import run_transcribe_sync
+
+            mime = MEDIA_MIME.get(path.suffix.lower(), "audio/mpeg" if source_type == "audio" else "video/mp4")
+            return run_transcribe_sync(path, mime, notebook_id=row["notebook_id"],
+                                       filename=row["original_name"] or path.name)
         try:
             return extract_file(path, source_type)
         except NeedsOCR as exc:
@@ -289,6 +296,12 @@ def _process(conn, source_id: str) -> None:
     from ..retrieval.embedding import embed_in_background
 
     embed_in_background(row["notebook_id"])
+    from ..studio.auto import schedule
+
+    try:
+        schedule(row["notebook_id"], source_id)
+    except Exception:  # noqa: BLE001
+        log.exception("Không xếp được lượt tự chạy mẫu prompt cho nguồn %s", source_id)
 
 
 def _fail(conn, row, message: str) -> None:

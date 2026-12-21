@@ -98,7 +98,7 @@ export function IndexBadge({ notebookId }: { notebookId: string }) {
 
 /** Chữ hiển thị theo góc nhìn người dùng: AI đã "đọc hiểu" nguồn tới đâu, không nói thuật ngữ kỹ thuật. */
 function indexText(st: IndexStatus): { text: string; hint: string } | null {
-  const local = st.provider === "local";
+  const local = st.provider === "local" || st.provider === "onnx";
   switch (st.phase) {
     case "ready":
       return {
@@ -232,7 +232,9 @@ function EmbeddingMenu({ notebookId, close }: { notebookId: string; close: () =>
                     </span>
                   )}
                 </span>
-                <span className={`block text-[11px] leading-snug tabular-nums ${statusTone(o)}`}>{statusText(o)}</span>
+                <span className={`block text-[11px] leading-snug tabular-nums ${statusTone(o)}`}>
+                  {o.provider === "onnx" && o.hint ? o.hint : statusText(o)}
+                </span>
               </span>
             </button>
           ))}

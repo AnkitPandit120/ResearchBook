@@ -7,7 +7,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, FileText, LockKeyhole, MessageSquare, NotebookPen, Sparkles, Upload } from "lucide-react";
 import { ApiError, api } from "../api/client";
@@ -22,7 +22,7 @@ import { TitleEditor } from "../components/common/TitleEditor";
 import { UnlockScreen } from "../components/notebook/UnlockScreen";
 import { LOCKED_EVENT } from "../lib/unlock";
 import { EV_ADD_SOURCE, EV_FOCUS_CHAT, EV_FOCUS_SOURCE_SEARCH, EV_TOGGLE_PANEL } from "../lib/shortcuts";
-import { uploadSourceFiles } from "../components/sources/AddSourceDialog";
+import { keepNewFiles, uploadSourceFiles } from "../components/sources/AddSourceDialog";
 import SourcesPanel from "../components/sources/SourcesPanel";
 import type { Highlight } from "../components/sources/SourceViewer";
 import StudioPanel from "../components/studio/StudioPanel";
@@ -288,17 +288,20 @@ export default function NotebookPage() {
       if (!e.dataTransfer.types.includes("Files")) return;
       e.preventDefault();
       setFileDrag(false);
-      const files = Array.from(e.dataTransfer.files);
-      if (!files.length || !id) return;
-      toast(
-        files.length === 1
-          ? t("Đang tải lên \"{name}\"…", { name: files[0].name })
-          : t("Đang tải lên {n} tệp…", { n: files.length }),
-      );
-      uploadSourceFiles(qc, id, files).then(
-        (msg) => toast(msg),
-        (err) => toast((err as Error).message, "error"),
-      );
+      const dropped = Array.from(e.dataTransfer.files);
+      if (!dropped.length || !id) return;
+      void keepNewFiles(qc, id, dropped).then((files) => {
+        if (!files.length) return;
+        toast(
+          files.length === 1
+            ? t("Đang tải lên \"{name}\"…", { name: files[0].name })
+            : t("Đang tải lên {n} tệp…", { n: files.length }),
+        );
+        uploadSourceFiles(qc, id, files).then(
+          (msg) => toast(msg),
+          (err) => toast((err as Error).message, "error"),
+        );
+      });
     },
   };
 
@@ -371,6 +374,43 @@ export default function NotebookPage() {
     },
     [toggleSources],
   );
+
+  const [params, setParams] = useSearchParams();
+  const chunkParam = params.get("chunk");
+  const notebookReady = !!notebook.data && !notebook.data.locked;
+  useEffect(() => {
+    if (!chunkParam || !notebookReady) return;
+    const chunkId = Number(chunkParam);
+    setParams(
+      (cur) => {
+        const next = new URLSearchParams(cur);
+        next.delete("chunk");
+        return next;
+      },
+      { replace: true },
+    );
+    if (!Number.isInteger(chunkId) || chunkId <= 0) return;
+    api
+      .getChunk(chunkId)
+      .then((c) => {
+        if (c.notebook_id !== id) return;
+        void onCite({
+          n: 0,
+          chunk_id: c.id,
+          source_id: c.source_id,
+          source_title: "",
+          source_type: "",
+          page: c.page,
+          page_end: c.page_end,
+          page_label: c.page_label ?? null,
+          heading: c.heading,
+          char_start: c.char_start,
+          char_end: c.char_end,
+          quote: "",
+        });
+      })
+      .catch((e) => toast((e as Error).message, "error"));
+  }, [chunkParam, notebookReady, id, onCite, setParams]);
 
   if (notebook.isPending) return <Spinner />;
   if (notebook.isError) {

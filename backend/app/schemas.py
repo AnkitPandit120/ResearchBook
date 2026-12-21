@@ -468,6 +468,46 @@ class RetrievedChunkOut(BaseModel):
     scores: dict[str, float]
 
 
+class GlobalSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(max_length=4000)
+    top_k: int = Field(default=30, ge=1, le=100)
+
+    @field_validator("query")
+    @classmethod
+    def _v_query(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError(tr("Hãy nhập nội dung cần tìm"))
+        return v
+
+
+class GlobalSearchHit(BaseModel):
+    notebook_id: str
+    notebook_title: str
+    notebook_emoji: str | None
+    chunk_id: int
+    source_id: str
+    source_title: str
+    source_type: str
+    source_url: str | None = None
+    page: int | None
+    page_end: int | None
+    page_label: str | None
+    heading: str | None
+    content: str
+    score: float
+
+
+class GlobalSearchResponse(BaseModel):
+    query: str
+    notebooks_searched: int
+    locked_skipped: int
+    retrievers: list[str]
+    results: list[GlobalSearchHit]
+
+
 class RetrieveResponse(BaseModel):
     mode: str
     reason: str
@@ -496,6 +536,23 @@ class ChatRequestBody(BaseModel):
     retrieval_mode: str = Field(default="auto", pattern="^(auto|full|search)$")
     # Gửi lại câu hỏi đã có (nút "Thử lại bằng model khác") thay vì tạo câu hỏi mới.
     retry_of: str | None = Field(default=None, max_length=64)
+    session_id: str | None = Field(default=None, max_length=64)
+
+    @field_validator("question")
+    @classmethod
+    def _v_question(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError(tr("Câu hỏi không được để trống"))
+        return v
+
+
+class AskRequestBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(max_length=4000)
+    model: str | None = Field(default=None, max_length=200)
+    reasoning_level: str | None = Field(default=None, pattern=LEVEL_PATTERN)
 
     @field_validator("question")
     @classmethod
@@ -519,9 +576,39 @@ class MessageOut(BaseModel):
     suggestions: list[str] | None = None  # 3 câu hỏi gợi ý
     note_id: str | None = None           # ghi chú đã lưu từ câu trả lời này (nếu có)
     reply_to: str | None = None
+    session_id: str | None = None
     status: str
     usage: dict | None
     created_at: str
+
+
+class ChatSessionOut(BaseModel):
+    id: str
+    notebook_id: str
+    title: str | None
+    message_count: int
+    created_at: str
+    updated_at: str
+
+
+class ChatSessionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=200)
+
+
+class ChatSessionUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+
+    @field_validator("title")
+    @classmethod
+    def _v_title(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError(tr("Tên cuộc trò chuyện không được để trống"))
+        return v
 
 
 class ModelOut(BaseModel):
@@ -904,6 +991,7 @@ class ContextEstimateRequest(BaseModel):
     question: str = Field(default="", max_length=8000)
     retrieval_mode: str = Field(default="auto", pattern="^(auto|full|search)$")
     exact: bool = False   # đếm chính xác bằng API của hãng (miễn phí) thay vì ước lượng
+    session_id: str | None = Field(default=None, max_length=64)
 
 
 class ContextEstimate(BaseModel):

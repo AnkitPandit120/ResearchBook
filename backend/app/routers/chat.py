@@ -12,7 +12,9 @@ from fastapi.responses import StreamingResponse
 from ..chat import context as context_estimator
 from ..chat.citation_check import refresh_citations
 from ..chat.prompts import SYSTEM_PROMPT
+from ..chat.ask import AskRequest, run_ask
 from ..chat.service import ChatRequest, run_chat
+from ..chat.sessions import create_session, latest_session_id, resolve_session, session_belongs
 from ..chat.language import language_block, language_reminder
 from ..chat.styles import style_block, style_reminder
 from ..config import settings
@@ -28,9 +30,13 @@ from ..retrieval.catalog import PROVIDERS as EMBED_PROVIDERS
 from ..schemas import (
     AISettings,
     AISettingsUpdate,
+    AskRequestBody,
     BudgetUpdate,
     ChatConfig,
     ChatRequestBody,
+    ChatSessionCreate,
+    ChatSessionOut,
+    ChatSessionUpdate,
     ContextEstimate,
     ContextEstimateRequest,
     MessageOut,
@@ -207,9 +213,10 @@ async def context_estimate(
         nb = _ensure_notebook(conn, notebook_id)
         info, provider = _pick_model(registry, body.model, nb["chat_model"])
         extra = _style_extra(nb)
+        session_id = resolve_session(conn, notebook_id, body.session_id)
         result = context_estimator.estimate(
             conn, notebook_id, info, body.question, body.retrieval_mode, registry.picker_models(), extra,
-            nb["chat_length"] or "default")
+            nb["chat_length"] or "default", session_id=session_id)
         want_exact = body.exact or (
             settings.exact_count_min_tokens > 0
             and result["estimated_input_tokens"] >= settings.exact_count_min_tokens
@@ -217,7 +224,7 @@ async def context_estimate(
         if want_exact and provider.can_count_tokens and result["mode"] != "none":
             await context_estimator.refine_with_exact_count(
                 conn, notebook_id, info, provider, body.question, body.retrieval_mode, result,
-                registry.picker_models(), nb["chat_reasoning"], SYSTEM_PROMPT + extra)
+                registry.picker_models(), nb["chat_reasoning"], SYSTEM_PROMPT + extra, session_id=session_id)
         result["budget"] = budget.status(conn).as_dict(info.provider)
         return ContextEstimate(**result)
     finally:
@@ -344,18 +351,20 @@ def chat(
         requested_level = nb["chat_reasoning"]
 
     question = body.question
+    session_id = _chat_session(db, notebook_id, body.session_id)
     if body.retry_of:
         row = db.execute(
-            "SELECT content FROM messages WHERE id = ? AND notebook_id = ? AND role = 'user'",
+            "SELECT content, session_id FROM messages WHERE id = ? AND notebook_id = ? AND role = 'user'",
             (body.retry_of, notebook_id),
         ).fetchone()
         if row is None:
             raise HTTPException(404, tr("Không tìm thấy câu hỏi cần thử lại"))
         question = row["content"]
+        session_id = row["session_id"] or session_id
 
     estimate = context_estimator.estimate(
         db, notebook_id, info, question, body.retrieval_mode, registry.picker_models(), _style_extra(nb),
-        nb["chat_length"] or "default")
+        nb["chat_length"] or "default", session_id=session_id)
     req = ChatRequest(
         notebook_id=notebook_id,
         question=question,
@@ -372,8 +381,42 @@ def chat(
         custom_prompt=nb["chat_custom_prompt"],
         answer_lang=_answer_lang(nb),
         translator=_translator(registry, info, provider),
+        session_id=session_id,
     )
     return StreamingResponse(run_chat(req), media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+@router.post(
+    "/ask",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}, "description": "SSE"}},  # i18n-ignore (OpenAPI)
+)
+def ask_everywhere(
+    body: AskRequestBody,
+    db: sqlite3.Connection = Depends(get_db),
+    registry: ModelRegistry = Depends(get_registry),
+):
+    info, provider = _pick_model(registry, body.model, None)
+    _check_budget(db, info.provider)
+    planner, planner_provider = _translator(registry, info, provider)
+    req = AskRequest(
+        question=body.question,
+        model=info,
+        provider=provider,
+        reasoning_level=info.pick_reasoning(body.reasoning_level),
+        planner=planner,
+        planner_provider=planner_provider,
+        alternatives=registry.picker_models(),
+    )
+    return StreamingResponse(run_ask(req), media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+def _chat_session(db: sqlite3.Connection, notebook_id: str, requested: str | None) -> str:
+    if requested:
+        if not session_belongs(db, notebook_id, requested):
+            raise HTTPException(404, tr("Không tìm thấy cuộc trò chuyện này"))
+        return requested
+    return latest_session_id(db, notebook_id) or create_session(db, notebook_id)
 
 
 def _translator(registry: ModelRegistry, info: ModelInfo, provider):
@@ -445,29 +488,94 @@ def learning_style_guide():
     return {"markdown": learning_guide()}
 
 
+@router.get("/notebooks/{notebook_id}/chat-sessions", response_model=list[ChatSessionOut])
+def list_chat_sessions(notebook_id: str, db: sqlite3.Connection = Depends(get_db)):
+    _ensure_notebook(db, notebook_id)
+    rows = db.execute(
+        "SELECT s.id, s.notebook_id, s.title, s.created_at, s.updated_at,"
+        " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS message_count"
+        " FROM chat_sessions s WHERE s.notebook_id = ? ORDER BY s.updated_at DESC, s.rowid DESC",
+        (notebook_id,),
+    ).fetchall()
+    return [ChatSessionOut(**dict(r)) for r in rows]
+
+
+def _session_out(db: sqlite3.Connection, session_id: str) -> ChatSessionOut:
+    row = db.execute(
+        "SELECT s.id, s.notebook_id, s.title, s.created_at, s.updated_at,"
+        " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS message_count"
+        " FROM chat_sessions s WHERE s.id = ?",
+        (session_id,),
+    ).fetchone()
+    return ChatSessionOut(**dict(row))
+
+
+def _ensure_session(db: sqlite3.Connection, notebook_id: str, session_id: str) -> None:
+    _ensure_notebook(db, notebook_id)
+    if not session_belongs(db, notebook_id, session_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy cuộc trò chuyện này"))
+
+
+@router.post("/notebooks/{notebook_id}/chat-sessions", response_model=ChatSessionOut, status_code=201)
+def create_chat_session(notebook_id: str, body: ChatSessionCreate | None = None,
+                        db: sqlite3.Connection = Depends(get_db)):
+    _ensure_notebook(db, notebook_id)
+    return _session_out(db, create_session(db, notebook_id, body.title if body else None))
+
+
+@router.patch("/notebooks/{notebook_id}/chat-sessions/{session_id}", response_model=ChatSessionOut)
+def rename_chat_session(notebook_id: str, session_id: str, body: ChatSessionUpdate,
+                        db: sqlite3.Connection = Depends(get_db)):
+    _ensure_session(db, notebook_id, session_id)
+    with db:
+        db.execute("UPDATE chat_sessions SET title = ? WHERE id = ?", (body.title, session_id))
+    return _session_out(db, session_id)
+
+
+@router.delete("/notebooks/{notebook_id}/chat-sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_chat_session(notebook_id: str, session_id: str, db: sqlite3.Connection = Depends(get_db)):
+    _ensure_session(db, notebook_id, session_id)
+    with db:
+        db.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
+        db.execute("DELETE FROM chat_sessions WHERE id = ?", (session_id,))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/notebooks/{notebook_id}/messages", response_model=list[MessageOut])
 def list_messages(
     notebook_id: str,
+    session_id: str | None = None,
     db: sqlite3.Connection = Depends(get_db),
     registry: ModelRegistry = Depends(get_registry),
 ):
     _ensure_notebook(db, notebook_id)
+    sid = resolve_session(db, notebook_id, session_id)
+    if sid is None:
+        if session_id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy cuộc trò chuyện này"))
+        return []
     labels = {m.id: tr(m.label) for m in registry.all_models()}
     rows = db.execute(
-        "SELECT m.id, m.notebook_id, m.role, m.content, m.citations, m.model_id, m.reasoning,"
+        "SELECT m.id, m.notebook_id, m.session_id, m.role, m.content, m.citations, m.model_id, m.reasoning,"
         " m.thinking, m.suggestions, m.reply_to, m.status, m.usage, m.created_at,"
         " (SELECT n.id FROM notes n WHERE n.message_id = m.id LIMIT 1) AS note_id"
-        " FROM messages m WHERE m.notebook_id = ? ORDER BY m.created_at, m.rowid",
-        (notebook_id,),
+        " FROM messages m WHERE m.notebook_id = ? AND m.session_id = ? ORDER BY m.created_at, m.rowid",
+        (notebook_id, sid),
     ).fetchall()
     return [_message_out(r, labels, db) for r in rows]
 
 
 @router.delete("/notebooks/{notebook_id}/messages", status_code=status.HTTP_204_NO_CONTENT)
-def clear_messages(notebook_id: str, db: sqlite3.Connection = Depends(get_db)):
+def clear_messages(notebook_id: str, session_id: str | None = None, db: sqlite3.Connection = Depends(get_db)):
     _ensure_notebook(db, notebook_id)
     with db:
-        db.execute("DELETE FROM messages WHERE notebook_id = ?", (notebook_id,))
+        if session_id:
+            if not session_belongs(db, notebook_id, session_id):
+                raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy cuộc trò chuyện này"))
+            db.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
+        else:
+            db.execute("DELETE FROM messages WHERE notebook_id = ?", (notebook_id,))
+            db.execute("DELETE FROM chat_sessions WHERE notebook_id = ?", (notebook_id,))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -486,6 +594,7 @@ def _message_out(row: sqlite3.Row, labels: dict[str, str], db: sqlite3.Connectio
         suggestions=_json(row["suggestions"]),
         note_id=row["note_id"],
         reply_to=row["reply_to"],
+        session_id=row["session_id"],
         status=row["status"],
         usage=_json(row["usage"]),
         created_at=row["created_at"],

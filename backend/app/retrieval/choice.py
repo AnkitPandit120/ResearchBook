@@ -22,13 +22,14 @@ from typing import Any
 
 from ..config import settings
 from ..i18n import tr
-from . import local_embed
-from .catalog import CATALOG, DEFAULT_MODELS, LOCAL, PROVIDERS, EmbedModel, find, provider_label
+from . import local_embed, onnx_models
+from .catalog import CATALOG, DEFAULT_MODELS, LOCAL, ONNX, PROVIDERS, EmbedModel, find, provider_label
 from .embedding import DIM, KEY_ENV, PRICES, Embedder, is_current, split_key
 from .local_embed import LocalEmbedder
+from .onnx_models import OnnxEmbedder
 
 
-AnyEmbedder = Embedder | LocalEmbedder
+AnyEmbedder = Embedder | LocalEmbedder | OnnxEmbedder
 
 
 def parse(spec: str | None) -> tuple[str, str] | None:
@@ -38,6 +39,9 @@ def parse(spec: str | None) -> tuple[str, str] | None:
     if spec == LOCAL:
         return LOCAL, local_embed.MODEL_NAME
     provider, sep, model = spec.partition(":")
+    if provider == ONNX:
+        m = onnx_models.find(model)
+        return (ONNX, model) if m is not None and m.kind == "embed" else None
     if not sep or provider not in KEY_ENV or not model.strip():
         return None
     return provider, model
@@ -99,6 +103,10 @@ def availability(spec: str, env: Mapping[str, str] | None = None,
     if parsed is None:
         return None, tr("Không có bộ đọc hiểu này.")
     provider, model = parsed
+    if provider == ONNX:
+        if not onnx_models.packages_available():
+            return None, tr("Chưa cài thư viện chạy trên máy: cài một bộ đọc hiểu ở Cài đặt → Bộ cài.")
+        return OnnxEmbedder(onnx_models.BY_ID[model]), None
     name = provider_label(provider)
     if provider in (_disabled() if off is None else off):
         return None, tr("{provider} đang được tắt tạm trong Cài đặt.", provider=name)
@@ -153,7 +161,7 @@ def from_vector_key(vkey: str, env: Mapping[str, str] | None = None,
 
 def queryable(emb: AnyEmbedder) -> bool:
     """Nhúng được câu hỏi ngay lúc này (bộ chạy trên máy phải tải model xong)."""
-    return emb.ready() if isinstance(emb, LocalEmbedder) else True
+    return emb.ready() if isinstance(emb, (LocalEmbedder, OnnxEmbedder)) else True
 
 
 @dataclass
@@ -287,7 +295,8 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
         done = min(done, total)
         price = info.price_per_m if info else PRICES.get(model)
         pending = max(0, tokens - done_tokens) if done < total else 0
-        if spec != LOCAL:  # số token hãng sẽ tính thật (tỉ lệ đã học / đo sẵn, services/tokencal.py)
+        free = spec == LOCAL or provider == ONNX
+        if not free:  # số token hãng sẽ tính thật (tỉ lệ đã học / đo sẵn, services/tokencal.py)
             from ..services import tokencal
 
             pending = int(pending * tokencal.factor("embed", provider))
@@ -301,8 +310,8 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
             "available": emb is not None,
             "reason": why,
             # Thiếu key (khác với hãng đang tắt tạm): giao diện gợi ý "thêm key" đúng hãng.
-            "needs_key": spec != LOCAL and not (_env(env).get(KEY_ENV[provider]) or "").strip(),
-            "hint": local_hint if spec == LOCAL else None,
+            "needs_key": not free and not (_env(env).get(KEY_ENV[provider]) or "").strip(),
+            "hint": local_hint if spec == LOCAL else _onnx_hint(model) if provider == ONNX else None,
             "selected": spec == nb.spec,
             "is_default": spec == default,
             "searching": bool(search_key) and vkey == search_key and spec != nb.spec,
@@ -311,9 +320,16 @@ def options(conn: sqlite3.Connection, notebook_id: str, env: Mapping[str, str] |
             "sources_done": sum(1 for sid, n in src_totals.items() if per_source.get(sid, 0) >= n),
             "sources_total": len(src_totals),
             "pending_tokens": pending,
-            "estimated_cost": 0.0 if spec == LOCAL else (round(pending * price / 1e6, 6) if price is not None else None),
+            "estimated_cost": 0.0 if free else (round(pending * price / 1e6, 6) if price is not None else None),
         })
     return out
+
+
+def _onnx_hint(model: str) -> str | None:
+    m = onnx_models.find(model)
+    if m is None or not onnx_models.packages_available() or onnx_models.downloaded(m):
+        return None
+    return onnx_models.unavailable_reason(m)
 
 
 def catalog_choices(env: Mapping[str, str] | None = None) -> list[dict[str, Any]]:

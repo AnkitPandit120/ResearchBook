@@ -49,6 +49,9 @@ class GeminiProvider(HTTPProvider):
         parts: list[dict[str, Any]] = []
         for a in m.attachments:
             # Tài liệu Gemini: đặt tệp TRƯỚC lời nhắc cho kết quả tốt hơn.
+            if a.uri:
+                parts.append({"file_data": {"mime_type": a.mime, "file_uri": a.uri}})
+                continue
             parts.append({"inline_data": {"mime_type": a.mime,
                                           "data": base64.b64encode(a.data).decode("ascii")}})
         # Gemini tự cache theo tiền tố (implicit caching) - không cần đánh dấu.
@@ -72,7 +75,10 @@ class GeminiProvider(HTTPProvider):
     def build_request(self, messages, system, model: ModelInfo, max_output_tokens):
         body = self._body(messages, system)
         body["generationConfig"] = {"maxOutputTokens": max_output_tokens}
-        if any(m.attachments for m in messages):
+        files = [a for m in messages for a in m.attachments]
+        if any(a.mime.startswith("video/") for a in files):
+            body["generationConfig"]["mediaResolution"] = "MEDIA_RESOLUTION_LOW"
+        elif files and not any(a.uri for a in files):
             # OCR: tài liệu Gemini khuyên độ phân giải "medium" cho PDF (cao hơn hiếm khi tốt hơn).
             body["generationConfig"]["mediaResolution"] = "MEDIA_RESOLUTION_MEDIUM"
         url = self._model_url(model, "streamGenerateContent") + "?alt=sse"

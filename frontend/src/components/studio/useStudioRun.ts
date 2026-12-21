@@ -61,6 +61,8 @@ export function useStudioRun(notebookId: string) {
           reasoning_level: reasoning,
           topic: options.topic || null,
           count: options.count ?? null,
+          ...(task === "custom" ? { template_id: options.template_id ?? null } : {}),
+          ...(options.source_ids?.length ? { source_ids: options.source_ids } : {}),
           ...(task === "audio"
             ? {
                 minutes: options.minutes ?? 5,

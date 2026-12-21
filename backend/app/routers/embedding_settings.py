@@ -17,6 +17,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 
 from ..retrieval import local_embed
+from ..retrieval import onnx_models
 from ..retrieval import rerank as rerank_mod
 from ..retrieval.catalog import CATALOG, LOCAL, PROVIDERS, EmbedProvider
 from ..retrieval.choice import ChoiceError, base_url, catalog_choices, default_spec, delete_vectors, parse, storage
@@ -251,6 +252,12 @@ async def set_rerank(body: RerankChoice):
     ranker, why = rerank_mod.availability(spec)
     if ranker is None:
         return RerankResult(ok=False, message=why or tr("Bộ xếp hạng lại này chưa dùng được."),
+                            settings=_settings_out())
+    if ranker.provider == onnx_models.ONNX and not onnx_models.downloaded(onnx_models.BY_ID[ranker.model]):
+        onnx_models.ensure_in_background([ranker.model])
+        ai_config.set_rerank(spec)
+        return RerankResult(ok=True, message=tr("Đã bật xếp hạng lại bằng {name}. Đang tải mô hình về máy; trong lúc "
+                                                "tải, kết quả tìm kiếm giữ thứ tự cũ.", name=tr(ranker.label)),
                             settings=_settings_out())
     try:
         problem = await asyncio.wait_for(asyncio.to_thread(_probe_rerank, ranker), VERIFY_TIMEOUT + 5)

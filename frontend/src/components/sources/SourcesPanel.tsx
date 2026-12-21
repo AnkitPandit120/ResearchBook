@@ -783,7 +783,7 @@ function SourceRow({
         ) : failed ? (
           <AlertCircle className="size-4 shrink-0 text-danger" aria-label={t("Lỗi")} />
         ) : (
-          <SourceIcon type={s.type} />
+          <SourceIcon type={s.type} url={s.url} />
         )}
         <div className="min-w-0 flex-1">
           {editing ? (

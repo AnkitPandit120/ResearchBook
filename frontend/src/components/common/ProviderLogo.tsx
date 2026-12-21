@@ -127,7 +127,7 @@ export function ProviderLogo({ id, label, kind, size = "md", decorative }: Provi
   const frame = custom ? "border border-dashed border-line-strong" : "border border-line";
 
   // Bộ đọc hiểu chạy ngay trên máy (không thuộc hãng nào): biểu tượng máy tính.
-  if (id === "local") {
+  if (id === "local" || id === "onnx") {
     return (
       <span {...a11y} className={`flex shrink-0 items-center justify-center border border-line bg-accent-soft text-accent-text ${sz.box}`}>
         <Laptop className={sz.plug} aria-hidden />

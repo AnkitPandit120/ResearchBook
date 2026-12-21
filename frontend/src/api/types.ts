@@ -155,7 +155,7 @@ export interface SystemAction {
   instance: string;
 }
 
-export type SourceType = "pdf" | "docx" | "txt" | "md" | "text" | "url" | "pptx" | "xlsx" | "image";
+export type SourceType = "pdf" | "docx" | "txt" | "md" | "text" | "url" | "pptx" | "xlsx" | "image" | "audio" | "video";
 export type SourceStatus = "pending" | "processing" | "ready" | "error";
 
 /** Thư mục nguồn trong notebook; một nguồn có thể nằm trong nhiều thư mục. */
@@ -689,6 +689,7 @@ export interface ChatMessage {
   suggestions: string[] | null;
   note_id: string | null;
   reply_to: string | null;
+  session_id?: string | null;
   status: MessageStatus;
   usage: Usage | null;
   created_at: string;
@@ -700,6 +701,16 @@ export interface ChatRequestBody {
   reasoning_level?: ReasoningLevel | null;
   retrieval_mode?: RetrievalMode;
   retry_of?: string | null;
+  session_id?: string | null;
+}
+
+export interface ChatSession {
+  id: string;
+  notebook_id: string;
+  title: string | null;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Alternative {
@@ -714,6 +725,7 @@ export type ChatEvent =
       type: "start";
       message_id: string;
       user_message_id: string;
+      session_id?: string | null;
       model_id: string;
       model_label: string;
       provider: string;
@@ -760,7 +772,8 @@ export type NoteKind =
   | "quiz"
   | "mindmap"
   | "flashcards"
-  | "audio";
+  | "audio"
+  | "custom";
 export type StudioTaskKey =
   | "summary"
   | "faq"
@@ -770,7 +783,67 @@ export type StudioTaskKey =
   | "quiz"
   | "mindmap"
   | "flashcards"
-  | "audio";
+  | "audio"
+  | "custom";
+
+export interface GlobalSearchHit {
+  notebook_id: string;
+  notebook_title: string;
+  notebook_emoji: string | null;
+  chunk_id: number;
+  source_id: string;
+  source_title: string;
+  source_type: string;
+  source_url: string | null;
+  page: number | null;
+  page_end: number | null;
+  page_label: string | null;
+  heading: string | null;
+  content: string;
+  score: number;
+}
+
+export interface GlobalSearchResponse {
+  query: string;
+  notebooks_searched: number;
+  locked_skipped: number;
+  retrievers: string[];
+  results: GlobalSearchHit[];
+}
+
+export interface AskCitation extends Citation {
+  notebook_id: string;
+  notebook_title: string;
+  notebook_emoji: string | null;
+  source_url: string | null;
+}
+
+export type AskEvent =
+  | { type: "start"; model_id: string; reasoning_level: string | null }
+  | { type: "plan"; queries: string[] }
+  | { type: "sources"; notebooks_searched: number; locked_skipped: number; sources: AskCitation[] }
+  | { type: "thinking"; text: string }
+  | { type: "token"; text: string }
+  | { type: "citations"; citations: AskCitation[]; invalid: number[] }
+  | { type: "usage"; input_tokens?: number; output_tokens?: number; cost_usd?: number }
+  | { type: "done"; status: "done" | "no_sources"; finish_reason?: string }
+  | { type: "error"; code: string; message: string; retry_with_other_model: boolean; alternatives: Alternative[] };
+
+export interface PromptTemplate {
+  id: string;
+  name: string;
+  description: string;
+  prompt: string;
+  builtin: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface PromptTemplateInput {
+  name: string;
+  description?: string | null;
+  prompt: string;
+}
 
 /** Tuỳ chọn thêm khi chạy tác vụ Studio: chủ đề / định hướng, số câu / số thẻ, thông số tóm tắt âm thanh. */
 export interface StudioOptions {
@@ -780,6 +853,15 @@ export interface StudioOptions {
   audio_style?: "dialogue" | "narration" | null;
   voices?: Record<string, string> | null;
   tts_model?: string | null;
+  template_id?: string | null;
+  source_ids?: string[] | null;
+}
+
+export interface AutoTemplate {
+  template_id: string | null;
+  template_name: string | null;
+  running: number;
+  last_error: string | null;
 }
 
 /** Ngôn ngữ kết quả Studio (vi / en / fr / zh / es). */

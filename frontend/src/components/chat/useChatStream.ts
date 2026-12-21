@@ -37,13 +37,16 @@ export interface LiveAnswer {
   error: { code: string; message: string; retry: boolean; alternatives: Alternative[] } | null;
 }
 
-export function useChatStream(notebookId: string) {
+export function useChatStream(notebookId: string, onSession?: (sessionId: string) => void) {
   const qc = useQueryClient();
   const [live, setLive] = useState<LiveAnswer | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const onSessionRef = useRef(onSession);
+  onSessionRef.current = onSession;
 
   const refresh = useCallback(async () => {
     await qc.invalidateQueries({ queryKey: keys.messages(notebookId) });
+    await qc.invalidateQueries({ queryKey: keys.chatSessions(notebookId) });
   }, [qc, notebookId]);
 
   const send = useCallback(
@@ -79,6 +82,7 @@ export function useChatStream(notebookId: string) {
         for await (const ev of postSSE(api.chatUrl(notebookId), body, controller.signal)) {
           switch (ev.type) {
             case "start":
+              if (ev.session_id) onSessionRef.current?.(ev.session_id);
               patch({
                 status: "streaming",
                 messageId: ev.message_id,

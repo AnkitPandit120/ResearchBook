@@ -21,9 +21,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..i18n import N_, tr
-from . import local_embed
+from . import local_embed, onnx_models
 
 LOCAL = "local"
+ONNX = onnx_models.ONNX
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,8 @@ PROVIDERS: dict[str, EmbedProvider] = {p.id: p for p in (
 
 CATALOG: tuple[EmbedModel, ...] = (
     EmbedModel(LOCAL, local_embed.MODEL_NAME, local_embed.LABEL, local_embed.DIM, None, local_embed.MAX_TOKENS),
+    *(EmbedModel(ONNX, m.id, m.label, m.dim, None, m.context_tokens, note=m.note)
+      for m in onnx_models.MODELS if m.kind == "embed"),
     EmbedModel("gemini", "gemini-embedding-2", "Gemini Embedding 2", 768, 0.20, 8192,
                note=N_("Đọc tiếng Việt tốt nhất trong các API trả phí (bảng xếp hạng cộng đồng). "
                        "Có gói miễn phí.")),
@@ -123,11 +126,11 @@ def find_model(provider: str, model: str) -> EmbedModel | None:
 
 
 def provider_label(pid: str) -> str:
-    if pid == LOCAL:
+    if pid in (LOCAL, ONNX):
         return tr("Trên máy")
     p = PROVIDERS.get(pid)
     return p.label if p else pid
 
 
-__all__ = ["CATALOG", "DEFAULT_DIM", "DEFAULT_MODELS", "LOCAL", "PROVIDERS", "QUERY_INSTRUCTIONS", "EmbedModel",
+__all__ = ["CATALOG", "DEFAULT_DIM", "DEFAULT_MODELS", "LOCAL", "ONNX", "PROVIDERS", "QUERY_INSTRUCTIONS", "EmbedModel",
            "EmbedProvider", "find", "find_model", "provider_label"]

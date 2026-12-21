@@ -14,6 +14,7 @@ import {
   PinOff,
   Plus,
   Quote,
+  FileSearch,
   Search,
   SearchX,
   SmilePlus,
@@ -40,6 +41,7 @@ import { CreateNotebookDialog } from "../components/notebook/CreateNotebookDialo
 import { PasswordDialog } from "../components/notebook/NotebookSettingsDialogs";
 import { WelcomeWizard } from "../components/onboarding/WelcomeWizard";
 import { useRemoteView } from "../components/remote/RemoteLoginGate";
+import { GlobalSearchDialog } from "../components/search/GlobalSearchDialog";
 import { fmtDate, t } from "../i18n";
 import { nbTitle } from "../lib/notebookTitle";
 
@@ -63,6 +65,7 @@ export default function NotebookListPage() {
   const notebooks = useNotebooks();
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
+  const [deepSearch, setDeepSearch] = useState<string | null>(null);
   const [view, setView] = useState<View>(readView);
   // Hướng dẫn lần đầu: tự hiện khi chưa hãng AI nào dùng được; ?welcome=1 (từ Cài đặt → Giới thiệu) mở lại.
   // Mở từ điện thoại: không có hướng dẫn lần đầu, nút tắt / cập nhật (chỉ làm trên máy tính chạy ResearchBook).
@@ -120,6 +123,17 @@ export default function NotebookListPage() {
 
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {hasNotebooks && <SearchBox value={query} onChange={setQuery} />}
+            {hasNotebooks && (
+              <button
+                type="button"
+                onClick={() => setDeepSearch(query.trim())}
+                title={t("Tìm trong nội dung mọi notebook")}
+                aria-label={t("Tìm trong nội dung mọi notebook")}
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface/80 text-fg-2 transition hover:border-line-strong hover:bg-subtle hover:text-fg"
+              >
+                <FileSearch className="size-4" />
+              </button>
+            )}
             <WhatsNewButton holdAutoOpen={(!remoteView && onboarding.isPending) || wizardOpen} />
             <LanguagePicker />
             <ThemeToggle />
@@ -165,12 +179,19 @@ export default function NotebookListPage() {
         ) : !hasNotebooks ? (
           <EmptyState onCreate={handleCreate} />
         ) : shown.length === 0 ? (
-          <NoResults query={query.trim()} onClear={() => setQuery("")} />
+          <NoResults query={query.trim()} onClear={() => setQuery("")} onDeep={() => setDeepSearch(query.trim())} />
         ) : (
           <>
             {q && (
               <p className="mb-3 text-xs text-fg-3" role="status">
-                {t("Tìm thấy {n} notebook khớp “{query}”", { n: shown.length, query: query.trim() })}
+                {t("Tìm thấy {n} notebook khớp “{query}”", { n: shown.length, query: query.trim() })}{" "}
+                <button
+                  type="button"
+                  onClick={() => setDeepSearch(query.trim())}
+                  className="cursor-pointer font-medium text-accent-text underline-offset-2 hover:underline"
+                >
+                  {t("Tìm “{query}” trong nội dung", { query: query.trim() })}
+                </button>
               </p>
             )}
             {/* Notebook đã ghim đứng đầu thành một nhóm riêng (chỉ ghi tiêu đề nhóm khi có cả hai nhóm). */}
@@ -196,6 +217,7 @@ export default function NotebookListPage() {
         )}
       </main>
       {creating && <CreateNotebookDialog onClose={() => setCreating(false)} />}
+      {deepSearch !== null && <GlobalSearchDialog initialQuery={deepSearch} onClose={() => setDeepSearch(null)} />}
     </div>
   );
 }
@@ -326,16 +348,21 @@ function Feature({ icon: Icon, title, children }: { icon: typeof FileText; title
   );
 }
 
-function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
+function NoResults({ query, onClear, onDeep }: { query: string; onClear: () => void; onDeep: () => void }) {
   return (
     <div className="mx-auto mt-4 flex max-w-md flex-col items-center gap-2.5 py-10 text-center" role="status">
       <span className="flex size-10 items-center justify-center rounded-xl border border-line bg-subtle text-fg-3">
         <SearchX className="size-5" aria-hidden />
       </span>
       <p className="text-sm text-fg-2">{t("Không có notebook nào khớp “{query}”.", { query })}</p>
-      <Button size="sm" variant="ghost" onClick={onClear}>
-        {t("Xoá tìm kiếm")}
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button size="sm" variant="secondary" onClick={onDeep}>
+          <FileSearch className="size-3.5" /> {t("Tìm “{query}” trong nội dung", { query })}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onClear}>
+          {t("Xoá tìm kiếm")}
+        </Button>
+      </div>
     </div>
   );
 }

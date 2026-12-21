@@ -243,6 +243,8 @@ def export_notebook(conn: sqlite3.Connection, notebook_id: str, dest: Path) -> P
         "notebook": {k: v for k, v in dict(nb).items() if k != "password_hash"}, "sources": sources, "source_contents": contents, "chunks": chunks,
         "messages": _rows(conn, "SELECT * FROM messages WHERE notebook_id = ? ORDER BY created_at, rowid",
                           (notebook_id,)),
+        "chat_sessions": _rows(conn, "SELECT id, title, created_at, updated_at FROM chat_sessions"
+                                     " WHERE notebook_id = ? ORDER BY created_at, rowid", (notebook_id,)),
         "notes": _rows(conn, "SELECT * FROM notes WHERE notebook_id = ? ORDER BY created_at", (notebook_id,)),
         # Thư mục nguồn (1.9.2): tên, thứ tự và id các nguồn bên trong (id cũ, ánh xạ lại khi nhập).
         "folders": [{"name": f["name"], "position": f["position"],
@@ -308,7 +310,7 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
     src_map: dict[str, str] = {}
     msg_map: dict[str, str] = {}
     written: list[Path] = []
-    allowed_types = {"pdf", "docx", "txt", "md", "text", "url", "pptx", "xlsx", "image"}
+    allowed_types = {"pdf", "docx", "txt", "md", "text", "url", "pptx", "xlsx", "image", "audio", "video"}
     conn = connect()
     try:
         with conn:
@@ -374,13 +376,32 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
             for m in data.get("messages") or []:
                 mid = new_id()
                 msg_map[str(m.get("id"))] = mid
+            session_map: dict[str, str] = {}
+            for cs in data.get("chat_sessions") or []:
+                if not isinstance(cs, dict):
+                    continue
+                csid = new_id()
+                session_map[str(cs.get("id"))] = csid
+                title = " ".join(str(cs.get("title") or "").split())[:200] or None
+                conn.execute("INSERT INTO chat_sessions (id, notebook_id, title, created_at, updated_at)"
+                             " VALUES (?, ?, ?, ?, ?)",
+                             (csid, new_nb, title, cs.get("created_at") or ts, cs.get("updated_at") or ts))
+            fallback_session: str | None = None
             for m in data.get("messages") or []:
                 if m.get("role") not in ("user", "assistant"):
                     continue
+                msid = session_map.get(str(m.get("session_id")))
+                if msid is None:
+                    if fallback_session is None:
+                        fallback_session = new_id()
+                        conn.execute("INSERT INTO chat_sessions (id, notebook_id, title, created_at, updated_at)"
+                                     " VALUES (?, ?, NULL, ?, ?)", (fallback_session, new_nb, ts, ts))
+                    msid = fallback_session
                 conn.execute(
-                    "INSERT INTO messages (id, notebook_id, role, content, citations, model_id, reasoning, status,"
-                    " usage, created_at, thinking, reply_to, suggestions) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (msg_map[str(m.get("id"))], new_nb, m["role"], str(m.get("content") or ""),
+                    "INSERT INTO messages (id, notebook_id, session_id, role, content, citations, model_id, reasoning,"
+                    " status, usage, created_at, thinking, reply_to, suggestions)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (msg_map[str(m.get("id"))], new_nb, msid, m["role"], str(m.get("content") or ""),
                      _remap_citations(m.get("citations"), src_map, chunk_ids), m.get("model_id"), m.get("reasoning"),
                      m.get("status") if m.get("status") in ("done", "error", "stopped") else "done",
                      m.get("usage"), m.get("created_at") or ts, m.get("thinking"),
@@ -389,7 +410,7 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
             for n in data.get("notes") or []:
                 kind = n.get("kind") if n.get("kind") in (
                     "manual", "chat", "summary", "faq", "outline", "timeline", "briefing", "study_guide",
-                    "quiz", "mindmap", "flashcards", "audio") else "manual"
+                    "quiz", "mindmap", "flashcards", "audio", "custom") else "manual"
                 note_id = new_id()
                 member = f"audio/{n.get('id')}.mp3"
                 if kind == "audio" and member in names:

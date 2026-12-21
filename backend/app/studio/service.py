@@ -50,6 +50,7 @@ from ..providers.base import ChatMessage, LLMProvider, ProviderError, StreamEven
 from ..providers.model_info import ModelInfo
 from ..providers.pricing import usage_cost
 from ..retrieval import RetrievedChunk, resolve_scope
+from ..retrieval.base import Scope
 from ..retrieval.service import _full
 from ..services import budget
 from ..services.chunker import estimate_tokens
@@ -105,6 +106,10 @@ class StudioRequest:
     # mô tả thì AI theo đó).
     lang: str = DEFAULT_LANG
     lang_auto: bool = False
+    template_id: str | None = None
+    source_ids: tuple[str, ...] | None = None
+    source_title: str | None = None
+    extra_meta: dict = field(default_factory=dict)
 
     @property
     def instructions(self) -> str:
@@ -198,10 +203,18 @@ def _notes_turn(notes: Sequence[str], instructions: str) -> str:
     return f"<notes>\n{escaped}\n</notes>\n\n{instructions}"
 
 
-def _load(notebook_id: str) -> tuple[list[RetrievedChunk], int, dict[str, list[str]]]:
+def _load(notebook_id: str, source_ids: Sequence[str] | None = None
+          ) -> tuple[list[RetrievedChunk], int, dict[str, list[str]]]:
     conn = connect()
     try:
-        scope, _ = resolve_scope(conn, notebook_id)
+        if source_ids is None:
+            scope, _ = resolve_scope(conn, notebook_id)
+        else:
+            marks = ",".join("?" for _ in source_ids)
+            rows = conn.execute(
+                f"SELECT id FROM sources WHERE notebook_id = ? AND status = 'ready' AND id IN ({marks})"
+                " ORDER BY created_at, rowid", (notebook_id, *source_ids)).fetchall() if source_ids else []
+            scope = Scope(notebook_id, tuple(r["id"] for r in rows))
         chunks = _full(conn, scope) if scope.source_ids else []
         labels = load_page_labels(conn, scope.source_ids)
         return chunks, len(scope.source_ids), labels
@@ -213,7 +226,11 @@ def _save_note(conn: sqlite3.Connection, req: StudioRequest, content: str, citat
                meta: dict, nid: str | None = None) -> dict:
     nid, ts = nid or new_id(), now_iso()
     # Tiêu đề ghi chú lưu trong DB là NỘI DUNG (theo ngôn ngữ đầu ra, không theo ngôn ngữ giao diện).
-    title = note_title(req.task.key, req.lang, req.count, req.minutes)
+    if req.task.key == "custom":
+        stamp = note_title("custom", req.lang).rsplit(" · ", 1)[-1]
+        title = f"{req.task.title} · {req.source_title or stamp}"[:200]
+    else:
+        title = note_title(req.task.key, req.lang, req.count, req.minutes)
     with conn:
         conn.execute(
             "INSERT INTO notes (id, notebook_id, kind, title, content, citations, meta, created_at, updated_at)"
@@ -235,7 +252,7 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
 
     async def work() -> None:
         try:
-            chunks, source_count, labels = await asyncio.to_thread(_load, req.notebook_id)
+            chunks, source_count, labels = await asyncio.to_thread(_load, req.notebook_id, req.source_ids)
             if not chunks:
                 raise StudioError("no_sources", tr("Chưa có nguồn nào đang bật và đã xử lý xong. "
                                                    "Hãy thêm hoặc bật nguồn trước."))
@@ -270,6 +287,9 @@ async def run_studio(req: StudioRequest) -> AsyncIterator[str]:
                 "lang": out_lang(req.lang),
                 **({"topic": req.topic} if req.topic else {}), **({"count": req.count} if req.count else {}),
                 **({"minutes": req.minutes, "style": req.audio_style} if req.task.key == "audio" else {}),
+                **({"template_id": req.template_id, "template": req.task.title} if req.task.key == "custom" else {}),
+                **({"source_ids": list(req.source_ids)} if req.source_ids is not None else {}),
+                **req.extra_meta,
                 "parts": len(parts), "calls": usage.calls, "usage": usage.data,
                 "source_count": source_count, "elapsed_ms": int((time.monotonic() - started) * 1000),
             }

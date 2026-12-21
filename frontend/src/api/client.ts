@@ -13,7 +13,12 @@ import type {
   ModelTestResult,
   ProviderSettings,
   ChatMessage,
+  ChatSession,
   ChunkDetail,
+  PromptTemplate,
+  AutoTemplate,
+  PromptTemplateInput,
+  GlobalSearchResponse,
   Note,
   Source,
   SourceContent,
@@ -289,17 +294,45 @@ export const api = {
 
   contextEstimate: (
     notebookId: string,
-    body: { model?: string | null; question?: string; retrieval_mode?: RetrievalMode; exact?: boolean },
+    body: {
+      model?: string | null;
+      question?: string;
+      retrieval_mode?: RetrievalMode;
+      exact?: boolean;
+      session_id?: string | null;
+    },
   ) =>
     request<ContextEstimate>(`/notebooks/${encodeURIComponent(notebookId)}/context-estimate`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
-  listMessages: (notebookId: string) =>
-    request<ChatMessage[]>(`/notebooks/${encodeURIComponent(notebookId)}/messages`),
-  clearMessages: (notebookId: string) =>
-    request<void>(`/notebooks/${encodeURIComponent(notebookId)}/messages`, { method: "DELETE" }),
+  listMessages: (notebookId: string, sessionId?: string | null) =>
+    request<ChatMessage[]>(
+      `/notebooks/${encodeURIComponent(notebookId)}/messages${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ""}`,
+    ),
+  clearMessages: (notebookId: string, sessionId?: string | null) =>
+    request<void>(
+      `/notebooks/${encodeURIComponent(notebookId)}/messages${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ""}`,
+      { method: "DELETE" },
+    ),
+  listChatSessions: (notebookId: string) =>
+    request<ChatSession[]>(`/notebooks/${encodeURIComponent(notebookId)}/chat-sessions`),
+  createChatSession: (notebookId: string, title?: string | null) =>
+    request<ChatSession>(`/notebooks/${encodeURIComponent(notebookId)}/chat-sessions`, {
+      method: "POST",
+      body: JSON.stringify(title ? { title } : {}),
+    }),
+  renameChatSession: (notebookId: string, sessionId: string, title: string) =>
+    request<ChatSession>(
+      `/notebooks/${encodeURIComponent(notebookId)}/chat-sessions/${encodeURIComponent(sessionId)}`,
+      { method: "PATCH", body: JSON.stringify({ title }) },
+    ),
+  deleteChatSession: (notebookId: string, sessionId: string) =>
+    request<void>(
+      `/notebooks/${encodeURIComponent(notebookId)}/chat-sessions/${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" },
+    ),
   chatUrl: (notebookId: string) => `/api/notebooks/${encodeURIComponent(notebookId)}/chat`,
 
   // ---- nguồn
@@ -406,6 +439,22 @@ export const api = {
     withUnlock(`/api/notes/${encodeURIComponent(id)}/audio${download ? "?download=true" : ""}`),
   redoNoteAudio: (id: string, body: { tts_model?: string; voices?: Record<string, string> } = {}) =>
     request<Note>(`/notes/${encodeURIComponent(id)}/audio`, { method: "POST", body: JSON.stringify(body) }),
+  searchAll: (query: string, topK = 40) =>
+    request<GlobalSearchResponse>("/search", { method: "POST", body: JSON.stringify({ query, top_k: topK }) }),
+  listPromptTemplates: () => request<PromptTemplate[]>("/prompt-templates"),
+  getAutoTemplate: (notebookId: string) =>
+    request<AutoTemplate>(`/notebooks/${encodeURIComponent(notebookId)}/auto-template`),
+  setAutoTemplate: (notebookId: string, templateId: string | null) =>
+    request<AutoTemplate>(`/notebooks/${encodeURIComponent(notebookId)}/auto-template`, {
+      method: "PUT",
+      body: JSON.stringify({ template_id: templateId }),
+    }),
+  createPromptTemplate: (body: PromptTemplateInput) =>
+    request<PromptTemplate>("/prompt-templates", { method: "POST", body: JSON.stringify(body) }),
+  updatePromptTemplate: (id: string, body: PromptTemplateInput) =>
+    request<PromptTemplate>(`/prompt-templates/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(body) }),
+  deletePromptTemplate: (id: string) =>
+    request<void>(`/prompt-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
   studioUrl: (notebookId: string, task: string) =>
     `/api/notebooks/${encodeURIComponent(notebookId)}/studio/${encodeURIComponent(task)}`,
   noteExportUrl: (id: string) => withUnlock(`/api/notes/${encodeURIComponent(id)}/export.md`),

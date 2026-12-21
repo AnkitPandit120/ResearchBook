@@ -29,6 +29,7 @@ from .routers import whatsnew as whatsnew_router
 from .routers import remote as remote_router
 from .routers import folders as folders_router
 from .routers import storage as storage_router
+from .routers import templates as templates_router
 from .i18n import LangMiddleware, tr
 from .schemas import Health
 from .security import LocalOnlyMiddleware
@@ -65,6 +66,9 @@ async def lifespan(app: FastAPI):
     from .retrieval.embedding import embed_in_background
 
     embed_in_background()
+    from .retrieval import onnx_models
+
+    onnx_models.auto_download()
     # Đã bật "Mở từ điện thoại": mở cổng HTTPS cho điện thoại (services/remote_server.py).
     from .services import remote_server
 
@@ -164,6 +168,7 @@ app.include_router(whatsnew_router.router, prefix="/api")
 app.include_router(remote_router.router, prefix="/api")
 app.include_router(folders_router.router, prefix="/api")
 app.include_router(storage_router.router, prefix="/api")
+app.include_router(templates_router.router, prefix="/api")
 
 
 # ----- Phục vụ frontend đã build (frontend/dist) -----

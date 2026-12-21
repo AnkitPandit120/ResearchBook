@@ -1,9 +1,10 @@
 import { Fragment, memo, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Wand2 } from "lucide-react";
 import { useSourceContent } from "../../api/hooks";
 import type { PageStart } from "../../api/types";
 import { t } from "../../i18n";
 import { IconButton } from "../common/ui";
+import { EV_TEMPLATE_ON_SOURCE, fire } from "../../lib/shortcuts";
 import { SourceIcon } from "./SourceIcon";
 import { parseBlocks, wrapMarks, type Block, type Piece } from "./sourceFormat";
 
@@ -78,7 +79,7 @@ export default function SourceViewer({
         <IconButton label={t("Quay lại danh sách nguồn")} onClick={onBack}>
           <ArrowLeft className="size-4" />
         </IconButton>
-        {src && <SourceIcon type={src.type} />}
+        {src && <SourceIcon type={src.type} url={src.url} />}
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium text-fg">{src?.title ?? "…"}</div>
           <div className="truncate text-[11px] text-fg-3">
@@ -89,6 +90,14 @@ export default function SourceViewer({
                 : ""}
           </div>
         </div>
+        {src && src.status === "ready" && (
+          <IconButton
+            label={t("Chạy mẫu prompt trên nguồn này")}
+            onClick={() => fire(EV_TEMPLATE_ON_SOURCE, { id: src.id, title: src.title })}
+          >
+            <Wand2 className="size-4" />
+          </IconButton>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5 sm:px-5">
         {content.isPending ? (

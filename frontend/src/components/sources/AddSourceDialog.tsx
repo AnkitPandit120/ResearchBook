@@ -3,8 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardPaste, FileUp, Link2, Loader2, Upload } from "lucide-react";
 import { api } from "../../api/client";
 import { keys } from "../../api/hooks";
+import type { Source } from "../../api/types";
 import { t } from "../../i18n";
-import { Button, Dialog, toast } from "../common/ui";
+import { askConfirm, Button, Dialog, toast } from "../common/ui";
+import { findUrlDuplicate, splitDuplicateFiles } from "./duplicates";
 
 type Tab = "file" | "text" | "url";
 
@@ -22,7 +24,34 @@ export async function uploadSourceFiles(
     ? t("Đã thêm \"{title}\"", { title: r.created[0].title })
     : t("Đã thêm {n} nguồn", { n: r.created.length });
 }
-const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp";
+
+export async function keepNewFiles(
+  qc: ReturnType<typeof useQueryClient>,
+  notebookId: string,
+  files: File[],
+): Promise<File[]> {
+  const { fresh, dupes } = splitDuplicateFiles(files, qc.getQueryData<Source[]>(keys.sources(notebookId)));
+  if (!dupes.length) return files;
+  const message =
+    dupes.length === 1
+      ? t("\"{name}\" có vẻ đã có trong notebook này (nguồn \"{title}\"). Vẫn thêm lần nữa?", {
+          name: dupes[0].file.name,
+          title: dupes[0].source.title,
+        })
+      : t("{n} tệp có vẻ đã có trong notebook này: {names}. Vẫn thêm lần nữa?", {
+          n: dupes.length,
+          names: dupes.map((d) => d.file.name).join(", "),
+        });
+  const again = await askConfirm({
+    title: t("Tệp đã có trong notebook"),
+    message,
+    confirmLabel: t("Vẫn thêm"),
+    cancelLabel: fresh.length ? t("Bỏ qua tệp trùng") : t("Huỷ"),
+  });
+  return again ? files : fresh;
+}
+const ACCEPT =
+  ".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp,.mp3,.m4a,.wav,.ogg,.oga,.opus,.flac,.aac,.mp4,.m4v,.mov,.webm,.mpeg,.mpg";
 
 export default function AddSourceDialog({
   notebookId,
@@ -66,9 +95,27 @@ export default function AddSourceDialog({
     }
   };
 
-  const upload = (files: File[]) => {
+  const upload = async (files: File[]) => {
     if (!files.length) return;
-    void run(() => uploadSourceFiles(qc, notebookId, files));
+    const keep = await keepNewFiles(qc, notebookId, files);
+    if (keep.length) void run(() => uploadSourceFiles(qc, notebookId, keep));
+  };
+
+  const addUrl = async () => {
+    const dupe = findUrlDuplicate(url, qc.getQueryData<Source[]>(keys.sources(notebookId)));
+    if (
+      dupe &&
+      !(await askConfirm({
+        title: t("Trang đã có trong notebook"),
+        message: t("Link này đã có trong notebook (nguồn \"{title}\"). Vẫn thêm lần nữa?", { title: dupe.title }),
+        confirmLabel: t("Vẫn thêm"),
+      }))
+    )
+      return;
+    void run(async () => {
+      await api.addUrlSource(notebookId, url);
+      return t("Đang tải trang web…");
+    });
   };
 
   const tabs: { key: Tab; label: string; icon: typeof FileUp }[] = [
@@ -111,7 +158,7 @@ export default function AddSourceDialog({
           onDrop={(e) => {
             e.preventDefault();
             setDragging(false);
-            upload(Array.from(e.dataTransfer.files));
+            void upload(Array.from(e.dataTransfer.files));
           }}
           onClick={() => fileRef.current?.click()}
           className={`flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed px-5 py-10 text-center transition ${
@@ -130,6 +177,9 @@ export default function AddSourceDialog({
           <p className="max-w-sm text-[11px] leading-relaxed text-fg-3">
             {t("PDF scan và ảnh chụp tài liệu được AI đọc chữ (tính phí theo model có \"vision\"; xem chi phí ở trang Chi phí).")}
           </p>
+          <p className="max-w-sm text-[11px] leading-relaxed text-fg-3">
+            {t("Âm thanh (MP3, M4A, WAV…) và video (MP4, MOV, WebM) được Google Gemini chép lời kèm mốc thời gian, tối đa {mb} MB mỗi tệp. Cần API key Gemini, tính phí theo model Gemini rẻ nhất.", { mb: 300 })}
+          </p>
           <input
             ref={fileRef}
             type="file"
@@ -137,7 +187,7 @@ export default function AddSourceDialog({
             accept={ACCEPT}
             className="hidden"
             onChange={(e) => {
-              upload(Array.from(e.target.files ?? []));
+              void upload(Array.from(e.target.files ?? []));
               e.target.value = "";
             }}
           />
@@ -182,21 +232,19 @@ export default function AddSourceDialog({
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(async () => {
-              await api.addUrlSource(notebookId, url);
-              return t("Đang tải trang web…");
-            });
+            void addUrl();
           }}
         >
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://…"
+            placeholder={t("https://… hoặc link YouTube")}
             inputMode="url"
             className="w-full rounded-xl border border-line-strong/75 bg-surface px-3.5 py-2 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent-soft"
           />
           <p className="text-xs leading-relaxed text-fg-3">
             {t("Lấy nội dung chính của trang, bỏ menu và quảng cáo.")}{" "}
+            {t("Link YouTube: lấy phụ đề của video (kèm mốc thời gian), không cần API key.")}{" "}
             {t("Trang cần đăng nhập hoặc chặn công cụ tự động thì hãy sao chép nội dung và dùng \"Dán văn bản\".")}
           </p>
           <div className="flex justify-end">

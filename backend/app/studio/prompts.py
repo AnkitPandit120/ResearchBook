@@ -50,6 +50,7 @@ class Task:
     reasoning: str = "low"
     # Bắt buộc người dùng mô tả chủ đề (sơ đồ tư duy cần biết vẽ về cái gì).
     topic_required: bool = False
+    custom_prompt: str | None = None
 
     @property
     def instructions(self) -> str:
@@ -544,10 +545,38 @@ def task_instructions(task: Task, topic: str | None = None, count: int | None = 
         base = flashcard_instructions(count or FLASH_DEFAULT, lang)
     elif task.key == "audio":
         base = audio_instructions(minutes or 5, style or "dialogue", lang)
+    elif task.custom_prompt:
+        base = custom_instructions(task.custom_prompt)
     else:
         builder = _FIXED.get(task.key)
         base = builder(WORDS[lang]) if builder else ""
     return topic_block(topic) + base + "\n\n" + language_rule(lang, auto)
+
+
+CUSTOM_MAP_PROMPT_CHARS = 600
+
+def custom_instructions(prompt: str) -> str:
+    safe = prompt.strip().replace("</instructions>", "&lt;/instructions&gt;")
+    return (
+        "Làm yêu cầu riêng của người dùng trong thẻ <instructions> dưới đây (đây là mẫu do chính người dùng viết):\n"
+        "<instructions>\n" + safe + "\n</instructions>\n"
+        "- Chỉ dựa vào nội dung các nguồn; mọi ý lấy từ nguồn đều ghi trích dẫn [số] đúng id của thẻ <source>.\n"
+        "- Phần nhận định hoặc hiểu biết không có trong nguồn phải nói rõ là ngoài nguồn.\n"
+        "- Trình bày bằng Markdown (tiêu đề ###, gạch đầu dòng, bảng khi phù hợp). Không viết lời chào hay lời dẫn."
+    )
+
+
+def custom_task(name: str, prompt: str) -> Task:
+    focus = " ".join(prompt.split())
+    if len(focus) > CUSTOM_MAP_PROMPT_CHARS:
+        focus = focus[:CUSTOM_MAP_PROMPT_CHARS].rstrip() + "…"
+    return Task(
+        key="custom",
+        title=name,
+        map_focus=f"mọi chi tiết, số liệu, tên riêng và lập luận cần để làm yêu cầu sau: «{focus}»",
+        reasoning="medium",
+        custom_prompt=prompt,
+    )
 
 def map_prompt(task: Task, part: int, total: int, topic: str | None = None, lang: str | None = None) -> str:
     focus = task.map_focus

@@ -53,6 +53,7 @@ from .citation_check import load_page_labels
 from .citations import map_citations
 from .followups import FollowupSplitter
 from .language import language_block, language_reminder
+from .sessions import latest_session_id, session_title
 from .translate import needs_translation, translate_query
 from ..services import tokencal
 from ..services.chunker import estimate_tokens
@@ -92,6 +93,7 @@ class ChatRequest:
     answer_lang: str = "auto"
     # Model + provider để dịch câu hỏi khi khác ngôn ngữ tài liệu (None = không dịch). Xem chat/translate.py.
     translator: tuple[ModelInfo, LLMProvider] | None = None
+    session_id: str | None = None
 
     @property
     def system_prompt(self) -> str:
@@ -112,7 +114,7 @@ def sse(event: str, data: dict) -> str:
 
 
 def load_history(conn: sqlite3.Connection, notebook_id: str, turns: int,
-                 before_rowid: int | None = None) -> list[ChatMessage]:
+                 before_rowid: int | None = None, session_id: str | None = None) -> list[ChatMessage]:
     """Các lượt hỏi-đáp hoàn chỉnh gần nhất (bỏ lượt lỗi/bị dừng), cũ -> mới.
 
     Chỉ dùng câu hỏi và câu trả lời - KHÔNG gửi kèm phần suy luận (messages.thinking).
@@ -120,8 +122,12 @@ def load_history(conn: sqlite3.Connection, notebook_id: str, turns: int,
     """
     if turns <= 0:
         return []
-    sql = "SELECT rowid, id, role, content, status, reply_to FROM messages WHERE notebook_id = ?"
-    params: list = [notebook_id]
+    session_id = session_id or latest_session_id(conn, notebook_id)
+    if session_id is None:
+        return []
+    sql = ("SELECT rowid, id, role, content, status, reply_to FROM messages"
+           " WHERE notebook_id = ? AND session_id = ?")
+    params: list = [notebook_id, session_id]
     if before_rowid is not None:
         sql += " AND rowid < ?"
         params.append(before_rowid)
@@ -162,16 +168,21 @@ def _insert_messages(conn: sqlite3.Connection, req: ChatRequest) -> tuple[str, s
         else:
             user_id = new_id()
             conn.execute(
-                "INSERT INTO messages (id, notebook_id, role, content, model_id, reasoning, status, created_at)"
-                " VALUES (?, ?, 'user', ?, ?, ?, 'done', ?)",
-                (user_id, req.notebook_id, req.question, req.model.id, req.reasoning_level, ts),
+                "INSERT INTO messages (id, notebook_id, session_id, role, content, model_id, reasoning, status,"
+                " created_at) VALUES (?, ?, ?, 'user', ?, ?, ?, 'done', ?)",
+                (user_id, req.notebook_id, req.session_id, req.question, req.model.id, req.reasoning_level, ts),
             )
         conn.execute(
-            "INSERT INTO messages (id, notebook_id, role, content, model_id, reasoning, status,"
-            " reply_to, created_at) VALUES (?, ?, 'assistant', '', ?, ?, 'streaming', ?, ?)",
-            (assistant_id, req.notebook_id, req.model.id, req.reasoning_level, user_id, ts),
+            "INSERT INTO messages (id, notebook_id, session_id, role, content, model_id, reasoning, status,"
+            " reply_to, created_at) VALUES (?, ?, ?, 'assistant', '', ?, ?, 'streaming', ?, ?)",
+            (assistant_id, req.notebook_id, req.session_id, req.model.id, req.reasoning_level, user_id, ts),
         )
         conn.execute("UPDATE notebooks SET updated_at = ? WHERE id = ?", (ts, req.notebook_id))
+        if req.session_id:
+            conn.execute(
+                "UPDATE chat_sessions SET updated_at = ?, title = COALESCE(title, ?) WHERE id = ?",
+                (ts, session_title(req.question), req.session_id),
+            )
     return user_id, assistant_id
 
 
@@ -227,7 +238,8 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
         if req.retry_of:
             row = conn.execute("SELECT rowid FROM messages WHERE id = ?", (req.retry_of,)).fetchone()
             before = row["rowid"] if row else None
-        history = load_history(conn, req.notebook_id, req.history_turns, before_rowid=before)
+        history = load_history(conn, req.notebook_id, req.history_turns, before_rowid=before,
+                               session_id=req.session_id)
         question_lang = question_language(req.question, history)
         # Câu hỏi tiếp nối ngắn ("tại sao vậy?") tra cứu kèm câu hỏi trước để đúng chủ đề đang nói.
         query = contextual_query(req.question, history)
@@ -247,6 +259,7 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
         yield sse("start", {
             "message_id": message_id,
             "user_message_id": user_id,
+            "session_id": req.session_id,
             "model_id": req.model.id,
             "model_label": req.model.label,
             "provider": req.model.provider,
@@ -318,6 +331,21 @@ async def run_chat(req: ChatRequest) -> AsyncIterator[str]:
             answer.append(tail)
             yield sse("token", {"text": tail})
         content = "".join(answer).rstrip()
+        if not content.strip():
+            message = tr("AI không trả lời gì (câu trả lời trống). Hãy thử lại hoặc chọn model khác.")
+            _finish(conn, message_id, content="", thinking="".join(thinking), status="error", citations=None,
+                    usage=usage, meta={"error": "empty", "error_message": message,
+                                       "finish_reason": finish_reason}, req=req)
+            finished = True
+            yield sse("error", {
+                "code": "empty",
+                "message": message,
+                "message_id": message_id,
+                "user_message_id": user_id,
+                "retry_with_other_model": True,
+                "alternatives": _alternatives(req),
+            })
+            return
         suggestions = splitter.suggestions()
         # Trích dẫn CHỈ lấy từ câu trả lời, không từ phần suy luận hay câu hỏi gợi ý.
         citations, invalid = map_citations(content, refs, page_labels)

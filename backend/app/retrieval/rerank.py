@@ -23,7 +23,8 @@ from dataclasses import dataclass, field
 import httpx
 
 from ..i18n import N_, tr
-from .catalog import PROVIDERS, provider_label
+from . import onnx_models
+from .catalog import ONNX, PROVIDERS, provider_label
 from .embedding import KEY_ENV, EmbeddingError, _raise, breadcrumbs
 
 log = logging.getLogger("researchbook.rerank")
@@ -32,6 +33,7 @@ log = logging.getLogger("researchbook.rerank")
 # đoạn đầu sau khi trộn): đoạn đúng đứng đầu 25% -> 100% (câu trích nguyên văn) và 85% -> 100% (câu hỏi gọi tên
 # chương / mục); trong 10 đoạn đầu, tỉ lệ đoạn đúng chương 0,53 -> 0,86.
 CANDIDATES = 30
+LOCAL_CANDIDATES = 12
 MAX_DOC_CHARS = 6000     # cắt đoạn quá dài (đoạn của app ~700 token nên hiếm khi chạm)
 TIMEOUT = 20             # giây: quá lâu thì bỏ qua rerank, dùng thứ tự cũ
 
@@ -58,6 +60,7 @@ MODELS: tuple[RerankModel, ...] = (  # note: dịch lúc trả về (choices)
     RerankModel("cohere", "rerank-v5.0-pro", "Cohere Rerank 5 Pro", 0.05, N_("Hỗ trợ tiếng Việt.")),
     RerankModel("cohere", "rerank-v5.0-fast", "Cohere Rerank 5 Fast", 0.02, N_("Nhanh và rẻ hơn bản Pro.")),
     RerankModel("jina", "jina-reranker-v3.5", "Jina Reranker v3.5", 0.05, N_("Đa ngôn ngữ.")),
+    *(RerankModel(ONNX, m.id, m.label, 0.0, m.note) for m in onnx_models.MODELS if m.kind == "rerank"),
 )
 
 
@@ -135,6 +138,17 @@ class Reranker:
         tokens = billed.get("input_tokens") or sum(len(d) for d in docs) // 4
         return pairs, int(tokens)
 
+    def _onnx(self, client, query, docs):
+        m = onnx_models.BY_ID[self.model]
+        if not onnx_models.downloaded(m):
+            onnx_models.ensure_in_background([m.id])
+            raise EmbeddingError(onnx_models.unavailable_reason(m) or tr("Chưa tải mô hình về máy."))
+        try:
+            scores, tokens = onnx_models.rerank_scores(m, query, docs)
+        except onnx_models.OnnxError as exc:
+            raise EmbeddingError(tr("Không chạy được bộ xếp hạng lại trên máy.")) from exc
+        return list(enumerate(scores)), tokens
+
     def _jina(self, client, query, docs):
         data = self._post(client, f"{self.base_url}/rerank",
                           {"model": self.model, "query": query, "documents": list(docs), "top_n": len(docs),
@@ -164,6 +178,10 @@ def availability(spec: str, env: Mapping[str, str] | None = None,
     info = find(spec)
     if info is None:
         return None, tr("Không có bộ xếp hạng lại này.")
+    if info.provider == ONNX:
+        if not onnx_models.packages_available():
+            return None, tr("Chưa cài thư viện chạy trên máy: cài một bộ đọc hiểu ở Cài đặt → Bộ cài.")
+        return Reranker(ONNX, info.model, ""), None
     name = provider_label(info.provider)
     if info.provider in (_disabled() if off is None else off):
         return None, tr("{provider} đang được tắt tạm trong Cài đặt.", provider=name)
@@ -220,7 +238,7 @@ def apply(conn: sqlite3.Connection, reranker: Reranker, query: str, hits: list, 
     from ..services import budget
     from .base import Hit
 
-    head = hits[:CANDIDATES]
+    head = hits[:LOCAL_CANDIDATES if reranker.provider == ONNX else CANDIDATES]
     if len(head) < 2 or not query.strip():
         return None
     try:
@@ -236,12 +254,13 @@ def apply(conn: sqlite3.Connection, reranker: Reranker, query: str, hits: list, 
         log.warning("Không xếp hạng lại được, giữ thứ tự cũ: %s", exc.message)
         return None
     price = reranker.price_per_m
-    try:
-        budget.record("embedding", notebook_id=notebook_id, model_id=reranker.spec, provider=reranker.provider,
-                      usage={"input_tokens": tokens, "output_tokens": 0,
-                             "cost_usd": round(tokens * price / 1e6, 8) if price is not None else None})
-    except Exception:  # noqa: BLE001 - ghi nhật ký chi phí không được làm hỏng tìm kiếm
-        log.debug("Không ghi được chi phí rerank", exc_info=True)
+    if reranker.provider != ONNX:
+        try:
+            budget.record("embedding", notebook_id=notebook_id, model_id=reranker.spec, provider=reranker.provider,
+                          usage={"input_tokens": tokens, "output_tokens": 0,
+                                 "cost_usd": round(tokens * price / 1e6, 8) if price is not None else None})
+        except Exception:  # noqa: BLE001 - ghi nhật ký chi phí không được làm hỏng tìm kiếm
+            log.debug("Không ghi được chi phí rerank", exc_info=True)
     out = []
     for i, s in ranked:
         h = head[i]

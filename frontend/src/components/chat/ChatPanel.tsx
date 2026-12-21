@@ -6,6 +6,7 @@ import {
   Info,
   Loader2,
   MessageSquare,
+  MessageSquarePlus,
   Pencil,
   Plus,
   Square,
@@ -15,13 +16,22 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { EV_FOCUS_CHAT } from "../../lib/shortcuts";
-import { keys, useMessages, useSourceGate, useUpdateNotebook } from "../../api/hooks";
-import type { ChatMessage, Citation, ContextEstimate, ModelsResponse, Notebook, RetrievalMode } from "../../api/types";
+import { keys, useChatSessions, useMessages, useSourceGate, useUpdateNotebook } from "../../api/hooks";
+import type {
+  ChatMessage,
+  ChatSession,
+  Citation,
+  ContextEstimate,
+  ModelsResponse,
+  Notebook,
+  RetrievalMode,
+} from "../../api/types";
 import { fmtDate, t } from "../../i18n";
 import { nbTitle } from "../../lib/notebookTitle";
 import { ModelPicker, ReasoningPicker } from "../ai/ModelPicker";
 import { useAISelection } from "../ai/useAISelection";
 import { ChatConfigButton } from "./ChatConfigDialog";
+import { ChatSessionMenu, sessionLabel } from "./ChatSessions";
 import { InlineError } from "../common/Status";
 import { askConfirm, toast } from "../common/ui";
 import { useSettingsFrom } from "../common/SettingsLink";
@@ -51,11 +61,22 @@ interface Props {
 
 export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources, sourcesOpen }: Props) {
   const qc = useQueryClient();
-  const messages = useMessages(notebookId);
+  const sessions = useChatSessions(notebookId);
+  const [pickedSession, setPickedSession] = useState<string | null>(null);
+  const sessionList = sessions.data ?? [];
+  const activeSession = pickedSession === "" ? null : (pickedSession ?? sessionList[0]?.id ?? null);
+  useEffect(() => {
+    setPickedSession(null);
+  }, [notebookId]);
+  useEffect(() => {
+    if (!pickedSession || !sessions.data || sessions.isFetching) return;
+    if (!sessions.data.some((s) => s.id === pickedSession)) setPickedSession(null);
+  }, [pickedSession, sessions.data, sessions.isFetching]);
+  const messages = useMessages(notebookId, activeSession, !sessions.isPending);
   const ai = useAISelection(notebookId, "chat");
   const gate = useSourceGate(notebookId);
   const settingsFrom = useSettingsFrom();
-  const { live, send, stop, busy } = useChatStream(notebookId);
+  const { live, send, stop, busy } = useChatStream(notebookId, setPickedSession);
   /** Không gửi được khi đang trả lời hoặc chưa có nguồn đang bật nào dùng được. */
   const blocked = busy || !gate.ready;
   const [input, setInput] = useState("");
@@ -75,13 +96,13 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
     if (!ai.model) return;
     let cancelled = false;
     api
-      .contextEstimate(notebookId, { model: ai.model.id, retrieval_mode: mode })
+      .contextEstimate(notebookId, { model: ai.model.id, retrieval_mode: mode, session_id: activeSession })
       .then((r) => !cancelled && setEstimate(r))
       .catch(() => !cancelled && setEstimate(null));
     return () => {
       cancelled = true;
     };
-  }, [notebookId, ai.model, mode, messages.data?.length]);
+  }, [notebookId, ai.model, mode, messages.data?.length, activeSession]);
 
   // Có hội thoại: cuộn xuống tin mới nhất. Chưa hỏi gì: giữ ở đầu để thấy biểu tượng, tên, mô tả.
   const hasConversation = (messages.data?.length ?? 0) > 0 || !!live;
@@ -89,17 +110,35 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
     if (hasConversation) bottomRef.current?.scrollIntoView({ block: "end" });
   }, [hasConversation, messages.data?.length, live?.content, live?.thinking, live?.status]);
 
-  const ask = (question: string) => {
+  const ask = async (question: string) => {
     const q = question.trim();
     if (!q || blocked || !ai.model) return;
-    void send({ question: q, model: ai.model.id, reasoning_level: ai.reasoning, retrieval_mode: mode });
+    let sessionId = activeSession;
+    if (!sessionId && sessionList.length > 0) {
+      try {
+        const created = await api.createChatSession(notebookId);
+        qc.setQueryData<ChatSession[]>(keys.chatSessions(notebookId), (cur) => [created, ...(cur ?? [])]);
+        setPickedSession(created.id);
+        sessionId = created.id;
+      } catch (e) {
+        toast((e as Error).message, "error");
+        return;
+      }
+    }
+    void send({
+      question: q,
+      model: ai.model.id,
+      reasoning_level: ai.reasoning,
+      retrieval_mode: mode,
+      session_id: sessionId,
+    });
   };
 
   const submit = () => {
     if (!input.trim() || blocked || !ai.model) return;
     const q = input;
     setInput("");
-    ask(q);
+    void ask(q);
   };
 
   const saveNote = async (messageId: string) => {
@@ -125,19 +164,67 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
       reasoning_level: ai.levelFor(target),
       retrieval_mode: mode,
       retry_of: questionId,
+      session_id: activeSession,
     });
   };
 
+  const refreshSessions = async () => {
+    await qc.invalidateQueries({ queryKey: keys.chatSessions(notebookId) });
+    await qc.invalidateQueries({ queryKey: keys.messages(notebookId) });
+  };
+
   const clear = async () => {
+    if (!activeSession) return;
     const ok = await askConfirm({
-      title: t("Xoá lịch sử trò chuyện?"),
-      message: t("Xoá toàn bộ lịch sử trò chuyện của notebook này?"),
-      confirmLabel: t("Xoá lịch sử"),
+      title: t("Xoá các tin nhắn?"),
+      message: t("Xoá mọi tin nhắn trong cuộc trò chuyện “{title}”? Các cuộc trò chuyện khác không bị ảnh hưởng.", {
+        title: sessionLabel(sessionList.find((s) => s.id === activeSession)),
+      }),
+      confirmLabel: t("Xoá tin nhắn"),
       danger: true,
     });
     if (!ok) return;
-    await api.clearMessages(notebookId);
-    await qc.invalidateQueries({ queryKey: keys.messages(notebookId) });
+    try {
+      await api.clearMessages(notebookId, activeSession);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    await refreshSessions();
+  };
+
+  const newSession = () => {
+    if (busy) return;
+    setPickedSession("");
+    setInput("");
+    window.setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  const renameSession = async (id: string, title: string) => {
+    try {
+      await api.renameChatSession(notebookId, id, title);
+      await qc.invalidateQueries({ queryKey: keys.chatSessions(notebookId) });
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
+
+  const deleteSession = async (s: ChatSession) => {
+    const ok = await askConfirm({
+      title: t("Xoá cuộc trò chuyện?"),
+      message: t("Xoá cuộc trò chuyện “{title}” và mọi tin nhắn trong đó? Ghi chú đã lưu từ cuộc trò chuyện này vẫn được giữ.", {
+        title: sessionLabel(s),
+      }),
+      confirmLabel: t("Xoá cuộc trò chuyện||xoá hẳn phiên"),
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.deleteChatSession(notebookId, s.id);
+      if (s.id === activeSession) setPickedSession(null);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    await refreshSessions();
   };
 
   const history = messages.data ?? [];
@@ -154,7 +241,28 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
         <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg-2 max-lg:hidden">
           <MessageSquare className="size-3.5 text-accent-text" /> {t("Trò chuyện")}
         </h2>
-        <div className="flex items-center gap-0.5">
+        <div className="flex min-w-0 items-center gap-0.5">
+          {sessionList.length > 0 && (
+            <ChatSessionMenu
+              sessions={sessionList}
+              activeId={activeSession}
+              disabled={busy}
+              onSelect={setPickedSession}
+              onNew={newSession}
+              onRename={renameSession}
+              onDelete={deleteSession}
+            />
+          )}
+          <button
+            type="button"
+            onClick={newSession}
+            disabled={busy || (activeSession === null && !live)}
+            title={t("Cuộc trò chuyện mới")}
+            aria-label={t("Cuộc trò chuyện mới")}
+            className="cursor-pointer rounded-lg p-1.5 text-fg-3 transition hover:bg-subtle hover:text-fg disabled:opacity-40"
+          >
+            <MessageSquarePlus className="size-3.5" />
+          </button>
           <ChatConfigButton notebookId={notebookId} disabled={busy} />
           {history.length > 0 && (
             <button
@@ -173,7 +281,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
         <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col">
-          {messages.isPending ? (
+          {sessions.isPending || messages.isPending ? (
             <div className="my-auto flex justify-center py-10 text-fg-3" role="status" aria-label={t("Đang tải cuộc trò chuyện")}>
               <Loader2 className="size-5 animate-spin text-accent-text" />
             </div>

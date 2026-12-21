@@ -1,5 +1,5 @@
 import { linkCitations } from "../../lib/citations";
-import { useMemo, useState } from "react";
+import { isValidElement, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -22,6 +22,27 @@ import type { Alternative, Citation } from "../../api/types";
 import { t } from "../../i18n";
 import { SourceIcon } from "../sources/SourceIcon";
 import { CitationChip, CitationGroupChip } from "./CitationChip";
+import { MermaidBlock } from "./MermaidBlock";
+
+const MERMAID_FENCE = /```mermaid[^\n]*\n[\s\S]*?(?:\n```|$)/g;
+
+function outsideMermaid(markdown: string, fn: (part: string) => string): string {
+  let out = "";
+  let last = 0;
+  for (const m of markdown.matchAll(MERMAID_FENCE)) {
+    out += fn(markdown.slice(last, m.index)) + m[0];
+    last = m.index + m[0].length;
+  }
+  return out + fn(markdown.slice(last));
+}
+
+function mermaidCode(children: ReactNode): string | null {
+  const child = Array.isArray(children) ? children[0] : children;
+  if (!isValidElement(child)) return null;
+  const props = (child as ReactElement<{ className?: string; children?: ReactNode }>).props;
+  if (!/\blanguage-mermaid\b/.test(props.className ?? "")) return null;
+  return String(props.children ?? "").replace(/\n$/, "");
+}
 
 // ------------------------------------------------------------------ khối suy luận
 
@@ -86,14 +107,21 @@ export function AnswerMarkdown({
 }) {
   const byN = useMemo(() => new Map((citations ?? []).map((c) => [c.n, c])), [citations]);
   const text = useMemo(
-    () => linkCitations(content, new Set(byN.keys()), citations !== null),
+    () => outsideMermaid(content, (part) => linkCitations(part, new Set(byN.keys()), citations !== null)),
     [content, byN, citations],
   );
+  const openFence = ((text.match(/^```/gm) ?? []).length & 1) === 1;
   return (
     <div className="prose-chat text-[15px] leading-[1.78] text-fg sm:text-[15.5px]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
+          pre: ({ children, node }) => {
+            const code = mermaidCode(children);
+            if (code === null) return <pre>{children}</pre>;
+            const atEnd = (node?.position?.end.offset ?? 0) >= text.length;
+            return <MermaidBlock code={code} streaming={openFence && atEnd} />;
+          },
           a: ({ href, children }) => {
             const m = href?.match(/^#cite-(\d+)$/);
             if (m) {

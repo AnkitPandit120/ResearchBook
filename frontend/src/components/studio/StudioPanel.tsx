@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   BookOpenCheck,
@@ -23,10 +23,13 @@ import {
   Square,
   Trash2,
   TriangleAlert,
+  Wand2,
   X,
+  Zap,
 } from "lucide-react";
 import { api } from "../../api/client";
-import { keys, useNotes, useSourceGate } from "../../api/hooks";
+import { keys, useNotes, useSourceGate, useSources } from "../../api/hooks";
+import { EV_TEMPLATE_ON_SOURCE } from "../../lib/shortcuts";
 import type { Citation, Note, NoteKind, StudioOptions, StudioTaskKey } from "../../api/types";
 import { N, fmtDate, t } from "../../i18n";
 import { ModelPicker } from "../ai/ModelPicker";
@@ -41,6 +44,7 @@ import { AudioDialog } from "./AudioDialog";
 import { AudioNoteView } from "./AudioNote";
 import { FlashcardsView } from "./Flashcards";
 import { StudioTaskDialog, type StudioDialogKind } from "./StudioTaskDialog";
+import { TemplatesDialog } from "./TemplatesDialog";
 import { useStudioRun, type StudioRun } from "./useStudioRun";
 
 /**
@@ -76,6 +80,7 @@ const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   mindmap: Network,
   flashcards: Layers,
   audio: Headphones,
+  custom: Wand2,
 };
 
 const DATE_OPTS: Intl.DateTimeFormatOptions = { dateStyle: "short", timeStyle: "short" };
@@ -118,14 +123,40 @@ export default function StudioPanel({
   const notes = useNotes(notebookId);
   const studio = useStudioRun(notebookId);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<StudioDialogKind | "audio" | null>(null);
+  const [dialog, setDialog] = useState<StudioDialogKind | "audio" | "templates" | null>(null);
+  const [templateSource, setTemplateSource] = useState<{ id: string; title: string } | null>(null);
+  const sources = useSources(notebookId);
+  const processing = !!sources.data?.some((s) => s.status === "pending" || s.status === "processing");
+  const auto = useQuery({
+    queryKey: keys.autoTemplate(notebookId),
+    queryFn: () => api.getAutoTemplate(notebookId),
+    refetchInterval: (q) => (q.state.data?.template_id && (processing || q.state.data.running > 0) ? 3000 : false),
+  });
+  const autoRunning = auto.data?.running ?? 0;
+  const wasRunning = useRef(0);
+
+  useEffect(() => {
+    if (wasRunning.current > autoRunning) void qc.invalidateQueries({ queryKey: keys.notes(notebookId) });
+    wasRunning.current = autoRunning;
+  }, [autoRunning, notebookId, qc]);
+
+  useEffect(() => {
+    const onSource = (e: Event) => {
+      const detail = (e as CustomEvent<{ id: string; title: string }>).detail;
+      if (!detail?.id) return;
+      setTemplateSource(detail);
+      setDialog("templates");
+    };
+    window.addEventListener(EV_TEMPLATE_ON_SOURCE, onSource);
+    return () => window.removeEventListener(EV_TEMPLATE_ON_SOURCE, onSource);
+  }, []);
 
   const refresh = () => qc.invalidateQueries({ queryKey: keys.notes(notebookId) });
   const opened = notes.data?.find((n) => n.id === openId);
 
   // Mức suy luận do Studio tự chọn theo tác vụ (Thấp / Vừa / Cao) nên chỉ gửi model.
   const runTask = (key: StudioTaskKey, label: string, modelId?: string, options: StudioOptions = {}) => {
-    if (!gate.ready) return toast(gate.reason ?? t("Chưa bật nguồn nào. Tích chọn ít nhất 1 nguồn để bắt đầu."), "error");
+    if (!gate.ready && !options.source_ids?.length) return toast(gate.reason ?? t("Chưa bật nguồn nào. Tích chọn ít nhất 1 nguồn để bắt đầu."), "error");
     const target = (modelId && ai.models?.models.find((m) => m.id === modelId)) || ai.model;
     if (!target) return toast(t("Chưa có API key nào. Mở Cài đặt (biểu tượng bánh răng) → AI & API key và dán key của một hãng AI."), "error");
     if (target.id !== ai.model?.id) ai.selectModel(target);
@@ -207,8 +238,56 @@ export default function StudioPanel({
                 </span>
               </button>
             ))}
+            <button
+              type="button"
+              disabled={studio.busy || !ai.model || !gate.ready}
+              title={gate.ready ? t("Chạy mẫu prompt có sẵn hoặc do bạn tự viết") : (gate.reason ?? undefined)}
+              onClick={() => setDialog("templates")}
+              className="group col-span-2 flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-dashed border-line-strong/80 bg-raised/40 p-2.5 text-left transition hover:border-accent/55 hover:bg-accent-soft/35 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line-strong/80 disabled:hover:bg-raised/40"
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent-soft/85 text-accent-text transition group-hover:bg-accent group-hover:text-accent-fg">
+                <Wand2 className="size-3.5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-medium text-fg">{t("Mẫu prompt")}</span>
+                <span className="block truncate text-[11px] leading-snug text-fg-3">
+                  {t("Phân tích bài báo, phản biện, thuật ngữ… hoặc mẫu của riêng bạn")}
+                </span>
+              </span>
+            </button>
+            {auto.data?.template_name && (
+              <p className="col-span-2 flex items-center gap-1.5 px-1 text-[11px] text-fg-3" role="status">
+                {autoRunning > 0 ? (
+                  <Loader2 className="size-3 animate-spin text-accent-text" aria-hidden />
+                ) : (
+                  <Zap className="size-3 text-accent-text" aria-hidden />
+                )}
+                <span className="truncate">
+                  {autoRunning > 0
+                    ? t("Đang chạy mẫu “{name}” cho {n} nguồn mới…", { name: auto.data.template_name, n: autoRunning })
+                    : t("Nguồn mới tự chạy mẫu “{name}”", { name: auto.data.template_name })}
+                </span>
+              </p>
+            )}
+            {auto.data?.template_name && autoRunning === 0 && auto.data.last_error && (
+              <p className="col-span-2 flex items-start gap-1.5 px-1 text-[11px] leading-snug text-warn" role="alert">
+                <TriangleAlert className="mt-px size-3 shrink-0" aria-hidden />
+                <span>{t("Lần tự chạy gần nhất chưa được: {error}", { error: auto.data.last_error })}</span>
+              </p>
+            )}
           </div>
 
+          {dialog === "templates" && (
+            <TemplatesDialog
+              notebookId={notebookId}
+              source={templateSource}
+              onClose={() => {
+                setDialog(null);
+                setTemplateSource(null);
+              }}
+              onRun={(task, label, options) => runTask(task, label, undefined, options)}
+            />
+          )}
           {dialog === "audio" && (
             <AudioDialog
               notebookId={notebookId}
@@ -216,7 +295,7 @@ export default function StudioPanel({
               onRun={(task, label, options) => runTask(task, label, undefined, options)}
             />
           )}
-          {dialog && dialog !== "audio" && (
+          {dialog && dialog !== "audio" && dialog !== "templates" && (
             <StudioTaskDialog
               notebookId={notebookId}
               kind={dialog}

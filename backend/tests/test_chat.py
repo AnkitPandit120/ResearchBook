@@ -755,3 +755,34 @@ def test_anthropic_marks_history_cache_point():
     assert body["messages"][0]["content"] == "Hỏi" and body["messages"][2]["content"] == "Hỏi tiếp"
     assert body["messages"][1]["content"] == [{"type": "text", "text": "Đáp", "cache_control": {"type": "ephemeral"}}]
     assert body["system"][0]["cache_control"] == {"type": "ephemeral"}
+
+
+def test_question_carries_today_date(client, fake, nb):
+    import datetime as dt
+
+    from app.chat.prompts import today_line
+
+    nid, _ = nb
+    chat(client, nid, question="Việc nào đã quá hạn?")
+    text = fake.calls[-1]["messages"][-1].text
+    assert dt.date.today().isoformat() in text
+    assert text.index("Hôm nay là") < text.index("<question>")
+    assert today_line(dt.date(2026, 12, 21)).startswith("Hôm nay là thứ Hai, ngày 2026-12-21")
+    assert "Chủ nhật, ngày 2026-12-27" in today_line(dt.date(2026, 12, 27))
+
+
+def test_empty_answer_is_an_error_not_a_reply(client, fake, nb):
+    nid, _ = nb
+    fake.script = [StreamEvent.thinking("Nghĩ mãi..."), StreamEvent.token("  \n"),
+                   StreamEvent.make_usage(Usage(input_tokens=100, output_tokens=0), "length")]
+    r, events = chat(client, nid, question="Câu trống?")
+    names = [e for e, _ in events]
+    assert "done" not in names and names[-1] == "error"
+    err = dict(events)["error"]
+    assert err["code"] == "empty" and err["retry_with_other_model"] is True
+    assert err["message"]
+    msgs = client.get(f"/api/notebooks/{nid}/messages").json()
+    assert msgs[-1]["role"] == "assistant" and msgs[-1]["status"] == "error"
+    fake.script = default_script()
+    chat(client, nid, question="Câu mới?")
+    assert len(fake.calls[-1]["messages"]) == 1

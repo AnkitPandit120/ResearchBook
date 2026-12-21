@@ -50,6 +50,7 @@ class Attachment:
     mime: str          # "application/pdf" | "image/png" | "image/jpeg" | "image/webp" | "image/gif"
     data: bytes
     name: str = "file"
+    uri: str | None = None
 
     @property
     def is_pdf(self) -> bool:

@@ -46,10 +46,10 @@ def _cache_hint(model: ModelInfo, mode: str, source_tokens: int) -> str | None:
     return tr("Nguồn được gửi giống nhau mỗi câu hỏi; hãng có thể giảm giá phần nguồn từ câu thứ 2.")
 
 
-def _history_tokens(conn: sqlite3.Connection, notebook_id: str) -> int:
+def _history_tokens(conn: sqlite3.Connection, notebook_id: str, session_id: str | None = None) -> int:
     from .service import load_history  # tránh import vòng
 
-    history = load_history(conn, notebook_id, settings.chat_history_turns)
+    history = load_history(conn, notebook_id, settings.chat_history_turns, session_id=session_id)
     return sum(estimate_tokens(m.content) for m in history)
 
 
@@ -62,6 +62,7 @@ def estimate(
     alternatives: Sequence[ModelInfo] = (),
     style_extra: str = "",
     length: str = "default",
+    session_id: str | None = None,
 ) -> dict:
     """style_extra: phần chỉ dẫn phong cách thêm vào system prompt (Hướng dẫn học tập / Tuỳ chỉnh).
     length: độ dài câu trả lời ("Dài hơn" tìm nhiều đoạn hơn -> ước lượng nhiều token hơn)."""
@@ -92,7 +93,7 @@ def estimate(
         search_cap = min(search_cap, max(int(window * 0.4), 1_000))
     search_sources = min(source_tokens, search_cap)
     sources_in_prompt = {"full": source_tokens, "search": search_sources}.get(mode, 0)
-    fixed = (_SYSTEM_TOKENS + estimate_tokens(style_extra) + _history_tokens(conn, notebook_id)
+    fixed = (_SYSTEM_TOKENS + estimate_tokens(style_extra) + _history_tokens(conn, notebook_id, session_id)
              + estimate_tokens(question or ""))
     # Nhân tỉ lệ token thật / ước tính đã học được của hãng này (services/tokencal.py).
     estimated = int((sources_in_prompt + fixed) * tokencal.factor("chat", model.provider))
@@ -185,6 +186,7 @@ async def refine_with_exact_count(
     alternatives: Sequence[ModelInfo] = (),
     reasoning_level: str | None = None,
     system_prompt: str = SYSTEM_PROMPT,
+    session_id: str | None = None,
 ) -> None:
     """Đếm chính xác (API miễn phí của hãng) đúng nội dung chat sẽ gửi; sửa `result` tại chỗ.
 
@@ -203,7 +205,7 @@ async def refine_with_exact_count(
             _retrieve, notebook_id, question or "tổng quan", retrieval_mode, model.context_window)  # i18n-ignore
         refs = number_chunks(retrieval.chunks)
         labels = load_page_labels(conn, (r.chunk.source_id for r in refs))
-        history = load_history(conn, notebook_id, settings.chat_history_turns)
+        history = load_history(conn, notebook_id, settings.chat_history_turns, session_id=session_id)
         messages = [*history, user_turn(question or "?", refs, labels, retrieval.mode)]
         if retrieval.mode == "search":   # giống lúc gửi thật: bản đồ chương / mục nằm cuối system prompt
             system_prompt += system_outline(_outline(conn, notebook_id))

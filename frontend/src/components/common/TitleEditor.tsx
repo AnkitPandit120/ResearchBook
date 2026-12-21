@@ -38,6 +38,7 @@ export function TitleEditor({ initial, onSave, onCancel, className = "" }: Props
       onBlur={commit}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
         if (e.key === "Enter") {
           e.preventDefault();
           commit();

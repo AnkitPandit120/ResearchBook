@@ -126,7 +126,12 @@ function NewNotebookChoice({ data }: { data: EmbeddingSettings }) {
     ...(data.local_available && data.default !== "local"
       ? [{ id: "local", label: data.local.label, meta: t("Miễn phí · tài liệu không rời khỏi máy"), provider: "local" }]
       : []),
-    ...available.map((c) => ({ id: c.id, label: c.label, meta: priceText(c.price_per_m), provider: c.provider })),
+    ...available.map((c) => ({
+      id: c.id,
+      label: c.label,
+      meta: c.provider === "onnx" ? t("Miễn phí · tài liệu không rời khỏi máy") : priceText(c.price_per_m),
+      provider: c.provider,
+    })),
     ...(stale ? [{ id: stale.id, label: stale.label, meta: priceText(stale.price_per_m), provider: stale.provider, disabled: stale.reason }] : []),
   ];
 
@@ -569,7 +574,7 @@ function StorageSection() {
     const ok = await askConfirm({
       title: t("Xoá dữ liệu đọc hiểu của {name}?", { name: item.label }),
       message:
-        item.provider === "local"
+        item.provider === "local" || item.provider === "onnx"
           ? t("Giải phóng {size} trên máy. Sau này chọn lại bộ này thì AI phải đọc lại các nguồn từ đầu.", {
               size: formatBytes(item.bytes),
             })

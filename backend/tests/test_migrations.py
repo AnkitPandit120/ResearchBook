@@ -93,7 +93,7 @@ def test_migration_024_answer_lang_zh_es_keeps_notebooks(tmp_path):
     cols_before = [r[1] for r in c.execute("PRAGMA table_info(notebooks)")]
     c.close()
 
-    assert migrate(db) >= 24
+    assert migrate(db, target=24) == 24
     c = connect(db)
     try:
         assert [r[1] for r in c.execute("PRAGMA table_info(notebooks)")] == cols_before
@@ -122,5 +122,43 @@ def test_migration_024_answer_lang_zh_es_keeps_notebooks(tmp_path):
             c.execute("DELETE FROM notebooks WHERE id = 'nb'")
         for table in ("sources", "messages", "notes"):
             assert c.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
+    finally:
+        c.close()
+
+
+def test_migrations_028_029_keep_usage_and_sources(tmp_path):
+    db = tmp_path / "v27.db"
+    assert migrate(db, target=27) == 27
+    c = connect(db)
+    with c:
+        c.execute("INSERT INTO notebooks (id, title, created_at, updated_at) VALUES ('nb', 'Sổ', 't', 't')")
+        c.execute("INSERT INTO sources (id, notebook_id, type, title, status, enabled, created_at, updated_at,"
+                  " ocr_model, lang_note, doc_lang) VALUES ('s1', 'nb', 'image', 'Ảnh', 'ready', 0, 't', 't',"
+                  " 'gemini:x', 'note', 'vi')")
+        c.execute("INSERT INTO source_contents (source_id, text) VALUES ('s1', 'nội dung')")
+        c.execute("INSERT INTO chunks (source_id, notebook_id, position, content, search_text, char_start, char_end,"
+                  " token_estimate) VALUES ('s1', 'nb', 0, 'nội dung', 'noi dung', 0, 8, 2)")
+        c.execute("INSERT INTO usage_log (created_at, day, notebook_id, kind, model_id, provider, input_tokens,"
+                  " output_tokens, cost_usd) VALUES ('t', '2026-12-01', 'nb', 'ocr', 'm', 'gemini', 10, 5, 0.01)")
+    c.close()
+
+    assert migrate(db) >= 29
+    c = connect(db)
+    try:
+        src = c.execute("SELECT type, enabled, ocr_model, lang_note, doc_lang FROM sources WHERE id = 's1'").fetchone()
+        assert tuple(src) == ("image", 0, "gemini:x", "note", "vi")
+        assert c.execute("SELECT COUNT(*) FROM chunks WHERE source_id = 's1'").fetchone()[0] == 1
+        assert c.execute("SELECT text FROM source_contents WHERE source_id = 's1'").fetchone()[0] == "nội dung"
+        assert c.execute("SELECT kind, cost_usd FROM usage_log").fetchone()[:] == ("ocr", 0.01)
+        assert c.execute("SELECT auto_template_id FROM notebooks WHERE id = 'nb'").fetchone()[0] is None
+        with c:
+            c.execute("INSERT INTO sources (id, notebook_id, type, title, created_at, updated_at)"
+                      " VALUES ('s2', 'nb', 'video', 'V', 't', 't')")
+            c.execute("INSERT INTO usage_log (created_at, day, kind) VALUES ('t', '2026-12-02', 'transcribe')")
+            c.execute("INSERT INTO usage_log (created_at, day, kind) VALUES ('t', '2026-12-02', 'ask')")
+        assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+        with c:
+            c.execute("DELETE FROM notebooks WHERE id = 'nb'")
+        assert c.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] == 0
     finally:
         c.close()

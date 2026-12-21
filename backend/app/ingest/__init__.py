@@ -22,6 +22,13 @@ FILE_TYPES: dict[str, str] = {
     ".jpeg": "image",
     ".webp": "image",
 }
+AUDIO_MIME = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg",
+              ".oga": "audio/ogg", ".opus": "audio/ogg", ".flac": "audio/flac", ".aac": "audio/aac"}
+VIDEO_MIME = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm",
+              ".mpeg": "video/mpeg", ".mpg": "video/mpeg"}
+FILE_TYPES.update({ext: "audio" for ext in AUDIO_MIME})
+FILE_TYPES.update({ext: "video" for ext in VIDEO_MIME})
+MEDIA_MIME = {**AUDIO_MIME, **VIDEO_MIME}
 # Ảnh: kiểu MIME gửi cho AI khi đọc chữ.
 IMAGE_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
@@ -60,4 +67,5 @@ def extract_file(path: Path, source_type: str) -> ExtractedDoc:
     raise IngestError(tr("Loại nguồn không hỗ trợ: {type}", type=source_type))
 
 
-__all__ = ["ExtractedDoc", "IngestError", "FILE_TYPES", "IMAGE_MIME", "UNSUPPORTED_HINTS", "extract_file"]
+__all__ = ["AUDIO_MIME", "ExtractedDoc", "IngestError", "FILE_TYPES", "IMAGE_MIME", "MEDIA_MIME", "UNSUPPORTED_HINTS",
+           "VIDEO_MIME", "extract_file"]

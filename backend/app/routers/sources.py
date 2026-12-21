@@ -59,7 +59,7 @@ _IMAGE_MAGIC = {
     ".webp": (b"RIFF",),
 }
 _LABELS = {"pdf": "PDF", "docx": "Word (.docx)", "pptx": "PowerPoint (.pptx)", "xlsx": "Excel (.xlsx)",
-           "image": N_("ảnh")}
+           "image": N_("ảnh"), "audio": N_("âm thanh"), "video": "video"}
 
 
 # ------------------------------------------------------------------ tiện ích
@@ -130,7 +130,7 @@ def _file_type_or_error(filename: str) -> str:
         return FILE_TYPES[ext]
     if ext in UNSUPPORTED_HINTS:
         raise IngestError(tr(UNSUPPORTED_HINTS[ext]))
-    supported = "PDF, DOCX, PPTX, XLSX, TXT, MD, PNG, JPG, WEBP"
+    supported = "PDF, DOCX, PPTX, XLSX, TXT, MD, PNG, JPG, WEBP, MP3, M4A, WAV, OGG, FLAC, MP4, MOV, WEBM"
     raise IngestError(
         tr('Định dạng "{ext}" không được hỗ trợ. Chỉ nhận: {supported}.', ext=ext or tr("không có đuôi"),
            supported=supported)
@@ -146,6 +146,8 @@ def _save_upload(upload: UploadFile, dest: Path, source_type: str) -> int:
     limit = settings.max_upload_bytes
     if source_type == "image":
         limit = min(limit, settings.max_image_mb * 1024 * 1024)
+    elif source_type in ("audio", "video"):
+        limit = settings.max_media_mb * 1024 * 1024
     size = 0
     dest.parent.mkdir(parents=True, exist_ok=True)
     upload.file.seek(0)
@@ -201,7 +203,8 @@ async def upload_sources(
     _ensure_notebook(db, notebook_id)
 
     # Chặn sớm theo Content-Length để không phải nhận hết một request khổng lồ.
-    total_limit = settings.max_upload_bytes * settings.max_files_per_upload + 1024 * 1024
+    total_limit = (max(settings.max_upload_bytes, settings.max_media_mb * 1024 * 1024) * settings.max_files_per_upload
+                   + 1024 * 1024)
     length = request.headers.get("content-length", "")
     if length.isdigit() and int(length) > total_limit:
         raise HTTPException(

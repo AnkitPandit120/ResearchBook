@@ -19,6 +19,8 @@ const KIND_LABEL: Record<string, string> = {
   studio: N("Studio"),
   ocr: N("Đọc chữ (OCR)"),
   embedding: N("Tìm theo ý nghĩa"),
+  ask: N("Hỏi AI mọi notebook"),
+  transcribe: N("Chép lời âm thanh"),
 };
 
 const RANGES: { key: UsageRange; label: string }[] = [

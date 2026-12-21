@@ -49,6 +49,7 @@ from .base import Hit, Scope
 from .catalog import (CATALOG, DEFAULT_DIM, DEFAULT_MODELS, LOCAL, PROVIDERS, QUERY_INSTRUCTIONS, find_model,
                       provider_label)
 from .local_embed import LocalEmbedder, LocalEmbedError
+from .onnx_models import ONNX, OnnxError
 
 log = logging.getLogger("researchbook.embedding")
 
@@ -562,9 +563,11 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
             if embedder is None:
                 return 0, False
         local = isinstance(embedder, LocalEmbedder)
-        batch = embedder.batch if local else BATCH
+        onnx = embedder.provider == ONNX
+        free = local or onnx
+        batch = embedder.batch if free else BATCH
         attempt = 0
-        if local and not embedder.prepare():  # tải model lần đầu (~130 MB), lỗi thì thử lại sau
+        if free and not embedder.prepare():  # tải model lần đầu, lỗi thì thử lại sau
             return 0, False
         crumbs: dict[str, str] = {}             # đường dẫn tiêu đề theo nguồn (dùng lại trong lượt)
         context_budget: dict[str, int] = {}     # nguồn -> ngân sách nhóm ngữ cảnh (chia đôi khi hãng báo quá dài)
@@ -576,10 +579,10 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                     if now is None or now.key != embedder.key:
                         log.info("Sổ tay vừa đổi bộ đọc hiểu: dừng %s sau %d đoạn", embedder.key, done)
                         return done, True
-                if not local and budget.status(conn).blocked:
+                if not free and budget.status(conn).blocked:
                     log.info("Bỏ qua nhúng vector: đã vượt ngân sách")
                     break
-                contextual = not local and embedder.contextual
+                contextual = not free and embedder.contextual
                 if contextual:  # đọc theo ngữ cảnh: một nhóm đoạn liền nhau của một nguồn
                     rows, texts = _next_context_group(conn, notebook_id, embedder.key, context_budget, crumbs)
                     titles = None
@@ -601,6 +604,10 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                     with _local_compute:
                         groups, tokens = embedder.embed_passages(texts, titles)
                     blobs = [b"".join(pack(v) for v in g) for g in groups]
+                elif onnx:
+                    with _local_compute:
+                        vectors, tokens = embedder.embed(texts, query=False, titles=titles)
+                    blobs = [pack(v) for v in vectors]
                 else:
                     try:
                         if contextual:
@@ -643,7 +650,7 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
                         "INSERT OR REPLACE INTO chunk_vectors (chunk_id, model, vector, half) VALUES (?, ?, ?, ?)",
                         [(r["id"], embedder.key, b, int(half)) for r, b in zip(rows, blobs)],
                     )
-                if not local:  # chạy trên máy: miễn phí, không ghi vào nhật ký chi phí
+                if not free:  # chạy trên máy: miễn phí, không ghi vào nhật ký chi phí
                     price = embedder.price_per_m
                     cost = round(tokens * price / 1e6, 6) if price is not None else None
                     budget.record("embedding", notebook_id=notebook_id, model_id=embedder.key,
@@ -657,7 +664,7 @@ def _embed_once(notebook_id: str, given: Embedder | LocalEmbedder | None, max_ch
         log.warning("Nhúng vector chưa xong (%d đoạn đã nhúng): %s", done, exc.message)
         with _lock:
             _failures[notebook_id] = (time.monotonic(), exc.message, AUTH_COOLDOWN if exc.auth else FAIL_COOLDOWN)
-    except (LocalEmbedError, httpx.HTTPError) as exc:
+    except (LocalEmbedError, OnnxError, httpx.HTTPError) as exc:
         log.warning("Nhúng vector chưa xong (%d đoạn đã nhúng): %s", done, exc)
     except Exception:  # noqa: BLE001
         log.exception("Lỗi khi nhúng vector")
@@ -773,7 +780,7 @@ class EmbeddingRetriever:
         ).fetchall()
         if not rows:
             return []
-        local = isinstance(self.embedder, LocalEmbedder)
+        local = isinstance(self.embedder, LocalEmbedder) or self.embedder.provider == ONNX
         if local and not self.embedder.ready():
             return []
         if not local and self._over_budget(conn):
@@ -781,7 +788,7 @@ class EmbeddingRetriever:
             return []
         try:
             [qv], self.last_tokens = self.embedder.embed([query], query=True)
-        except (EmbeddingError, LocalEmbedError, httpx.HTTPError) as exc:
+        except (EmbeddingError, LocalEmbedError, OnnxError, httpx.HTTPError) as exc:
             log.warning("Không nhúng được câu hỏi, chỉ dùng từ khoá: %s", exc)
             return []
         if not local:

@@ -90,6 +90,7 @@ class Settings:
     ocr: str = "auto"               # auto | off
     ocr_max_pages: int = 100
     max_image_mb: int = 10
+    max_media_mb: int = 300
 
     @property
     def db_path(self) -> Path:
@@ -135,6 +136,7 @@ def load_settings() -> Settings:
         ocr=_choice("OCR", ("auto", "off"), "auto"),
         ocr_max_pages=_int("OCR_MAX_PAGES", 100),
         max_image_mb=_int("MAX_IMAGE_MB", 10),
+        max_media_mb=_int("MAX_MEDIA_MB", 300),
     )
 
 def _float(name: str, default: float) -> float:

@@ -9,8 +9,11 @@ export const keys = {
   notebook: (id: string) => ["notebooks", id] as const,
   models: ["models"] as const,
   aiSettings: (id: string) => ["notebooks", id, "ai-settings"] as const,
+  autoTemplate: (id: string) => ["notebooks", id, "auto-template"] as const,
   chatConfig: (id: string) => ["notebooks", id, "chat-config"] as const,
   messages: (id: string) => ["notebooks", id, "messages"] as const,
+  sessionMessages: (id: string, sessionId: string | null) => ["notebooks", id, "messages", sessionId] as const,
+  chatSessions: (id: string) => ["notebooks", id, "chat-sessions"] as const,
   sources: (id: string) => ["notebooks", id, "sources"] as const,
   folders: (id: string) => ["notebooks", id, "folders"] as const,
   notes: (id: string) => ["notebooks", id, "notes"] as const,
@@ -97,8 +100,16 @@ export function useUpdateAISettings(notebookId: string) {
   });
 }
 
-export function useMessages(notebookId: string) {
-  return useQuery({ queryKey: keys.messages(notebookId), queryFn: () => api.listMessages(notebookId) });
+export function useMessages(notebookId: string, sessionId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: keys.sessionMessages(notebookId, sessionId),
+    queryFn: () => (sessionId ? api.listMessages(notebookId, sessionId) : Promise.resolve([])),
+    enabled,
+  });
+}
+
+export function useChatSessions(notebookId: string) {
+  return useQuery({ queryKey: keys.chatSessions(notebookId), queryFn: () => api.listChatSessions(notebookId) });
 }
 
 export function useNotebooks() {

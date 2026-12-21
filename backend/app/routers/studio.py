@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
@@ -15,8 +16,10 @@ from ..services import budget
 from ..services.langdetect import detect, notebook_answer_lang, notebook_doc_lang
 from ..providers.model_info import LEVELS, ModelInfo
 from ..studio import audio as audio_mod
+from ..i18n import use as use_lang
 from ..studio.prompts import (DEFAULT_LANG, FLASH_DEFAULT, FLASH_MAX, FLASH_MIN, QUIZ_DEFAULT, QUIZ_MAX, QUIZ_MIN,
-                              TASKS, TOPIC_MAX_CHARS, auto_reasoning, out_lang)
+                              TASKS, TOPIC_MAX_CHARS, auto_reasoning, custom_task, out_lang)
+from ..studio.templates import get_template
 from ..studio.service import StudioRequest, run_studio
 
 router = APIRouter(tags=["studio"])
@@ -46,6 +49,8 @@ class StudioRunBody(BaseModel):
     audio_style: str | None = Field(default=None, pattern="^(dialogue|narration)$")
     voices: dict[str, str] | None = None
     tts_model: str | None = Field(default=None, max_length=80)
+    template_id: str | None = Field(default=None, max_length=64)
+    source_ids: list[Annotated[str, Field(max_length=64)]] | None = Field(default=None, min_length=1, max_length=50)
 
 
 def gemini_tts(registry: ModelRegistry):
@@ -126,6 +131,36 @@ def _fit_level(model: ModelInfo, wanted: str) -> str | None:
     return picked
 
 
+def studio_model(registry: ModelRegistry, requested: str | None, saved: str | None):
+    if requested:
+        return registry.resolve(requested)
+    try:
+        info, provider = registry.resolve(saved) if saved else (None, None)
+    except ModelError:
+        info, provider = None, None
+    if info is not None:
+        return info, provider
+    default = registry.studio_default_model()
+    if default is None:
+        return registry.resolve(None)
+    return default, registry.provider(default.provider)
+
+
+def _picked_sources(db: sqlite3.Connection, notebook_id: str, ids: list[str] | None
+                    ) -> tuple[tuple[str, ...] | None, str | None]:
+    if ids is None:
+        return None, None
+    wanted = tuple(dict.fromkeys(ids))
+    marks = ",".join("?" for _ in wanted)
+    rows = db.execute(f"SELECT id, title, status FROM sources WHERE notebook_id = ? AND id IN ({marks})",
+                      (notebook_id, *wanted)).fetchall()
+    if len(rows) != len(wanted):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy nguồn"))
+    if any(r["status"] != "ready" for r in rows):
+        raise HTTPException(status.HTTP_409_CONFLICT, tr("Nguồn này chưa xử lý xong. Hãy chờ một chút rồi thử lại."))
+    return wanted, rows[0]["title"] if len(rows) == 1 else None
+
+
 @router.post(
     "/notebooks/{notebook_id}/studio/{task_key}",
     response_class=StreamingResponse,
@@ -151,29 +186,25 @@ def run_task(
     ).fetchone()
     if nb is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy notebook"))
-    task = TASKS.get(task_key)
+    topic = " ".join((body.topic or "").split()) or None
+    template = None
+    if task_key == "custom":
+        template = get_template(db, body.template_id) if body.template_id else None
+        if template is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không tìm thấy mẫu này"))
+        with use_lang(output_lang(db, notebook_id, topic)[0]):
+            task = custom_task(template.display_name(), template.prompt)
+    else:
+        task = TASKS.get(task_key)
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Không có tác vụ Studio này"))
-    topic = " ".join((body.topic or "").split()) or None
     if task.topic_required and not topic:
         raise HTTPException(422, tr("Hãy mô tả chủ đề để AI biết cần vẽ sơ đồ tư duy về điều gì."))
     try:
-        if body.model:
-            info, provider = registry.resolve(body.model)
-        else:
-            saved = nb["studio_model"]
-            try:
-                info, provider = registry.resolve(saved) if saved else (None, None)
-            except ModelError:
-                info, provider = None, None
-            if info is None:
-                default = registry.studio_default_model()
-                if default is None:
-                    info, provider = registry.resolve(None)  # ném ModelError "no_models"
-                else:
-                    info, provider = default, registry.provider(default.provider)
+        info, provider = studio_model(registry, body.model, nb["studio_model"])
     except ModelError as exc:
         raise HTTPException(404 if exc.code == "unknown_model" else 409, exc.message) from exc
+    source_ids, source_title = _picked_sources(db, notebook_id, body.source_ids)
 
     st = budget.status(db)
     if st.blocked_for(info.provider):
@@ -210,6 +241,9 @@ def run_task(
         alternatives=registry.picker_models(),
         topic=topic,
         count=count,
+        template_id=template.id if template else None,
+        source_ids=source_ids,
+        source_title=source_title,
         **tts,
     )
     return StreamingResponse(run_studio(req), media_type="text/event-stream", headers=SSE_HEADERS)
