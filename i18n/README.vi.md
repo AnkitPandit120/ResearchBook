@@ -16,7 +16,7 @@
 
   [🚀 Bắt đầu nhanh](#-bắt-đầu-nhanh) • [💡 Tính năng](#-tính-năng-chính) • [🤖 MCP](#-dùng-với-trợ-lý-ai-mcp) • [🐳 Docker](#-docker) • [❓ Hỏi đáp](#-câu-hỏi-thường-gặp)
 
-  [🇬🇧 English](../README.md) • [🇫🇷 Français](./README.fr.md) • [🇨🇳 简体中文](./README.zh-CN.md) • [🇪🇸 Español](./README.es.md)
+  [🇬🇧 English](../README.md) • [🇫🇷 Français](./README.fr.md) • [🇨🇳 简体中文](./README.zh-CN.md) • [🇪🇸 Español](./README.es.md) • [🇩🇪 Deutsch](./README.de.md)
 </div>
 
 ---
@@ -36,8 +36,8 @@
 - ✅ **Lưu trên máy** - sổ tay, ghi chú và API key nằm trong một thư mục trên máy bạn. Không cần tài khoản.
 - ✅ **Trích dẫn bấm được** - mỗi ý có số `[1]`; bấm vào là mở đúng đoạn và số trang trong nguồn.
 - ✅ **Tự chọn AI** - Gemini (có gói miễn phí), OpenAI, Claude, DeepSeek, Grok, Mistral, Qwen và hơn 10 hãng khác, cùng mọi cổng API tương thích OpenAI / Anthropic. Có sẵn hạn mức chi tiêu ngày / tháng.
-- ✅ **Tài liệu thật** - PDF (kể cả bản scan, nhờ AI đọc chữ), Word, PowerPoint, Excel, ảnh, Markdown, văn bản dán, trang web.
-- ✅ **Studio** - tóm tắt, câu hỏi thường gặp, mục lục chủ đề, dòng thời gian, hướng dẫn ôn tập, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ, tóm tắt âm thanh.
+- ✅ **Tài liệu thật** - PDF (kể cả bản scan, nhờ AI đọc chữ), Word, PowerPoint, Excel, EPUB, OpenDocument (ODT/ODS/ODP), HTML, ảnh, Markdown, văn bản dán, trang web, video YouTube, tệp âm thanh và video.
+- ✅ **Studio** - tóm tắt, câu hỏi thường gặp, mục lục chủ đề, dòng thời gian, hướng dẫn ôn tập, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ, tóm tắt âm thanh và mẫu prompt của riêng bạn.
 - ✅ **Máy chủ MCP** - Claude Code, Codex, Antigravity, Cursor, VS Code tìm và trích dẫn ngay trong sổ tay của bạn.
 
 ---
@@ -47,10 +47,10 @@
 ```
 ┌──────────────────────────┐        ┌──────────────────────────────────────┐
 │  Nguồn của bạn           │        │  ResearchBook (trên máy bạn)         │
-│  PDF · DOCX · PPTX · XLSX│ ─────► │  • lấy chữ (AI đọc chữ cho bản scan) │
-│  ảnh · trang web         │        │  • chia đoạn, giữ số trang           │
+│  PDF · Office · EPUB     │ ─────► │  • lấy chữ (AI đọc chữ cho bản scan) │
+│  ảnh · web · YouTube     │        │  • chia đoạn, giữ số trang           │
 └──────────────────────────┘        │  • tìm theo từ khoá (BM25)           │
-                                    │  • tìm theo ý nghĩa (mô hình E5 chạy │
+                                    │  • tìm theo ý nghĩa (mô hình chạy    │
 ┌──────────────────────────┐        │    trên máy hoặc API của một hãng)   │
 │  Claude Code · Codex     │ ◄────► │  • máy chủ MCP (rsbook mcp)          │
 │  Antigravity · Cursor    │  MCP   └───────────────┬──────────────────────┘
@@ -83,7 +83,7 @@ Trên Windows, gõ hai lệnh trong **Command Prompt** (bấm phím Windows, gõ
 
 > *"Hai nghiên cứu chọn mẫu khác nhau thế nào? Trích dẫn phần phương pháp của từng bài."*
 
-Bấm `[1]`, `[2]` trong câu trả lời để đọc lại đoạn gốc. Giao diện có tiếng Việt, English, Français, 简体中文, Español (nút cờ ở thanh trên cùng). Hướng dẫn đầy đủ có hình nằm trong app: **Cài đặt → Giới thiệu → Hướng dẫn dùng sổ tay**.
+Bấm `[1]`, `[2]` trong câu trả lời để đọc lại đoạn gốc. Giao diện có tiếng Việt, English, Français, 简体中文, Español, Deutsch (nút cờ ở thanh trên cùng). Hướng dẫn đầy đủ có hình nằm trong app: **Cài đặt → Giới thiệu → Hướng dẫn dùng sổ tay**.
 
 ---
 
@@ -94,18 +94,25 @@ Bấm `[1]`, `[2]` trong câu trả lời để đọc lại đoạn gốc. Giao
 - Trích dẫn `[n]` cho từng ý; rê chuột để xem nhanh, bấm để mở đúng đoạn trong nguồn.
 - Hỏi theo tên chương / phần / điều (*"chương 3 nói gì?"*, *"Article 5"*) thì AI đọc trọn phần đó.
 - Phong cách trả lời (mặc định, hướng dẫn học tập, hoặc tự viết chỉ dẫn) và độ dài (ngắn / vừa / dài / linh hoạt).
-- **Ngôn ngữ trả lời** cho từng notebook (nút **Tuỳ chỉnh**): theo ngôn ngữ câu hỏi, hoặc luôn tiếng Việt / Anh / Pháp. Hỏi khác ngôn ngữ tài liệu thì AI tự dịch câu hỏi để tìm đúng đoạn.
-- Gợi ý câu hỏi tiếp theo, lưu câu trả lời thành ghi chú, đổi model và thử lại ngay trong khung chat.
+- **Ngôn ngữ trả lời** cho từng notebook (nút **Tuỳ chỉnh**): theo ngôn ngữ câu hỏi, hoặc luôn tiếng Việt / Anh / Pháp / Trung / Tây Ban Nha / Đức. Hỏi khác ngôn ngữ tài liệu thì AI tự dịch câu hỏi để tìm đúng đoạn.
+- Nhiều cuộc trò chuyện trong mỗi notebook, gợi ý câu hỏi tiếp theo, lưu câu trả lời thành ghi chú, đổi model và thử lại ngay trong khung chat.
+- Sơ đồ (Mermaid) được vẽ ngay trong câu trả lời và ghi chú.
 
 ### 🔎 Tìm theo từ khoá và ý nghĩa (RAG)
 
-- Các đoạn liên quan được tìm trước khi gửi gì cho AI: tìm từ khoá (BM25) hiểu tiếng Việt có dấu và không dấu, gõ sai chính tả, số ít / số nhiều, viết tắt, cả tiếng Anh và tiếng Pháp.
-- Tìm theo ý nghĩa vẫn ra đúng đoạn dù không trùng chữ (*"kinh đô"* vẫn ra đoạn viết *"thủ đô"*). Chạy miễn phí, không cần mạng với **Bộ cài → Bộ đọc hiểu chạy trên máy**: bản [Cơ bản](https://www.npmjs.com/package/researchbook-e5-vien) (Việt, Anh, Pháp) hoặc [Nâng cao](https://www.npmjs.com/package/researchbook-e5-multi) (thêm Trung, Tây Ban Nha, Nhật, Hàn, Nga…; nên dùng khi có tài liệu tiếng Trung hoặc Tây Ban Nha), hoặc dùng bộ đọc hiểu của Gemini, OpenAI, Voyage AI, Cohere, Jina AI.
+- Các đoạn liên quan được tìm trước khi gửi gì cho AI: tìm từ khoá (BM25) hiểu tiếng Việt có dấu và không dấu, gõ sai chính tả, số ít / số nhiều, viết tắt, cả tiếng Anh, Pháp, Tây Ban Nha, Đức và Trung.
+- Tìm theo ý nghĩa vẫn ra đúng đoạn dù không trùng chữ (*"kinh đô"* vẫn ra đoạn viết *"thủ đô"*). Chạy miễn phí, không cần mạng với **Bộ cài → Bộ đọc hiểu chạy trên máy**: bản [Cơ bản](https://www.npmjs.com/package/researchbook-e5-vien) (Việt, Anh, Pháp) hoặc [Nâng cao](https://www.npmjs.com/package/researchbook-e5-multi) (thêm Trung, Tây Ban Nha, Đức, Nhật, Hàn, Nga…; nên dùng khi có tài liệu tiếng Trung, Tây Ban Nha hoặc Đức), hoặc dùng bộ đọc hiểu của Gemini, OpenAI, Voyage AI, Cohere, Jina AI.
+- Thêm bộ đọc hiểu chạy trên máy: BGE-M3 (tốt nhất, hơn 100 ngôn ngữ) và Granite 97M (nhẹ), cùng bộ xếp hạng lại chạy trên máy (BGE Reranker v2 M3, bật khi cần).
 - Notebook nhỏ được gửi toàn bộ; notebook lớn tự chuyển sang tìm kiếm.
+- **Tìm trong mọi notebook** cùng lúc, hoặc **Hỏi AI trên mọi notebook**: AI tách câu hỏi thành vài lượt tìm rồi viết một câu trả lời có trích dẫn từ tất cả notebook (bỏ qua notebook có mật khẩu).
 
 ### 🎓 Studio
 
-Biến nguồn thành tóm tắt, câu hỏi thường gặp, mục lục chủ đề, dòng thời gian, hướng dẫn ôn tập, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ và tóm tắt âm thanh (nghe như podcast, hai người dẫn hoặc một người đọc). Mọi kết quả được lưu thành ghi chú, xuất được ra Markdown.
+Biến nguồn thành tóm tắt, câu hỏi thường gặp, mục lục chủ đề, dòng thời gian, hướng dẫn ôn tập, bài kiểm tra, sơ đồ tư duy, thẻ ghi nhớ và tóm tắt âm thanh (nghe như podcast, hai người dẫn hoặc một người đọc). **Mẫu prompt**: chọn mẫu có sẵn (phân tích bài báo khoa học, phản biện lập luận, thuật ngữ…) hoặc tự viết, chạy trên một nguồn, hoặc để mẫu tự chạy mỗi khi thêm nguồn mới. Mọi kết quả được lưu thành ghi chú, xuất được ra Markdown.
+
+### 🎬 YouTube, âm thanh và video
+
+Dán link YouTube để lấy phụ đề kèm mốc thời gian (không cần API key). Tệp âm thanh (MP3, M4A, WAV…) và video (MP4, MOV, WebM) được Google Gemini chép lời kèm mốc thời gian (cần key Gemini). Thêm tệp hoặc link đã có trong notebook thì ResearchBook hỏi lại trước.
 
 ### 💰 Kiểm soát chi phí
 
@@ -191,7 +198,7 @@ Mở `http://127.0.0.1:8000`. Mọi thứ (notebook, ghi chú, API key, bản sa
 | `rsbook stop` | Tắt ResearchBook |
 | `rsbook status` | Đang chạy không, phiên bản, dung lượng, có bản mới không |
 | `rsbook update` | Cập nhật lên bản mới nhất (hoặc bấm **Cập nhật bản mới** trong app) |
-| `rsbook lang vi` | Ngôn ngữ cửa sổ lệnh: `vi`, `en`, `fr`, `zh`, `es` |
+| `rsbook lang vi` | Ngôn ngữ cửa sổ lệnh: `vi`, `en`, `fr`, `zh`, `es`, `de` |
 | `rsbook mcp config` | In cấu hình MCP dán sẵn cho trợ lý AI |
 | `rsbook report` | Tạo tệp báo lỗi (không chứa tài liệu hay API key) |
 | `rsbook uninstall` | Xoá dữ liệu của ResearchBook rồi gỡ chương trình (có hỏi xác nhận) |
@@ -206,7 +213,7 @@ Mở `http://127.0.0.1:8000`. Mọi thứ (notebook, ghi chú, API key, bản sa
 - API key không bao giờ hiện lại đầy đủ; key lưu cho cổng tuỳ chỉnh chỉ được gửi tới đúng địa chỉ đã lưu.
 - Mật khẩu notebook bảo vệ thao tác trong ứng dụng, **không mã hoá** tệp dữ liệu. Bản sao lưu chứa cả notebook có mật khẩu, hãy cất giữ cẩn thận.
 - Ứng dụng chỉ mở cho `127.0.0.1`. Trang web làm nguồn phải là địa chỉ Internet công khai, trừ máy chủ khai báo trong `URL_ALLOW_HOSTS`.
-- Không cần tài khoản, không quảng cáo, không thu thập dữ liệu sử dụng. Ngoài hãng AI bạn chọn, ResearchBook chỉ dùng Internet để tải Python lần đầu, kiểm tra bản mới, tải mục bạn cài trong **Bộ cài** và đọc trang web bạn thêm làm nguồn.
+- Không cần tài khoản, không quảng cáo, không thu thập dữ liệu sử dụng. Ngoài hãng AI bạn chọn, ResearchBook chỉ dùng Internet để tải Python lần đầu, kiểm tra bản mới, tải mục bạn cài trong **Bộ cài** và bộ đọc hiểu chạy trên máy, đọc trang web và lấy phụ đề YouTube bạn thêm làm nguồn. Tệp âm thanh và video bạn thêm được tải lên Gemini để chép lời.
 
 ---
 
@@ -218,7 +225,7 @@ Mở `http://127.0.0.1:8000`. Mọi thứ (notebook, ghi chú, API key, bản sa
 
 **Dùng được khi không có mạng?** Đọc, sắp xếp và tìm kiếm trên máy dùng được. Hỏi đáp và Studio cần hãng AI bạn đã cấu hình (hoặc model chạy trên máy qua cổng tương thích OpenAI).
 
-**Hỗ trợ ngôn ngữ nào?** Giao diện có tiếng Việt, Anh, Pháp, Trung, Tây Ban Nha. AI trả lời được bằng cả 5 thứ tiếng (hoặc theo ngôn ngữ câu hỏi); bộ đọc hiểu Nâng cao tìm được tài liệu ở nhiều thứ tiếng hơn.
+**Hỗ trợ ngôn ngữ nào?** Giao diện có tiếng Việt, Anh, Pháp, Trung, Tây Ban Nha, Đức. AI trả lời được bằng cả 6 thứ tiếng (hoặc theo ngôn ngữ câu hỏi); bộ đọc hiểu Nâng cao tìm được tài liệu ở nhiều thứ tiếng hơn.
 
 **Trợ lý AI có đọc được notebook có mật khẩu không?** Không. Những notebook đó chỉ mở được trên giao diện web.
 
@@ -241,7 +248,7 @@ Mở `http://127.0.0.1:8000`. Mọi thứ (notebook, ghi chú, API key, bản sa
 
 ## 🛠️ Công nghệ
 
-FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime với multilingual-e5-small · httpx (không dùng SDK của hãng) · lệnh và máy chủ MCP viết bằng Node.js (không thư viện ngoài).
+FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime (multilingual-e5-small, BGE-M3, Granite 97M, BGE Reranker v2 M3) · httpx (không dùng SDK của hãng) · lệnh và máy chủ MCP viết bằng Node.js (không thư viện ngoài).
 
 Tài liệu cho người phát triển (chạy từ mã nguồn, cấu hình, bảo mật, kiểm thử, phát hành): [docs/development.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/development.md) · quy ước đa ngôn ngữ: [docs/i18n.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/i18n.md).
 
@@ -250,6 +257,16 @@ Tài liệu cho người phát triển (chạy từ mã nguồn, cấu hình, b�
 ## 🤝 Đóng góp
 
 Mọi đóng góp đều quý: báo lỗi, dịch, tài liệu, mã nguồn. Bắt đầu từ [CONTRIBUTING.md](https://github.com/researchbook-team/ResearchBook/blob/main/CONTRIBUTING.md) và các [issue cho người mới](https://github.com/researchbook-team/ResearchBook/labels/good%20first%20issue); hỏi đáp ở [Discussions](https://github.com/researchbook-team/ResearchBook/discussions). Lỗi bảo mật xin báo riêng theo [SECURITY.md](https://github.com/researchbook-team/ResearchBook/blob/main/SECURITY.md).
+
+---
+
+## 📬 Liên hệ
+
+- Website chính thức: [huyrsbook.dev](https://huyrsbook.dev/)
+- Email: [khongcobiet1049@gmail.com](mailto:khongcobiet1049@gmail.com)
+- Discord: [discord.com/invite/8KA7KvGEp](https://discord.com/invite/8KA7KvGEp)
+- GitHub: [researchbook-team/ResearchBook](https://github.com/researchbook-team/ResearchBook)
+- npm: [researchbook](https://www.npmjs.com/package/researchbook)
 
 ---
 

@@ -1,6 +1,6 @@
 // Kiểu dữ liệu khớp với backend/app/schemas.py
 
-export type AnswerLang = "auto" | "vi" | "en" | "fr" | "zh" | "es";
+export type AnswerLang = "auto" | "vi" | "en" | "fr" | "zh" | "es" | "de";
 
 export interface Notebook {
   id: string;
@@ -155,7 +155,23 @@ export interface SystemAction {
   instance: string;
 }
 
-export type SourceType = "pdf" | "docx" | "txt" | "md" | "text" | "url" | "pptx" | "xlsx" | "image" | "audio" | "video";
+export type SourceType =
+  | "pdf"
+  | "docx"
+  | "txt"
+  | "md"
+  | "text"
+  | "url"
+  | "pptx"
+  | "xlsx"
+  | "image"
+  | "audio"
+  | "video"
+  | "epub"
+  | "html"
+  | "odt"
+  | "ods"
+  | "odp";
 export type SourceStatus = "pending" | "processing" | "ready" | "error";
 
 /** Thư mục nguồn trong notebook; một nguồn có thể nằm trong nhiều thư mục. */
@@ -864,8 +880,8 @@ export interface AutoTemplate {
   last_error: string | null;
 }
 
-/** Ngôn ngữ kết quả Studio (vi / en / fr / zh / es). */
-export type StudioLangCode = "vi" | "en" | "fr" | "zh" | "es";
+/** Ngôn ngữ kết quả Studio (vi / en / fr / zh / es / de). */
+export type StudioLangCode = "vi" | "en" | "fr" | "zh" | "es" | "de";
 
 /** GET /notebooks/{id}/studio/lang: ngôn ngữ kết quả Studio khi không nhập mô tả + tên hai người dẫn podcast. */
 export interface StudioLang {

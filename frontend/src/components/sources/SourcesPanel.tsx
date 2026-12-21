@@ -58,6 +58,11 @@ const TYPE_LABEL: Record<string, string> = {
   text: N("Văn bản"),
   url: "Web",
   image: N("Ảnh"),
+  epub: "EPUB",
+  html: "HTML",
+  odt: "ODT",
+  ods: "ODS",
+  odp: "Slide",
 };
 
 type ViewMode = "list" | "folders";
@@ -1035,7 +1040,9 @@ function describe(s: Source): string {
     parts.push(t(TYPE_LABEL[s.type]));
   }
   if (s.page_count)
-    parts.push(s.type === "pptx" ? t("{n} slide", { n: s.page_count }) : t("{n} trang", { n: s.page_count }));
+    parts.push(
+      s.type === "pptx" || s.type === "odp" ? t("{n} slide", { n: s.page_count }) : t("{n} trang", { n: s.page_count }),
+    );
   if (s.ocr_model) parts.push("OCR");
   return parts.join(" · ") || t("Sẵn sàng");
 }

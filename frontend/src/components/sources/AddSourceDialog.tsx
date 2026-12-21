@@ -51,7 +51,7 @@ export async function keepNewFiles(
   return again ? files : fresh;
 }
 const ACCEPT =
-  ".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp,.mp3,.m4a,.wav,.ogg,.oga,.opus,.flac,.aac,.mp4,.m4v,.mov,.webm,.mpeg,.mpg";
+  ".pdf,.docx,.pptx,.xlsx,.epub,.html,.htm,.odt,.ods,.odp,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp,.mp3,.m4a,.wav,.ogg,.oga,.opus,.flac,.aac,.mp4,.m4v,.mov,.webm,.mpeg,.mpg";
 
 export default function AddSourceDialog({
   notebookId,
@@ -172,7 +172,7 @@ export default function AddSourceDialog({
           </span>
           <p className="text-sm font-medium text-fg">{t("Kéo thả tệp vào đây hoặc bấm để chọn")}</p>
           <p className="text-xs text-fg-2">
-            {t("PDF, Word, PowerPoint, Excel, TXT, MD, ảnh (PNG/JPG/WebP) · tối đa 50 MB mỗi tệp")}
+            {t("PDF, Word, PowerPoint, Excel, EPUB, HTML, ODT/ODS/ODP, TXT, MD, ảnh (PNG/JPG/WebP) · tối đa 50 MB mỗi tệp")}
           </p>
           <p className="max-w-sm text-[11px] leading-relaxed text-fg-3">
             {t("PDF scan và ảnh chụp tài liệu được AI đọc chữ (tính phí theo model có \"vision\"; xem chi phí ở trang Chi phí).")}

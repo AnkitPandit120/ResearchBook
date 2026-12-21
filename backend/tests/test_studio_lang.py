@@ -36,10 +36,11 @@ SCRIPTS = {
     "fr": "Hugo : Bonjour Léa, on parle de la Révolution [1].\nLéa : Oui, tout commence en 1789 [1].",
     "zh": "小明：小雅你好，今天我们聊聊法国大革命 [1]。\n**小雅：** 好的，一切始于 1789 年 [1]。",
     "es": "Carlos: ¡Hola, Lucía! Hoy hablamos de la Revolución francesa [1].\nLucía: Sí, todo empezó en 1789 [1].",
+    "de": "Jonas: Hallo Lena, heute geht es um die Französische Revolution [1].\n**Lena:** Ja, alles begann 1789 [1].",
 }
 # Tên ngôn ngữ trong mục NGÔN NGỮ ĐẦU RA của prompt -> mã ngôn ngữ (kịch bản giả trả về theo đó).
 PROMPT_LANG = {"tiếng Anh (English)": "en", "tiếng Pháp (français)": "fr", "tiếng Trung giản thể (简体中文)": "zh",
-               "tiếng Tây Ban Nha (español)": "es"}
+               "tiếng Tây Ban Nha (español)": "es", "tiếng Đức (Deutsch)": "de"}
 
 class LangProvider(ScriptedProvider):
     """Kịch bản podcast theo ngôn ngữ của yêu cầu (đọc từ mục NGÔN NGỮ ĐẦU RA); tác vụ khác như ScriptedProvider."""
@@ -169,6 +170,20 @@ def test_fixed_setting_wins(client, studio, nb_vi):
     assert "### Tarjeta 1" in prompt and "**Pregunta:**" in prompt and "**Respuesta:**" in prompt
     assert "Redacta todo el resultado en español." in prompt
     assert _note(client, ev)["title"].startswith("6 tarjetas de estudio · ")
+    # Tiếng Đức cố định.
+    _set_lang(client, nb_vi, "de")
+    assert client.get(f"/api/notebooks/{nb_vi}/studio/lang").json() == {
+        "lang": "de", "setting": "de", "doc_lang": None, "hosts": {"Minh": "Jonas", "Lan": "Lena"}}
+    _, ev = run(client, nb_vi, "quiz", count=5)
+    prompt = provider.calls[-1]["messages"][-1].content
+    assert dict(ev)["start"]["lang"] == "de" and provider.calls[-1]["system"] == system_prompt("de")
+    assert "### Frage 1. <Fragetext>" in prompt and "**Antwort:**" in prompt and "**Erklärung:**" in prompt
+    assert "Verfasse das gesamte Ergebnis auf Deutsch." in prompt and "### Câu" not in prompt
+    assert _note(client, ev)["title"].startswith("Quiz mit 5 Fragen · ")
+    _, ev = run(client, nb_vi, "flashcards", count=6)
+    prompt = provider.calls[-1]["messages"][-1].content
+    assert "### Karte 1" in prompt and "**Frage:**" in prompt and "**Antwort:**" in prompt
+    assert _note(client, ev)["title"].startswith("6 Lernkarten · ")
     assert client.get("/api/notebooks/khong-co/studio/lang").status_code == 404
 
 def test_map_reduce_in_output_language(client, studio, monkeypatch):
@@ -197,11 +212,12 @@ def test_map_reduce_in_output_language(client, studio, monkeypatch):
 
 def test_prompts_per_language():
     assert "Sau câu trả lời, đề xuất" not in SYSTEM_PROMPT and "Bảo mật" in SYSTEM_PROMPT   # bỏ quy tắc gợi ý của chat
-    assert SYSTEM_PROMPT == system_prompt("vi") == system_prompt(None) == system_prompt("de")
+    assert SYSTEM_PROMPT == system_prompt("vi") == system_prompt(None) == system_prompt("it")
     assert "Write the entire output in English." in system_prompt("en")
     assert "Rédigez l'intégralité du résultat en français." in system_prompt("fr")
     assert "请用简体中文撰写全部内容。" in system_prompt("zh") and "Redacta todo el resultado en español." in system_prompt("es")
-    assert set(LANGS) == {"vi", "en", "fr", "zh", "es"}
+    assert "Verfasse das gesamte Ergebnis auf Deutsch." in system_prompt("de")
+    assert set(LANGS) == {"vi", "en", "fr", "zh", "es", "de"}
     for lang in LANGS:
         w = WORDS[lang]
         quiz = quiz_instructions(7, lang)
@@ -231,6 +247,11 @@ def test_prompts_per_language():
     assert "### 第 1 题：<题目内容>" in quiz_instructions(5, "zh") and "**答案：** <一个字母" in quiz_instructions(5, "zh")
     assert "### 卡片 1\n**问：** <正面" in flashcard_instructions(5, "zh")
     assert "### Pregunta 1. <enunciado" in quiz_instructions(5, "es")
+    assert "## Kernaussagen" in task_instructions(TASKS["summary"], lang="de")
+    assert "## Lernziele" in task_instructions(TASKS["study_guide"], lang="de")
+    assert "\"# <zentrales Thema>\"" in task_instructions(TASKS["mindmap"], lang="de")
+    assert "### Frage 1. <Fragetext>" in quiz_instructions(5, "de")
+    assert "### Karte 1\n**Frage:** <Vorderseite" in flashcard_instructions(5, "de")
 
 def test_note_titles_per_language():
     assert note_title("quiz", "vi", 10).startswith("Bài kiểm tra 10 câu · ")
@@ -248,6 +269,10 @@ def test_note_titles_per_language():
     assert note_title("flashcards", "es", 20).startswith("20 tarjetas de estudio · ")
     assert note_title("audio", "es", None, 2).startswith("Resumen en audio de 2 min · ")
     assert note_title("timeline", "es").startswith("Cronología · ")
+    assert note_title("quiz", "de", 10).startswith("Quiz mit 10 Fragen · ")
+    assert note_title("flashcards", "de", 20).startswith("20 Lernkarten · ")
+    assert note_title("audio", "de", None, 5).startswith("Audio-Zusammenfassung (5 Min.) · ")
+    assert note_title("timeline", "de").startswith("Zeitleiste · ")
     assert re.fullmatch(r"Timeline · \d\d-\d\d \d\dh\d\d", note_title("timeline", "en"))
 
 # ------------------------------------------------------------------ bộ đọc nhãn của giao diện
@@ -303,14 +328,21 @@ def test_frontend_markers_read_every_language():
     assert rx["CARD_SIDES"].search("**问题：** 甲\n**答案：** 乙 [1]").groups() == ("甲\n", "乙 [1]")
     assert rx["CARD_SPLIT"].split("### 卡片 4\nx")[1] == "4"
     assert rx["SPEAKER"].match("Lucia: hola").group(1) == "Lucia"
+    # Biến thể tiếng Đức AI hay viết.
+    assert rx["QUIZ_ANSWER"].match("**Richtige Antwort:** B").group(1) == "B"
+    assert rx["QUIZ_ANSWER"].match("**Lösung:** C").group(1) == "C"
+    assert rx["QUIZ_EXPLAIN"].match("**Begründung:** weil [2]").group(1) == "weil [2]"
+    assert rx["CARD_SIDES"].search("**Vorderseite:** a\n**Rückseite:** b").groups() == ("a\n", "b")
+    assert rx["CARD_SPLIT"].split("### Lernkarte 5\nx")[1] == "5"
 
 # ------------------------------------------------------------------ tóm tắt âm thanh
 
-SPEAKER_IDS = {"en": ["James", "Emma"], "fr": ["Hugo", "Lea"], "zh": ["Xiaoming", "Xiaoya"], "es": ["Carlos", "Lucia"]}
+SPEAKER_IDS = {"en": ["James", "Emma"], "fr": ["Hugo", "Lea"], "zh": ["Xiaoming", "Xiaoya"], "es": ["Carlos", "Lucia"],
+               "de": ["Jonas", "Lena"]}
 AUDIO_TITLES = {"en": "2-minute audio overview", "fr": "Résumé audio de 2 min", "zh": "2 分钟音频概览",
-                "es": "Resumen en audio de 2 min"}
+                "es": "Resumen en audio de 2 min", "de": "Audio-Zusammenfassung (2 Min.)"}
 
-@pytest.mark.parametrize("lang", ["en", "fr", "zh", "es"])
+@pytest.mark.parametrize("lang", ["en", "fr", "zh", "es", "de"])
 def test_audio_hosts_and_voices_follow_language(client, studio, nb_vi, lang):
     provider, fake = studio
     _set_lang(client, nb_vi, lang)
@@ -352,12 +384,17 @@ def test_script_parsing_any_language():
         ("Minh", "Bonjour Léa, on parle de la Révolution."), ("Lan", "Oui, tout commence en 1789.")]
     assert audio_mod.parse_turns("JAMES: Hi.\n**Emma:** Hello.\nLea: Salut.", "dialogue") == [
         ("Minh", "Hi."), ("Lan", "Hello."), ("Lan", "Salut.")]
-    assert [audio_mod.script_lang(SCRIPTS[k]) for k in ("vi", "en", "fr", "zh", "es")] == ["vi", "en", "fr", "zh", "es"]
+    langs = ("vi", "en", "fr", "zh", "es", "de")
+    assert [audio_mod.script_lang(SCRIPTS[k]) for k in langs] == list(langs)
     assert audio_mod.script_lang("Một đoạn đọc không có người dẫn.") == "vi"
     # Bài "Một người đọc" (không có tên người dẫn): đoán theo chữ.
     assert audio_mod.script_lang("法国大革命始于一七八九年。人民攻占了巴士底狱。") == "zh"
     assert audio_mod.script_lang("La Revolución francesa empezó en 1789. El pueblo de París tomó la Bastilla y el rey "
                                  "fue ejecutado en 1793.") == "es"
+    assert audio_mod.script_lang("Die Französische Revolution begann 1789. Das Volk von Paris stürmte die Bastille und "
+                                 "der König wurde 1793 hingerichtet.") == "de"
+    assert audio_mod.parse_turns(SCRIPTS["de"], "dialogue") == [
+        ("Minh", "Hallo Lena, heute geht es um die Französische Revolution."), ("Lan", "Ja, alles begann 1789.")]
     # Tiếng Trung: dấu hai chấm toàn khổ, tên in đậm; tên tiếng Tây Ban Nha có hoặc không dấu.
     assert audio_mod.parse_turns(SCRIPTS["zh"], "dialogue") == [
         ("Minh", "小雅你好，今天我们聊聊法国大革命。"), ("Lan", "好的，一切始于 1789 年。")]
@@ -409,3 +446,8 @@ def test_export_chrome_follows_note_language(client, studio, nb_en):
     assert es.rstrip().endswith("_Exportado desde ResearchBook._")
     assert export_lang({**base, "content": "x", "meta": {"lang": "zh"}}) == "zh"
     assert export_lang({**base, "content": "x [1]"}, "es") == "es"
+    de = note_to_markdown({**base, "kind": "flashcards",
+                           "content": "Das sind meine Notizen über das Kapitel und was es sagt [1]."})
+    assert "## Zitierte Quellen" in de and "**S**, S. 4" in de and "_Lernkarten · Aktualisiert:" in de
+    assert de.rstrip().endswith("_Exportiert aus ResearchBook._")
+    assert export_lang({**base, "content": "x [1]"}, "de") == "de"

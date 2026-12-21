@@ -16,7 +16,7 @@
 
   [🚀 Démarrage rapide](#-démarrage-rapide) • [💡 Fonctionnalités](#-fonctionnalités-clés) • [🤖 MCP](#-utilisation-avec-les-assistants-ia-mcp) • [🐳 Docker](#-docker) • [❓ FAQ](#-faq)
 
-  [🇬🇧 English](../README.md) • [🇻🇳 Tiếng Việt](./README.vi.md) • [🇨🇳 简体中文](./README.zh-CN.md) • [🇪🇸 Español](./README.es.md)
+  [🇬🇧 English](../README.md) • [🇻🇳 Tiếng Việt](./README.vi.md) • [🇨🇳 简体中文](./README.zh-CN.md) • [🇪🇸 Español](./README.es.md) • [🇩🇪 Deutsch](./README.de.md)
 </div>
 
 ---
@@ -36,8 +36,8 @@
 - ✅ **Local d'abord** - notebooks, notes et clés restent dans un seul dossier sur votre ordinateur. Aucun compte.
 - ✅ **Citations cliquables** - chaque point reçoit un `[1]` ; cliquez dessus pour ouvrir le passage et la page exacts.
 - ✅ **Votre propre IA** - Gemini (offre gratuite), OpenAI, Claude, DeepSeek, Grok, Mistral, Qwen et plus de 10 autres, ainsi que toute passerelle compatible OpenAI / Anthropic. Limites de dépenses quotidiennes et mensuelles incluses.
-- ✅ **Vrais documents** - PDF (numérisés aussi, via OCR), Word, PowerPoint, Excel, images, Markdown, texte collé, pages web.
-- ✅ **Studio** - résumés, FAQ, plans thématiques, chronologies, guides de révision, quiz, cartes mentales, fiches de révision et résumés audio.
+- ✅ **Vrais documents** - PDF (numérisés aussi, via OCR), Word, PowerPoint, Excel, EPUB, OpenDocument (ODT/ODS/ODP), HTML, images, Markdown, texte collé, pages web, vidéos YouTube, fichiers audio et vidéo.
+- ✅ **Studio** - résumés, FAQ, plans thématiques, chronologies, guides de révision, quiz, cartes mentales, fiches de révision, résumés audio et vos propres modèles de prompt.
 - ✅ **Serveur MCP** - Claude Code, Codex, Antigravity, Cursor et VS Code peuvent chercher dans vos notebooks et les citer.
 
 ---
@@ -47,10 +47,10 @@
 ```
 ┌──────────────────────────┐        ┌──────────────────────────────────────┐
 │  Vos sources             │        │  ResearchBook (sur votre ordinateur) │
-│  PDF · DOCX · PPTX · XLSX│ ─────► │  • extrait le texte (+ OCR des scans)│
-│  images · pages web      │        │  • découpe en passages (avec pages)  │
+│  PDF · Office · EPUB     │ ─────► │  • extrait le texte (+ OCR des scans)│
+│  images · web · YouTube  │        │  • découpe en passages (avec pages)  │
 └──────────────────────────┘        │  • recherche par mots-clés (BM25)    │
-                                    │  • recherche sémantique (modèle E5   │
+                                    │  • recherche sémantique (modèle      │
 ┌──────────────────────────┐        │    local ou API d'embedding)         │
 │  Claude Code · Codex     │ ◄────► │  • serveur MCP (rsbook mcp)          │
 │  Antigravity · Cursor    │  MCP   └───────────────┬──────────────────────┘
@@ -83,7 +83,7 @@ Sous Windows, lancez ces commandes dans l'**Invite de commandes** (`cmd`). Le pr
 
 > *« Comment chaque étude a-t-elle sélectionné ses participants ? Cite la section méthodes de chaque article. »*
 
-Cliquez sur `[1]`, `[2]` dans la réponse pour lire les passages d'origine. L'interface est disponible en English, Tiếng Việt, Français, 简体中文 et Español (bouton drapeau dans la barre du haut).
+Cliquez sur `[1]`, `[2]` dans la réponse pour lire les passages d'origine. L'interface est disponible en English, Tiếng Việt, Français, 简体中文, Español et Deutsch (bouton drapeau dans la barre du haut).
 
 ---
 
@@ -94,18 +94,25 @@ Cliquez sur `[1]`, `[2]` dans la réponse pour lire les passages d'origine. L'in
 - Citations numérotées `[n]` pour chaque point ; survolez pour un aperçu, cliquez pour ouvrir le passage dans sa source.
 - Interrogez par chapitre, section ou article (*« que dit le chapitre 3 ? »*, *« Article 5 »*) et l'IA lit toute la partie concernée.
 - Style de réponse (par défaut, coach d'études ou vos propres instructions) et longueur (courte / moyenne / longue / adaptative).
-- Langue des réponses par notebook : celle de la question, ou toujours anglais / vietnamien / français. Posez une question dans une langue sur des documents dans une autre ; la question est traduite pour trouver les bons passages.
-- Suggestions de relance, enregistrement de n'importe quelle réponse en note, nouvel essai avec un autre modèle en un clic.
+- Langue des réponses par notebook : celle de la question, ou toujours anglais / vietnamien / français / chinois / espagnol / allemand. Posez une question dans une langue sur des documents dans une autre ; la question est traduite pour trouver les bons passages.
+- Plusieurs discussions par notebook, suggestions de relance, enregistrement de n'importe quelle réponse en note, nouvel essai avec un autre modèle en un clic.
+- Les diagrammes (Mermaid) s'affichent directement dans les réponses et les notes.
 
 ### 🔎 Recherche par mots-clés + sémantique (RAG)
 
-- Les passages sont trouvés avant tout envoi à l'IA : la recherche par mots-clés (BM25) gère les accents, les fautes de frappe, les pluriels et les abréviations en anglais, en français et en vietnamien.
-- La recherche sémantique trouve le bon passage même quand les mots diffèrent. Utilisez-la gratuitement et hors ligne avec le lecteur local : [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (anglais, vietnamien, français) ou [Avancé](https://www.npmjs.com/package/researchbook-e5-multi) (ajoute le chinois, l'espagnol, le japonais, le coréen, le russe… ; conseillé pour des documents en chinois ou en espagnol), ou bien les embeddings de Gemini, OpenAI, Voyage AI, Cohere ou Jina AI.
+- Les passages sont trouvés avant tout envoi à l'IA : la recherche par mots-clés (BM25) gère les accents, les fautes de frappe, les pluriels et les abréviations en anglais, en français, en espagnol, en allemand, en chinois et en vietnamien.
+- La recherche sémantique trouve le bon passage même quand les mots diffèrent. Utilisez-la gratuitement et hors ligne avec le lecteur local : [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (anglais, vietnamien, français) ou [Avancé](https://www.npmjs.com/package/researchbook-e5-multi) (ajoute le chinois, l'espagnol, l'allemand, le japonais, le coréen, le russe… ; conseillé pour des documents en chinois, en espagnol ou en allemand), ou bien les embeddings de Gemini, OpenAI, Voyage AI, Cohere ou Jina AI.
+- D'autres modèles locaux : BGE-M3 (la meilleure qualité, plus de 100 langues) et Granite 97M (léger), ainsi qu'un modèle de reclassement local facultatif (BGE Reranker v2 M3).
 - Les petits notebooks sont envoyés en entier ; les plus volumineux passent automatiquement à la recherche.
+- **Rechercher dans tous les notebooks** à la fois, ou **Demander à l'IA sur tous les notebooks** : elle planifie quelques recherches et rédige une seule réponse citée à partir de l'ensemble (les notebooks protégés par mot de passe sont ignorés).
 
 ### 🎓 Studio
 
-Transformez vos sources en résumés, FAQ, plans thématiques, chronologies, guides de révision, quiz, cartes mentales, fiches de révision et résumés audio (style podcast, à deux voix ou avec un seul narrateur). Chaque résultat est enregistré comme note et peut être exporté en Markdown.
+Transformez vos sources en résumés, FAQ, plans thématiques, chronologies, guides de révision, quiz, cartes mentales, fiches de révision et résumés audio (style podcast, à deux voix ou avec un seul narrateur). **Modèles de prompt** : choisissez-en un prêt à l'emploi (analyse d'article scientifique, critique de l'argumentation, termes et concepts…) ou écrivez le vôtre, lancez-le sur une seule source, ou laissez-le s'exécuter automatiquement sur chaque nouvelle source. Chaque résultat est enregistré comme note et peut être exporté en Markdown.
+
+### 🎬 YouTube, audio et vidéo
+
+Collez un lien YouTube pour importer ses sous-titres avec horodatage (aucune clé API nécessaire). Les fichiers audio (MP3, M4A, WAV…) et vidéo (MP4, MOV, WebM) sont transcrits avec horodatage par Google Gemini (clé Gemini requise). Ajouter un fichier ou un lien déjà présent dans le notebook demande d'abord confirmation.
 
 ### 💰 Maîtrise des coûts
 
@@ -191,7 +198,7 @@ Ouvrez `http://127.0.0.1:8000`. Tout (notebooks, notes, clés API, sauvegardes, 
 | `rsbook stop` | Arrête ResearchBook |
 | `rsbook status` | En cours d'exécution ou non, version, espace disque, mise à jour disponible |
 | `rsbook update` | Met à jour vers la dernière version (ou cliquez sur **Installer la mise à jour** dans l'application) |
-| `rsbook lang en` | Langue du terminal : `en`, `vi`, `fr`, `zh`, `es` |
+| `rsbook lang en` | Langue du terminal : `en`, `vi`, `fr`, `zh`, `es`, `de` |
 | `rsbook mcp config` | Configuration MCP prête à coller pour les assistants IA |
 | `rsbook report` | Crée un fichier de rapport de bug (sans documents ni clés API) |
 | `rsbook uninstall` | Supprime les données de ResearchBook et le désinstalle (demande confirmation) |
@@ -206,7 +213,7 @@ Ouvrez `http://127.0.0.1:8000`. Tout (notebooks, notes, clés API, sauvegardes, 
 - Les clés API ne sont jamais réaffichées en entier ; une clé enregistrée pour une passerelle personnalisée n'est envoyée qu'à l'adresse pour laquelle elle a été enregistrée.
 - Les mots de passe des notebooks protègent l'accès dans l'application ; ils ne chiffrent pas les fichiers. Les sauvegardes contiennent aussi les notebooks protégés : conservez-les avec soin.
 - L'application écoute uniquement sur `127.0.0.1`. Les pages web ajoutées comme sources doivent être des adresses Internet publiques, sauf si elles sont autorisées dans `URL_ALLOW_HOSTS`.
-- Aucun compte, aucune publicité, aucune télémétrie. En dehors de votre fournisseur d'IA, ResearchBook ne se connecte à Internet que pour télécharger Python au premier lancement, vérifier les mises à jour, télécharger les modules que vous installez et récupérer les pages web que vous ajoutez.
+- Aucun compte, aucune publicité, aucune télémétrie. En dehors de votre fournisseur d'IA, ResearchBook ne se connecte à Internet que pour télécharger Python au premier lancement, vérifier les mises à jour, télécharger les modules et les modèles locaux, et récupérer les pages web et les sous-titres YouTube que vous ajoutez. Les fichiers audio et vidéo que vous ajoutez sont envoyés à Gemini pour être transcrits.
 
 ---
 
@@ -218,7 +225,7 @@ Ouvrez `http://127.0.0.1:8000`. Tout (notebooks, notes, clés API, sauvegardes, 
 
 **Est-ce que ça marche hors ligne ?** La lecture, l'organisation et la recherche locale fonctionnent hors ligne. Les réponses et le Studio nécessitent le fournisseur d'IA que vous avez configuré (ou un modèle local derrière une passerelle compatible OpenAI).
 
-**Quelles langues ?** L'interface est disponible en anglais, vietnamien, français, chinois et espagnol. L'IA répond dans ces cinq langues (ou dans celle de votre question) ; le lecteur Avancé cherche dans des documents en bien d'autres langues.
+**Quelles langues ?** L'interface est disponible en anglais, vietnamien, français, chinois, espagnol et allemand. L'IA répond dans ces six langues (ou dans celle de votre question) ; le lecteur Avancé cherche dans des documents en bien d'autres langues.
 
 **Mon assistant peut-il lire les notebooks protégés par mot de passe ?** Non. Ces notebooks ne sont accessibles que dans l'application web.
 
@@ -240,7 +247,7 @@ Ouvrez `http://127.0.0.1:8000`. Tout (notebooks, notes, clés API, sauvegardes, 
 
 ## 🛠️ Technologies
 
-FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime avec multilingual-e5-small · httpx (sans SDK propriétaires) · CLI Node.js et serveur MCP (sans dépendances).
+FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime (multilingual-e5-small, BGE-M3, Granite 97M, BGE Reranker v2 M3) · httpx (sans SDK propriétaires) · CLI Node.js et serveur MCP (sans dépendances).
 
 Documentation développeur (lancer depuis les sources, configuration, sécurité, tests, versions) : [docs/development.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/development.md) · traductions : [docs/i18n.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/i18n.md).
 
@@ -249,6 +256,16 @@ Documentation développeur (lancer depuis les sources, configuration, sécurité
 ## 🤝 Contribuer
 
 Rapports de bugs, traductions, documentation et code sont les bienvenus. Commencez par [CONTRIBUTING.md](https://github.com/researchbook-team/ResearchBook/blob/main/CONTRIBUTING.md) et les [good first issues](https://github.com/researchbook-team/ResearchBook/labels/good%20first%20issue) ; posez vos questions dans [Discussions](https://github.com/researchbook-team/ResearchBook/discussions). Signalez les problèmes de sécurité en privé comme indiqué dans [SECURITY.md](https://github.com/researchbook-team/ResearchBook/blob/main/SECURITY.md).
+
+---
+
+## 📬 Contact
+
+- Site officiel : [huyrsbook.dev](https://huyrsbook.dev/)
+- E-mail : [khongcobiet1049@gmail.com](mailto:khongcobiet1049@gmail.com)
+- Discord : [discord.com/invite/8KA7KvGEp](https://discord.com/invite/8KA7KvGEp)
+- GitHub : [researchbook-team/ResearchBook](https://github.com/researchbook-team/ResearchBook)
+- npm : [researchbook](https://www.npmjs.com/package/researchbook)
 
 ---
 

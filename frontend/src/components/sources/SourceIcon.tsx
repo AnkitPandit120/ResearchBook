@@ -1,9 +1,11 @@
 import {
+  BookOpen,
+  Clapperboard,
+  FileCode2,
   FileSpreadsheet,
   FileText,
   FileType2,
   Globe,
-  Clapperboard,
   Image,
   Music,
   Presentation,
@@ -27,6 +29,12 @@ const STYLES: Record<string, { icon: typeof FileText; cls: string; label: string
   audio: { icon: Music, cls: "text-think", label: N("Âm thanh") },
   video: { icon: Clapperboard, cls: "text-danger", label: "Video" },
   youtube: { icon: TvMinimalPlay, cls: "text-danger", label: "YouTube" },
+  epub: { icon: BookOpen, cls: "text-accent-text", label: "EPUB" },
+  html: { icon: FileCode2, cls: "text-ok", label: "HTML" },
+  // OpenDocument (LibreOffice): cùng biểu tượng / màu với Word, Excel, PowerPoint.
+  odt: { icon: FileText, cls: "text-accent-text", label: "OpenDocument (.odt)" },
+  ods: { icon: FileSpreadsheet, cls: "text-ok", label: "OpenDocument (.ods)" },
+  odp: { icon: Presentation, cls: "text-warn", label: "OpenDocument (.odp)" },
 };
 
 const YOUTUBE_HOST = /^(?:[a-z0-9-]+\.)?(?:youtube\.com|youtube-nocookie\.com|youtu\.be)$/i;

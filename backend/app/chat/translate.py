@@ -6,7 +6,7 @@ nhỏ và rẻ dịch câu hỏi sang ngôn ngữ chính của tài liệu, rồ
 extra_queries=...): mỗi cách tìm chạy với từng câu, trộn chung bằng RRF).
 
 Chỉ dịch khi:
-- đoán được ngôn ngữ câu hỏi (vi / en / fr / zh / es) và ngôn ngữ chính của tài liệu, và hai ngôn ngữ khác nhau;
+- đoán được ngôn ngữ câu hỏi (vi / en / fr / zh / es / de) và ngôn ngữ chính của tài liệu, và hai ngôn ngữ khác nhau;
 - lượt này thật sự TÌM KIẾM (tài liệu quá lớn để gửi toàn bộ - gửi toàn bộ thì AI đọc hết, không cần dịch);
 - có model dùng được và hạn mức chi tiêu chưa chặn hãng đó.
 Model: model rẻ nhất CÙNG HÃNG với model đang chat (câu hỏi không bị gửi sang hãng khác), không có thì chính model
@@ -103,7 +103,7 @@ def needs_translation(question_lang: str | None, doc_lang: str | None) -> bool:
     return question_lang in LANGS and doc_lang in LANGS and question_lang != doc_lang
 
 
-_PREFIX = re.compile(r"^(?:bản\s*dịch|dịch|translation|traduction|traducción|traduccion|译文|翻译)\s*[:：\-–]\s*", re.I)
+_PREFIX = re.compile(r"^(?:bản\s*dịch|dịch|translation|traduction|traducción|traduccion|übersetzung|ubersetzung|译文|翻译)\s*[:：\-–]\s*", re.I)
 
 
 def clean(raw: str | None, original: str) -> str | None:
@@ -126,7 +126,7 @@ def _escape(text: str) -> str:
 
 
 async def translate_query(notebook_id: str, text: str, target: str, model, provider) -> str | None:
-    """Bản dịch `text` sang `target` (vi / en / fr / zh / es), hoặc None (không dịch được: tìm bằng câu gốc)."""
+    """Bản dịch `text` sang `target` (vi / en / fr / zh / es / de), hoặc None (không dịch được: tìm bằng câu gốc)."""
     from ..services import budget
     from ..services.quick_ai import complete
 

@@ -17,6 +17,12 @@ FILE_TYPES: dict[str, str] = {
     ".markdown": "md",
     ".pptx": "pptx",
     ".xlsx": "xlsx",
+    ".epub": "epub",
+    ".html": "html",
+    ".htm": "html",
+    ".odt": "odt",
+    ".ods": "ods",
+    ".odp": "odp",
     ".png": "image",
     ".jpg": "image",
     ".jpeg": "image",
@@ -36,7 +42,6 @@ IMAGE_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", 
 UNSUPPORTED_HINTS: dict[str, str] = {
     ".doc": N_("File Word cũ (.doc) chưa được hỗ trợ. Hãy mở bằng Word và lưu lại thành .docx."),
     ".rtf": N_("File .rtf chưa được hỗ trợ. Hãy lưu lại thành .docx hoặc .txt."),
-    ".odt": N_("File .odt chưa được hỗ trợ. Hãy lưu lại thành .docx."),
     ".ppt": N_("File PowerPoint cũ (.ppt) chưa được hỗ trợ. Hãy lưu lại thành .pptx hoặc xuất ra PDF."),
     ".xls": N_("File Excel cũ (.xls) chưa được hỗ trợ. Hãy lưu lại thành .xlsx."),
     ".heic": N_("Ảnh .heic chưa được hỗ trợ. Hãy chuyển sang .jpg hoặc .png."),
@@ -64,6 +69,18 @@ def extract_file(path: Path, source_type: str) -> ExtractedDoc:
         from .office import extract_xlsx
 
         return extract_xlsx(path)
+    if source_type == "epub":
+        from .epub import extract_epub
+
+        return extract_epub(path)
+    if source_type == "html":
+        from .markup import extract_html_file
+
+        return extract_html_file(path)
+    if source_type in ("odt", "ods", "odp"):
+        from . import odf
+
+        return {"odt": odf.extract_odt, "ods": odf.extract_ods, "odp": odf.extract_odp}[source_type](path)
     raise IngestError(tr("Loại nguồn không hỗ trợ: {type}", type=source_type))
 
 

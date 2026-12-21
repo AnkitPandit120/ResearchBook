@@ -144,6 +144,10 @@ Chỉ cần bấm đúp `start.bat`. Script chỉ cài lại thư viện hoặc 
   | Word `.docx` | Giữ tiêu đề, danh sách, bảng. Không hỗ trợ `.doc` cũ (hãy "Lưu thành" `.docx`) |
   | PowerPoint `.pptx` | Chữ trên slide, bảng, ghi chú người thuyết trình; mỗi slide là một "trang" để trích dẫn |
   | Excel `.xlsx` | Mỗi sheet thành một mục, mỗi hàng một dòng; bỏ sheet ẩn. Chỉ đọc giá trị, không đọc công thức hay biểu đồ |
+  | OpenDocument `.odt` | Như Word (tiêu đề, danh sách, bảng, in đậm / nghiêng, chú thích cuối trang); bỏ mục lục tự sinh, bình luận, phần đã xoá. Có số trang khi tệp lưu từ LibreOffice (dấu ngắt trang mềm) |
+  | OpenDocument `.ods` / `.odp` | Như Excel / PowerPoint (sheet ẩn bị bỏ; mỗi trang chiếu là một "trang", kèm ghi chú người thuyết trình) |
+  | EPUB `.epub` | Các chương theo thứ tự đọc (spine), tiêu đề chương thành mục; bỏ trang mục lục. Sách có DRM báo lỗi |
+  | HTML `.html` / `.htm` | Trang lưu về máy hoặc tài liệu xuất ra HTML: đọc trọn theo cấu trúc, bỏ menu / đầu / chân trang; có một `<main>` / `<article>` thì chỉ lấy phần đó. Tự nhận bảng mã |
   | `.txt`, `.md` | Tự nhận bảng mã UTF-8, UTF-16, Windows-1258… |
   | Trang web | Lấy nội dung chính, bỏ menu/quảng cáo; link tới file PDF cũng được |
   | Dán văn bản | Tối đa 2 triệu ký tự |
@@ -477,7 +481,8 @@ Nhật ký lỗi hiện trong cửa sổ `start.bat`. Khi báo lỗi, hãy chụ
 
 - OCR do AI làm nên có thể đọc sai chữ viết tay, bản scan mờ/nghiêng; nên đối chiếu chỗ quan trọng với bản gốc. PDF scan chỉ gửi được cho Gemini, Claude, GPT; DeepSeek/Groq chỉ đọc được ảnh.
 - Tìm theo ý nghĩa mặc định chạy trên máy (miễn phí, không cần key). Lần đầu một sổ tay dùng một bộ đọc hiểu mới thì toàn bộ đoạn được mã hoá ở nền (bộ qua API tốn thêm một ít phí); đổi về bộ đã đọc trước đó thì không tốn gì. Khi cập nhật lên bản đổi cách mã hoá trên máy (như bản chia khúc 256 token), các đoạn được mã hoá lại ở nền.
-- Không hỗ trợ `.doc`, `.ppt`, `.xls` cũ, ảnh `.heic`, audio/video, EPUB. PowerPoint/Excel chỉ đọc chữ, không đọc ảnh/biểu đồ/công thức.
+- Không hỗ trợ `.doc`, `.ppt`, `.xls` cũ, `.rtf`, ảnh `.heic`, audio/video, EPUB có DRM, tệp OpenDocument đặt mật khẩu.
+  PowerPoint/Excel/OpenDocument chỉ đọc chữ, không đọc ảnh/biểu đồ/công thức.
 - Trang web cần JavaScript để hiện nội dung, trang cần đăng nhập, hoặc trang chặn bot sẽ không lấy được.
 - Câu trả lời không có trích dẫn hoặc trích dẫn chưa sát vẫn có thể xảy ra (do AI); app chỉ bảo đảm chip `[n]` trỏ đúng đoạn đã gửi.
 - Khôi phục bản sao lưu toàn bộ phải làm bằng tay (giải nén vào `data`), không làm trong app để tránh ghi đè dữ liệu đang mở.
@@ -517,7 +522,8 @@ backend/
     security.py         Host allowlist, chống CSRF, giới hạn body, header bảo mật
     config.py, db.py    cấu hình, SQLite + migration (migrations/001..008)
     routers/            notebooks, sources, folders (thư mục nguồn), retrieval, chat, notes, studio, backup
-    ingest/             pdf, word, office (pptx/xlsx), text, url (chặn SSRF), ocr (AI đọc chữ)
+    ingest/             pdf, word, office (pptx/xlsx), odf (odt/ods/odp), epub, markup (html), text, url (chặn SSRF),
+                        ocr (AI đọc chữ)
     services/           chunker, ingestion (xử lý nền), vi_text, budget (nhật ký chi phí, ngân sách),
                         backup (sao lưu, tự sao lưu trước khi cập nhật, xuất/nhập notebook), whatsnew (Có gì mới,
                         hướng dẫn lần đầu), tokencal (hiệu chỉnh ước tính token theo hãng), uvtool, addons, cleanup,

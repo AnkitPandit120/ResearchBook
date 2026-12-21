@@ -286,6 +286,7 @@ export const ANSWER_LANGS: { key: AnswerLang; label: string; hint: string }[] = 
     label: N("Tiếng Tây Ban Nha"),
     hint: N("AI luôn trả lời bằng tiếng Tây Ban Nha, dù bạn hỏi bằng tiếng nào."),
   },
+  { key: "de", label: N("Tiếng Đức"), hint: N("AI luôn trả lời bằng tiếng Đức, dù bạn hỏi bằng tiếng nào.") },
 ];
 
 /** Biểu tượng của một lựa chọn: cờ cho ngôn ngữ cố định, biểu tượng "dịch" cho Mặc định. */

@@ -67,9 +67,9 @@ ADDONS: tuple[Addon, ...] = (
              "API key, tài liệu không rời khỏi máy. Bản nhẹ, đủ cho hầu hết tài liệu."),
           "requirements-embed.txt", EMBED_MODULES, 70, 150, variant="vien"),
     Addon("local-embed-multi", N_("Bộ đọc hiểu chạy trên máy · Nâng cao"),
-          N_("Như bộ Cơ bản nhưng đọc hiểu cả tài liệu tiếng Trung, Tây Ban Nha, Nhật, Hàn, Nga, Đức, Ả Rập… kể cả khi "
-             "bạn hỏi bằng ngôn ngữ khác. Nên cài nếu tài liệu của bạn có tiếng Trung hoặc tiếng Tây Ban Nha. Chỉ cần "
-             "một trong hai bộ."),
+          N_("Như bộ Cơ bản nhưng đọc hiểu cả tài liệu tiếng Trung, Tây Ban Nha, Đức, Nhật, Hàn, Nga, Ả Rập… kể cả khi "
+             "bạn hỏi bằng ngôn ngữ khác. Nên cài nếu tài liệu của bạn có tiếng Trung, tiếng Tây Ban Nha hoặc tiếng "
+             "Đức. Chỉ cần một trong hai bộ."),
           "requirements-embed.txt", EMBED_MODULES, 110, 215, variant="multi"),
 )
 

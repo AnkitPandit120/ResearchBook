@@ -91,7 +91,7 @@ def _question_part(call) -> str:
 
 
 def test_language_block_and_reminder_units():
-    assert language_block("auto") == "" and language_block(None) == "" and language_block("de") == ""
+    assert language_block("auto") == "" and language_block(None) == "" and language_block("it") == ""
     fr = language_block("fr")
     assert "=== NGÔN NGỮ TRẢ LỜI ===" in fr and "tiếng Pháp (français)" in fr and "Rédigez" in fr
     assert "<followups>" in fr and "CÁCH TRẢ LỜI RIÊNG" in fr
@@ -488,3 +488,52 @@ def test_autotitle_and_followups_in_chinese_and_spanish():
     assert _clean_generated_title("标题：《红楼梦》人物关系研究。") == "《红楼梦》人物关系研究"
     assert _clean_generated_title("Título: La Revolución francesa") == "La Revolución francesa"
     assert parse_questions("1、原因？\n2. 谁是主角？\n- ¿Qué pasa después?") == ["原因？", "谁是主角？", "¿Qué pasa después?"]
+
+DE_QUESTION = "Warum hat der König die Hauptstadt verlegt?"
+
+def test_german_language_units():
+    from app.chat.followups import parse_questions
+    from app.services.autotitle import _clean_generated_title, system_prompt
+
+    de = language_block("de")
+    assert "tiếng Đức (Deutsch)" in de and "Schreibe die gesamte Antwort auf Deutsch." in de and "<followups>" in de
+    assert "tiếng Đức (Deutsch) (ngôn ngữ của câu hỏi)" in language_reminder("auto", "de")
+    fixed = language_reminder("de", "es")
+    assert "bắt buộc" in fixed and "Deutsch" in fixed and "español" not in fixed
+    block = style_block("custom", "default", "Trả lời bằng tiếng Việt.", "de")
+    assert "riêng NGÔN NGỮ TRẢ LỜI thì luôn theo thiết lập" in block
+    assert "hỏi tiếng Đức thì tiếng" in SYSTEM_PROMPT
+    assert chat_service.question_language(DE_QUESTION, []) == "de"
+    history = [ChatMessage("user", "Worum geht es in Kapitel 3?"), ChatMessage("assistant", "...")]
+    assert chat_service.question_language("ok", history) == "de"
+    assert translate_mod.needs_translation("de", "vi") and translate_mod.needs_translation("en", "de")
+    assert not translate_mod.needs_translation("de", "de")
+    assert translate_mod.clean("Übersetzung: Warum?", "Tại sao?") == "Warum?"
+    assert "tiếng Đức (Deutsch)" in system_prompt("de") and "tiếng Đức thì tiếng Đức" in system_prompt("auto")
+    assert _clean_generated_title("Titel: „Die Verwandlung“.") == "Die Verwandlung"
+    assert _clean_generated_title("Titel: Die Verwandlung von Kafka.") == "Die Verwandlung von Kafka"
+    assert parse_questions("1. Warum?\n- Was passiert danach?") == ["Warum?", "Was passiert danach?"]
+    # Hỏi AI trên mọi notebook: trả lời bằng tiếng Đức khi hỏi bằng tiếng Đức.
+    from app.chat.ask import language_line
+
+    line = language_line(DE_QUESTION)
+    assert "tiếng Đức (Deutsch)" in line and "Schreibe die gesamte Antwort auf Deutsch." in line
+
+def test_german_answers_in_chat(client, lang_fake, nb):  # noqa: F811
+    nid, _ = nb
+    chat(client, nid, question="Wo besiegte Ngo Quyen das Heer der Südlichen Han?")
+    de_call = lang_fake.calls[-1]
+    assert "tiếng Đức (Deutsch) (ngôn ngữ của câu hỏi)" in _question_part(de_call)
+    _set_lang(client, nid, "de")
+    chat(client, nid, question="Who is Ngo Quyen?")
+    call = lang_fake.calls[-1]
+    assert call["system"].endswith(language_block("de"))
+    assert "NGÔN NGỮ TRẢ LỜI (bắt buộc, người dùng đã cố định): tiếng Đức (Deutsch)" in _question_part(call)
+
+def test_german_question_is_translated_for_search(client, lang_fake, big_nb):
+    r, events = chat(client, big_nb, question=DE_QUESTION)
+    assert r.status_code == 200
+    start = dict(events)["start"]
+    assert start["retrieval"]["mode"] == "search" and start["retrieval"]["translated_query"] == TRANSLATION
+    tcall = lang_fake.translate_calls[-1]
+    assert "tiếng Việt" in tcall["system"] and tcall["messages"][-1].content == f"<question>\n{DE_QUESTION}\n</question>"

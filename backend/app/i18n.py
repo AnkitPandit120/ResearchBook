@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Iterator
 from urllib.parse import parse_qs
 
-LANGS = ("vi", "en", "fr", "zh", "es")
+LANGS = ("vi", "en", "fr", "zh", "es", "de")
 DEFAULT = "vi"
 HEADER = b"x-rb-lang"
 
@@ -67,7 +67,7 @@ def _catalog(lang: str) -> dict:
 def _plural(lang: str, n: float) -> str:
     if lang == "fr":
         return "one" if 0 <= n < 2 else "other"
-    if lang in ("en", "es"):
+    if lang in ("en", "es", "de"):
         return "one" if n == 1 else "other"
     return "other"  # vi, zh: không chia số nhiều
 
@@ -97,7 +97,7 @@ def tr(text: str, /, **kw: object) -> str:
 
 
 def fmt_num(n: int) -> str:
-    """Số nguyên có dấu tách hàng nghìn theo ngôn ngữ: 1.234.567 (vi, es) / 1,234,567 (en, zh) / 1 234 567 (fr)."""
+    """Số nguyên có dấu tách hàng nghìn theo ngôn ngữ: 1.234.567 (vi, es, de) / 1,234,567 (en, zh) / 1 234 567 (fr)."""
     return f"{n:,}".replace(",", {"en": ",", "zh": ",", "fr": "\u202f"}.get(_lang.get(), "."))
 
 

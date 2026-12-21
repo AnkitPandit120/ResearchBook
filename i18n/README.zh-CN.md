@@ -16,7 +16,7 @@
 
   [🚀 快速开始](#-快速开始) • [💡 功能](#-主要功能) • [🤖 MCP](#-配合-ai-助手使用mcp) • [🐳 Docker](#-docker) • [❓ 常见问题](#-常见问题)
 
-  [🇬🇧 English](../README.md) • [🇻🇳 Tiếng Việt](./README.vi.md) • [🇫🇷 Français](./README.fr.md) • [🇪🇸 Español](./README.es.md)
+  [🇬🇧 English](../README.md) • [🇻🇳 Tiếng Việt](./README.vi.md) • [🇫🇷 Français](./README.fr.md) • [🇪🇸 Español](./README.es.md) • [🇩🇪 Deutsch](./README.de.md)
 </div>
 
 ---
@@ -36,8 +36,8 @@
 - ✅ **本地优先** - 笔记本、笔记和密钥都保存在你电脑上的一个文件夹里。无需账号。
 - ✅ **可点击的引用** - 每个要点都带有 `[1]` 这样的编号；点击即可打开对应的原文段落和页码。
 - ✅ **自带 AI** - Gemini（有免费额度）、OpenAI、Claude、DeepSeek、Grok、Mistral、Qwen 等 10 多家，另支持任何 OpenAI / Anthropic 兼容网关。内置每日和每月花费上限。
-- ✅ **真实文档** - PDF（包括扫描件，通过 OCR 识别）、Word、PowerPoint、Excel、图片、Markdown、粘贴的文本、网页。
-- ✅ **Studio** - 摘要、常见问题、主题大纲、时间线、学习指南、测验、思维导图、抽认卡和音频概览。
+- ✅ **真实文档** - PDF（包括扫描件，通过 OCR 识别）、Word、PowerPoint、Excel、EPUB、OpenDocument（ODT/ODS/ODP）、HTML、图片、Markdown、粘贴的文本、网页、YouTube 视频、音频和视频文件。
+- ✅ **Studio** - 摘要、常见问题、主题大纲、时间线、学习指南、测验、思维导图、抽认卡、音频概览，以及你自己的提示词模板。
 - ✅ **MCP 服务器** - Claude Code、Codex、Antigravity、Cursor 和 VS Code 可以搜索并引用你的笔记本。
 
 ---
@@ -47,10 +47,10 @@
 ```
 ┌──────────────────────────┐        ┌──────────────────────────────────────┐
 │  你的资料                │        │  ResearchBook（在你的电脑上）        │
-│  PDF · DOCX · PPTX · XLSX│ ─────► │  • 提取文本（扫描件使用 OCR）        │
-│  图片 · 网页             │        │  • 切分为段落，保留页码              │
+│  PDF · Office · EPUB     │ ─────► │  • 提取文本（扫描件使用 OCR）        │
+│  图片 · 网页 · YouTube   │        │  • 切分为段落，保留页码              │
 └──────────────────────────┘        │  • 关键词搜索（BM25）                │
-                                    │  • 语义搜索（本地 E5                 │
+                                    │  • 语义搜索（本地                    │
 ┌──────────────────────────┐        │    模型或嵌入 API）                  │
 │  Claude Code · Codex     │ ◄────► │  • MCP 服务器（rsbook mcp）          │
 │  Antigravity · Cursor    │  MCP   └───────────────┬──────────────────────┘
@@ -83,7 +83,7 @@ rsbook
 
 > *"每项研究是如何挑选参与者的？请引用每篇论文的方法部分。"*
 
-点击回答中的 `[1]`、`[2]` 即可阅读原文段落。界面支持 English、Tiếng Việt、Français、简体中文 和 Español（顶部栏的国旗按钮）。
+点击回答中的 `[1]`、`[2]` 即可阅读原文段落。界面支持 English、Tiếng Việt、Français、简体中文、Español 和 Deutsch（顶部栏的国旗按钮）。
 
 ---
 
@@ -94,18 +94,25 @@ rsbook
 - 每个要点都有编号引用 `[n]`；悬停可预览，点击可在资料中打开对应段落。
 - 按章、节或条款提问（*"第 3 章讲了什么？"*、*"第 5 条"*），AI 会读完整个部分。
 - 回答风格（默认、学习教练或你自己的指令）和长度（短 / 中 / 长 / 自适应）。
-- 每个笔记本可单独设置回答语言：跟随提问语言，或固定为英语 / 越南语 / 法语。可以用一种语言询问另一种语言的文档；问题会被翻译，以便找到正确的段落。
-- 追问建议、将任意回答保存为笔记、一键换用其他模型重试。
+- 每个笔记本可单独设置回答语言：跟随提问语言，或固定为英语 / 越南语 / 法语 / 中文 / 西班牙语 / 德语。可以用一种语言询问另一种语言的文档；问题会被翻译，以便找到正确的段落。
+- 每个笔记本可有多个对话、追问建议、将任意回答保存为笔记、一键换用其他模型重试。
+- 回答和笔记中可直接绘制图表（Mermaid）。
 
 ### 🔎 关键词 + 语义搜索（RAG）
 
-- 在向 AI 发送任何内容之前，先找出相关段落：关键词搜索（BM25）能处理英语、法语和越南语中的声调符号、拼写错误、单复数和缩写。
-- 即使用词不同，语义搜索也能找到正确的段落。可使用本地阅读器免费离线运行：[基础版](https://www.npmjs.com/package/researchbook-e5-vien)（英语、越南语、法语）或 [高级版](https://www.npmjs.com/package/researchbook-e5-multi)（增加中文、西班牙语、日语、韩语、俄语等；有中文或西班牙语文档时建议使用），也可使用 Gemini、OpenAI、Voyage AI、Cohere 或 Jina AI 的嵌入。
+- 在向 AI 发送任何内容之前，先找出相关段落：关键词搜索（BM25）能处理英语、法语、西班牙语、德语、中文和越南语中的声调符号、拼写错误、单复数和缩写。
+- 即使用词不同，语义搜索也能找到正确的段落。可使用本地阅读器免费离线运行：[基础版](https://www.npmjs.com/package/researchbook-e5-vien)（英语、越南语、法语）或 [高级版](https://www.npmjs.com/package/researchbook-e5-multi)（增加中文、西班牙语、德语、日语、韩语、俄语等；有中文、西班牙语或德语文档时建议使用），也可使用 Gemini、OpenAI、Voyage AI、Cohere 或 Jina AI 的嵌入。
+- 更多本地模型：BGE-M3（效果最好，支持 100 多种语言）和 Granite 97M（轻量），以及可选的本地重排序模型（BGE Reranker v2 M3）。
 - 小型笔记本会整体发送；大型笔记本会自动切换为搜索。
+- 可一次 **搜索所有笔记本**，或 **在所有笔记本中问 AI**：AI 会规划几次搜索，再根据全部结果写出一个带引用的回答（受密码保护的笔记本会被跳过）。
 
 ### 🎓 Studio
 
-将资料转换为摘要、常见问题、主题大纲、时间线、学习指南、测验、思维导图、抽认卡和音频概览（播客风格，两位主持人或一位旁白）。每个结果都会保存为笔记，并可导出为 Markdown。
+将资料转换为摘要、常见问题、主题大纲、时间线、学习指南、测验、思维导图、抽认卡和音频概览（播客风格，两位主持人或一位旁白）。**提示词模板**：选择内置模板（学术论文分析、论证批判性审读、术语与概念…）或自己编写，可在单个资料上运行，也可让它在每次添加新资料时自动运行。每个结果都会保存为笔记，并可导出为 Markdown。
+
+### 🎬 YouTube、音频和视频
+
+粘贴 YouTube 链接即可导入带时间戳的字幕（无需 API 密钥）。音频（MP3、M4A、WAV…）和视频（MP4、MOV、WebM）文件由 Google Gemini 转写并附带时间戳（需要 Gemini 密钥）。添加笔记本中已有的文件或链接时会先询问。
 
 ### 💰 费用控制
 
@@ -191,7 +198,7 @@ docker run -d --name researchbook --restart unless-stopped \
 | `rsbook stop` | 停止 ResearchBook |
 | `rsbook status` | 是否在运行、版本、磁盘占用、是否有可用更新 |
 | `rsbook update` | 更新到最新版本（或在应用中点击 **安装更新**） |
-| `rsbook lang en` | 终端语言：`en`、`vi`、`fr`、`zh`、`es` |
+| `rsbook lang en` | 终端语言：`en`、`vi`、`fr`、`zh`、`es`、`de` |
 | `rsbook mcp config` | 为 AI 助手生成可直接粘贴的 MCP 配置 |
 | `rsbook report` | 生成错误报告文件（不含文档，不含 API 密钥） |
 | `rsbook uninstall` | 删除 ResearchBook 的数据并卸载（会先请求确认） |
@@ -206,7 +213,7 @@ docker run -d --name researchbook --restart unless-stopped \
 - API 密钥永远不会被完整显示；为自定义网关保存的密钥只会发送到保存时对应的地址。
 - 笔记本密码用于保护应用内的访问，不会加密文件。备份中也包含受保护的笔记本，请妥善保管。
 - 应用只监听 `127.0.0.1`。作为资料的网页必须是公开的互联网地址，除非已在 `URL_ALLOW_HOSTS` 中允许。
-- 无需账号，没有广告，没有遥测。除了你的 AI 提供商，ResearchBook 只会在以下情况联网：首次运行时下载 Python、检查更新、下载你安装的扩展组件，以及抓取你添加的网页。
+- 无需账号，没有广告，没有遥测。除了你的 AI 提供商，ResearchBook 只会在以下情况联网：首次运行时下载 Python、检查更新、下载扩展组件和本地模型，以及抓取你添加的网页和 YouTube 字幕。你添加的音频和视频文件会上传到 Gemini 进行转写。
 
 ---
 
@@ -218,7 +225,7 @@ docker run -d --name researchbook --restart unless-stopped \
 
 **可以离线使用吗？** 阅读、整理和本地搜索都可以离线使用。回答和 Studio 需要你配置的 AI 提供商（或通过 OpenAI 兼容网关接入的本地模型）。
 
-**支持哪些语言？** 界面支持英语、越南语、法语、中文和西班牙语。AI 可用这五种语言回答（或按提问语言回答）；高级版阅读器可以搜索更多语言的文档。
+**支持哪些语言？** 界面支持英语、越南语、法语、中文、西班牙语和德语。AI 可用这六种语言回答（或按提问语言回答）；高级版阅读器可以搜索更多语言的文档。
 
 **我的助手能读取受密码保护的笔记本吗？** 不能。这些笔记本只能在网页应用中使用。
 
@@ -240,7 +247,7 @@ docker run -d --name researchbook --restart unless-stopped \
 
 ## 🛠️ 技术栈
 
-FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime 搭配 multilingual-e5-small · httpx（不使用厂商 SDK）· Node.js CLI 和 MCP 服务器（无依赖）。
+FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime (multilingual-e5-small, BGE-M3, Granite 97M, BGE Reranker v2 M3) · httpx（不使用厂商 SDK）· Node.js CLI 和 MCP 服务器（无依赖）。
 
 开发者文档（从源码运行、配置、安全、测试、发布）：[docs/development.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/development.md) · 翻译：[docs/i18n.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/i18n.md)。
 
@@ -249,6 +256,16 @@ FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwi
 ## 🤝 参与贡献
 
 欢迎提交错误报告、翻译、文档和代码。请先阅读 [CONTRIBUTING.md](https://github.com/researchbook-team/ResearchBook/blob/main/CONTRIBUTING.md) 和 [good first issues](https://github.com/researchbook-team/ResearchBook/labels/good%20first%20issue)；问题可在 [Discussions](https://github.com/researchbook-team/ResearchBook/discussions) 讨论。安全问题请按 [SECURITY.md](https://github.com/researchbook-team/ResearchBook/blob/main/SECURITY.md) 私下报告。
+
+---
+
+## 📬 联系我们
+
+- 官方网站：[huyrsbook.dev](https://huyrsbook.dev/)
+- 电子邮件：[khongcobiet1049@gmail.com](mailto:khongcobiet1049@gmail.com)
+- Discord：[discord.com/invite/8KA7KvGEp](https://discord.com/invite/8KA7KvGEp)
+- GitHub：[researchbook-team/ResearchBook](https://github.com/researchbook-team/ResearchBook)
+- npm：[researchbook](https://www.npmjs.com/package/researchbook)
 
 ---
 

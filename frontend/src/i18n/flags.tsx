@@ -49,6 +49,13 @@ export function Flag({ lang, className = "h-3.5 w-5" }: { lang: Lang; className?
           <rect y="5" width="30" height="10" fill="#F1BF00" />
         </>
       )}
+      {lang === "de" && (
+        <>
+          <rect width="30" height="20" fill="#000000" />
+          <rect y="6.667" width="30" height="6.667" fill="#DD0000" />
+          <rect y="13.333" width="30" height="6.667" fill="#FFCE00" />
+        </>
+      )}
     </svg>
   );
 }

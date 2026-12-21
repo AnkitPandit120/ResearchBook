@@ -452,7 +452,7 @@ def contextual_query(question: str, history: Sequence[ChatMessage]) -> str:
     return f"{prev}\n{question}"
 
 def question_language(question: str, history: Sequence[ChatMessage]) -> str | None:
-    """Ngôn ngữ của câu hỏi (vi / en / fr); câu quá ngắn ("ok", "và?") thì theo câu hỏi trước của người dùng."""
+    """Ngôn ngữ của câu hỏi (vi / en / fr / zh / es / de); câu quá ngắn ("ok", "và?") thì theo câu hỏi trước của người dùng."""
     lang = detect(question)
     if lang:
         return lang

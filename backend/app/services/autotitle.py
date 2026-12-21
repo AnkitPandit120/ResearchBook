@@ -6,7 +6,7 @@ Quy tắc:
   hoặc "low") để tiết kiệm tối đa token.
 - Ngay khi đặt tên xong, bật `title_locked = 1`: kể cả sau đó người dùng xoá hết nguồn hay bơm
   thêm nguồn mới, tên sổ tay vẫn giữ cố định (trừ phi chính người dùng tự bấm đổi tên).
-- Ngôn ngữ của tên: "Ngôn ngữ trả lời" của notebook nếu đã cố định (vi / en / fr), còn lại cùng ngôn ngữ với
+- Ngôn ngữ của tên: "Ngôn ngữ trả lời" của notebook nếu đã cố định (vi / en / fr / zh / es / de), còn lại cùng ngôn ngữ với
   tài liệu.
 """
 
@@ -48,10 +48,11 @@ def _clean_generated_title(raw: str) -> str | None:
     if not raw:
         return None
     line = next((ln.strip() for ln in raw.splitlines() if ln.strip()), "")
-    line = re.sub(r"^(?:tiêu\s*đề|tên\s*sổ\s*tay|title|titre|título|titulo|标题)\s*[:：\-–]\s*", "", line, flags=re.I)
+    line = re.sub(r"^(?:tiêu\s*đề|tên\s*sổ\s*tay|title|titre|título|titulo|titel|überschrift|标题)\s*[:：\-–]\s*", "", line, flags=re.I)
     line = re.sub(r"^[#*>\-–•\s]+", "", line)
-    line = line.strip().strip("\"'“”‘’`«»「」『』").strip()
-    line = line.rstrip(".;:!?。；：！？")
+    line = line.strip().strip("\"'“”‘’„‚`«»「」『』").strip()
+    # Dấu chấm cuối nằm sau ngoặc kép („Titel“.): bỏ dấu chấm rồi bỏ cả ngoặc còn lại.
+    line = line.rstrip(".;:!?。；：！？").strip().strip("\"'“”‘’„‚`«»「」『』").strip()
     line = " ".join(line.split())
     if len(line) < 2 or line.lower() == UNTITLED_NOTEBOOK.lower():
         return None
@@ -77,7 +78,8 @@ def title_language(answer_lang: str | None) -> str:
         return (f"viết bằng {PROMPT_NAMES[answer_lang]} (người dùng đã chọn ngôn ngữ này cho notebook; tài liệu "
                 f"viết bằng ngôn ngữ khác thì dịch ý tiêu đề sang {PROMPT_NAMES[answer_lang]}, tên riêng giữ nguyên)")
     return ("cùng ngôn ngữ với tài liệu (tài liệu tiếng Việt thì tiêu đề tiếng Việt, tiếng Anh thì tiếng Anh, tiếng Pháp "
-            "thì tiếng Pháp, tiếng Trung thì tiếng Trung giản thể, tiếng Tây Ban Nha thì tiếng Tây Ban Nha)")
+            "thì tiếng Pháp, tiếng Trung thì tiếng Trung giản thể, tiếng Tây Ban Nha thì tiếng Tây Ban Nha, tiếng Đức "
+            "thì tiếng Đức)")
 
 
 def system_prompt(answer_lang: str | None = None) -> str:

@@ -1,8 +1,8 @@
 """Ngôn ngữ câu trả lời của chat ("Ngôn ngữ trả lời" trong menu Tuỳ chỉnh của notebook).
 
-- "auto" (Mặc định): trả lời bằng ngôn ngữ của câu hỏi (Việt / Anh / Pháp / Trung / Tây Ban Nha...); câu hỏi hoặc CÁCH TRẢ LỜI RIÊNG
+- "auto" (Mặc định): trả lời bằng ngôn ngữ của câu hỏi (Việt / Anh / Pháp / Trung / Tây Ban Nha / Đức...); câu hỏi hoặc CÁCH TRẢ LỜI RIÊNG
   dặn rõ ngôn ngữ khác thì theo lời dặn.
-- "vi" / "en" / "fr" / "zh" / "es": LUÔN trả lời bằng ngôn ngữ đó, dù câu hỏi, tài liệu hay chỉ dẫn riêng dùng ngôn ngữ nào
+- "vi" / "en" / "fr" / "zh" / "es" / "de": LUÔN trả lời bằng ngôn ngữ đó, dù câu hỏi, tài liệu hay chỉ dẫn riêng dùng ngôn ngữ nào
   (thắng cả CÁCH TRẢ LỜI RIÊNG).
 
 Hai chỗ nói về ngôn ngữ:
@@ -10,7 +10,7 @@ Hai chỗ nói về ngôn ngữ:
   hệt nhau qua các câu hỏi (hãng cache lại); "auto" không thêm gì (quy tắc 6 của SYSTEM_PROMPT đã nói).
 - language_reminder(): một dòng ngay trước <question> trong tin nhắn cuối (phần đổi theo từng câu hỏi), nơi AI chú ý
   nhất - để câu trả lời không trôi về tiếng Việt khi system prompt và tài liệu đều tiếng Việt mà người dùng hỏi
-  tiếng Anh / tiếng Pháp / tiếng Trung / tiếng Tây Ban Nha (hoặc ngược lại). Kèm một câu bằng chính ngôn ngữ đó cho chắc.
+  tiếng Anh / tiếng Pháp / tiếng Trung / tiếng Tây Ban Nha / tiếng Đức (hoặc ngược lại). Kèm một câu bằng chính ngôn ngữ đó cho chắc.
 """
 
 from __future__ import annotations
@@ -26,11 +26,12 @@ NATIVE_DIRECTIVE = {
     "fr": "Rédigez toute la réponse en français.",
     "zh": "请用简体中文撰写完整的回答。",
     "es": "Escribe toda la respuesta en español.",
+    "de": "Schreibe die gesamte Antwort auf Deutsch.",
 }
 
 
 def fixed(setting: str | None) -> str | None:
-    """Ngôn ngữ cố định (vi / en / fr / zh / es) hoặc None khi là "auto"."""
+    """Ngôn ngữ cố định (vi / en / fr / zh / es / de) hoặc None khi là "auto"."""
     return setting if setting in LANGS else None
 
 

@@ -493,7 +493,7 @@ export default function NotebookPage() {
           <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-accent bg-surface px-10 py-8 text-center shadow-lg">
             <Upload className="size-7 text-accent-text" />
             <p className="text-[15px] font-medium text-fg">{t("Thả tệp để thêm vào nguồn")}</p>
-            <p className="text-xs text-fg-3">{t("PDF, Word, PowerPoint, Excel, TXT, MD, ảnh")}</p>
+            <p className="text-xs text-fg-3">{t("PDF, Word, PowerPoint, Excel, EPUB, HTML, OpenDocument, TXT, MD, ảnh")}</p>
           </div>
         </div>
       )}

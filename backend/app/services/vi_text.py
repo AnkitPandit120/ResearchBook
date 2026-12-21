@@ -1,11 +1,12 @@
-"""Xử lý văn bản cho tìm kiếm theo từ khoá: tiếng Việt, tiếng Anh, tiếng Pháp, tiếng Tây Ban Nha, tiếng Trung.
+"""Xử lý văn bản cho tìm kiếm theo từ khoá: tiếng Việt, tiếng Anh, tiếng Pháp, tiếng Tây Ban Nha, tiếng Trung, tiếng Đức.
 
 Hai dạng văn bản được đánh chỉ mục (xem migration 003):
 - chunks.content  -> chunks_fts_exact: giữ dấu ("bán" khác "bàn") để xếp hạng chính xác.
 - chunks.search_text -> chunks_fts:    bỏ dấu ("ban" khớp mọi biến thể) để không bỏ sót,
   khi người dùng gõ không dấu hoặc gõ sai dấu (tiếng Pháp cũng vậy: "eleve" khớp "élève", "francais" khớp
   "français"). Chữ ghép œ / æ của tiếng Pháp không phải "chữ + dấu" nên được tự tách: "cœur" -> "coeur"
-  (migration 023 viết lại search_text cũ).
+  (migration 023 viết lại search_text cũ). Tiếng Đức: ä ö ü là chữ + dấu nên tự bỏ dấu ("Bucher" khớp "Bücher");
+  ß / ẞ thì không, nên được đổi thành "ss" ("Straße" = "Strasse", cách viết Thuỵ Sĩ; migration 031).
 
 Câu hỏi (query_terms, word_variants):
 - Hư từ / từ để hỏi bị bỏ theo NGÔN NGỮ của câu hỏi (services/langdetect): "le", "du", "de" là hư từ tiếng Pháp
@@ -13,9 +14,10 @@ Câu hỏi (query_terms, word_variants):
   "an toàn", "mẹ", "cần" trong tiếng Việt -> chỉ bỏ khi câu hỏi đúng là tiếng đó.
 - Mạo từ / đại từ rút gọn của tiếng Pháp ("l'école", "qu'est-ce", "d’eau") và đuôi rút gọn tiếng Anh ("what's",
   "don't") được tách riêng và bỏ.
-- Tiếng Anh / Pháp / Tây Ban Nha có số nhiều (tiếng Việt thì không): từ trong câu hỏi được tìm thêm dạng số ít /
+- Tiếng Anh / Pháp / Tây Ban Nha / Đức có số nhiều (tiếng Việt thì không): từ trong câu hỏi được tìm thêm dạng số ít /
   số nhiều ("policy" <-> "policies", "tax" <-> "taxes", "social" <-> "sociaux", "bureau" <-> "bureaux", "luz" <->
-  "luces", "canción" <-> "canciones", "ciudad" <-> "ciudades").
+  "luces", "canción" <-> "canciones", "ciudad" <-> "ciudades", "Zelle" <-> "Zellen", "Stadt" <-> "Städte", "Buch"
+  <-> "Bücher", "Vertrag" <-> "Vertrags").
 
 Tiếng Trung (và chữ Hán nói chung) không có dấu cách giữa các từ, nên tokenizer unicode61 của FTS5 coi cả một chuỗi chữ
 Hán liền nhau ("光合作用在叶绿体中进行") là MỘT từ -> gần như không tìm được gì. Ở chỉ mục không dấu, mỗi chữ Hán được
@@ -35,8 +37,11 @@ import unicodedata
 # FTS5 "remove_diacritics 2" bỏ được dấu thanh/dấu mũ, nhưng "đ" là một chữ
 # cái riêng (U+0111) chứ không phải "d" + dấu, nên phải tự đổi. Tương tự chữ ghép tiếng Pháp œ / æ ("cœur",
 # "ex æquo") - người dùng thường gõ "coeur". Dấu nháy dạng chữ cái (U+02BC "lʼécole") bị FTS coi là một phần của
-# từ -> đổi về dấu nháy thường để "école" tách ra được.
-_D_MAP = str.maketrans({"đ": "d", "Đ": "D", "œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "\u02bc": "'"})
+# từ -> đổi về dấu nháy thường để "école" tách ra được. Chữ ß / ẞ của tiếng Đức cũng là một chữ cái riêng (FTS giữ
+# nguyên "straße" khác "strasse"): đổi thành "ss" như cách viết của Thuỵ Sĩ và khi gõ bàn phím không có ß
+# ("Straße" = "Strasse", "Fuß" = "Fuss"; migration 031 viết lại search_text cũ).
+_D_MAP = str.maketrans({"đ": "d", "Đ": "D", "œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "\u02bc": "'",
+                        "ß": "ss", "ẞ": "SS"})
 # Câu hỏi: các kiểu dấu nháy (’ ‘ ʼ ´ ` ′) đều quy về "'" trước khi tách từ.
 _APOSTROPHES = str.maketrans({c: "'" for c in "\u2019\u2018\u02bc\u00b4`\u2032"})
 
@@ -63,6 +68,10 @@ _WORD = re.compile(
     r"|\w+",
     re.UNICODE,
 )
+# Câu hỏi ngắn không đoán được theo hư từ: ß chỉ tiếng Đức có; ä ö ü cũng là dấu hiệu tiếng Đức (ü sau g là tiếng Tây
+# Ban Nha: "pingüino", "vergüenza"), trừ khi có chữ riêng của tiếng Bắc Âu (å ø), Thổ Nhĩ Kỳ (ş ğ ı), Hungary (ő ű).
+_DE_MARK = re.compile("[ßẞäöÄÖ]|(?<![gG])[üÜ]")
+_NOT_DE_MARK = re.compile("[åøÅØşğıŞĞİőűŐŰ]")
 
 # Hư từ / từ để hỏi hay gặp trong câu hỏi, gần như không giúp tìm đúng đoạn. Chỉ bỏ khi câu hỏi còn từ khác
 # (xem query_terms). Mỗi tiếng một danh sách; xem _CONTENT cho những từ trùng với từ có nghĩa của tiếng khác.
@@ -136,6 +145,35 @@ _STOP_ES = frozenset(
     q xq pq k tb tmb porfa
     """.split()
 )
+# Tiếng Đức: mạo từ, đại từ, giới từ, trợ động từ, từ để hỏi và lời yêu cầu ("worum geht es", "fasse ... zusammen",
+# "erkläre", "bitte"), kèm dạng gõ không dấu ("fur", "uber", "erklare") và dạng viết ae / oe / ue ("fuer", "erklaere").
+# "Zusammenfassung" bỏ như "resumen" tiếng Tây Ban Nha ("gib mir eine Zusammenfassung von Kapitel 3": không phải tìm mục
+# tên là "Zusammenfassung"). Không có "art" (Art = loại), "mal" có (hư từ "erklär mal"), "sage" không (Sage = truyền
+# thuyết), "ware" không (Ware = hàng hoá; "wäre" thì có).
+_STOP_DE = frozenset(
+    """
+    der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner keines
+    und oder aber sondern denn doch dass daß ob weil wenn als wie wo wann warum wieso weshalb weswegen woher wohin
+    was wer wen wem wessen welche welcher welches welchen welchem worum worüber woruber worueber wofür wofur wofuer
+    womit wodurch wozu woraus wovon
+    ist sind war waren bin bist seid sei wird werden wirst wurde wurden worden geworden hat haben habe hast habt
+    hatte hatten kann kannst können konnen koennen konnte könnte koennte könntest muss müssen mussen muessen
+    musste soll sollen sollte will wollen darf dürfen durfen duerfen würde wuerde würden wuerden wäre waere
+    gibt gibts gab geht gehts ging handelt bedeutet steht sagt besagt beinhaltet versteht verstehen gemeint
+    ich du er sie es wir ihr mich dich sich uns euch mir dir ihm ihn ihnen mein meine meinen meinem meiner meines
+    dein deine sein seine seinen seinem seiner seines ihre ihren ihrem ihrer ihres unser unsere unseren unserem
+    unserer euer eure man
+    dieser diese dieses diesem diesen jener jene jenes
+    an am auf aus bei beim bis durch für fur fuer gegen hinter in im ins mit nach neben ohne seit über uber ueber
+    um unter von vom vor zu zum zur zwischen während wahrend waehrend wegen trotz
+    auch noch nur schon sehr mehr so dann da dort hier nicht nichts ja nein mal etwa eigentlich genau bitte danke
+    gerne gern alle alles jede jeder jedes viel viele vielen wieviel wieviele dabei darüber daruber davon dazu damit
+    daran darauf darin dafür dafur deshalb daher jedoch sowie
+    erkläre erklare erklaere erklär erklar erklären erklaren erklaeren erläutere erlautere erlaeutere beschreibe
+    beschreiben fasse zusammen zusammenfassen zusammenfassung nenne nennen definiere zeig zeige gib
+    bzw usw etc evtl ggf zb
+    """.split()
+)
 # Tiếng Trung: từ để hỏi / hư từ nhiều chữ (khớp dài nhất trước) và hư từ một chữ. Hư từ một chữ chỉ là chữ gần như
 # không đứng trong từ có nghĩa; từ có nghĩa chứa chúng ("目的", "存在", "和平", "参与"...) được giữ nguyên (_ZH_KEEP).
 # "请" chỉ là hư từ khi đứng đầu cụm ("请介绍..."; "申请" giữ nguyên).
@@ -164,24 +202,35 @@ def _fold_plain(word: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFD", word.replace("đ", "d")) if not unicodedata.combining(ch))
 
 
+# Âm tiết tiếng Việt (đã bỏ dấu): phụ âm đầu + nguyên âm (1-3 chữ) + phụ âm cuối. Câu hỏi không rõ ngôn ngữ: từ
+# có dạng này có thể là tiếng Việt gõ không dấu ("ban", "can", "tin") -> không thêm dạng số nhiều.
+_VI_SYLLABLE = re.compile(r"^(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?[aeiouy]{1,3}(?:ng|nh|ch|[cmnpt])?$")
+
 _OLD_STOP = _STOP_VI | _STOP_EN | _STOP_FR
 # Hư từ tiếng Tây Ban Nha mới trùng một âm tiết tiếng Việt (gõ không dấu): "con" (con), "un", "en", "lo", "su" (sư),
 # "mi" (mì), "yo", "muy", "han" (hàn), "sin", "tan" (tan)... -> không bỏ khi câu hỏi là tiếng Việt.
-_ES_VI_LIKE = frozenset(w for w in _STOP_ES - _OLD_STOP
-                        if re.match(r"^(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?[aeiouy]{1,3}"
-                                    r"(?:ng|nh|ch|[cmnpt])?$", _fold_plain(w)))
-_CONTENT["vi"] = _CONTENT["vi"] | _ES_VI_LIKE
+_ES_VI_LIKE = frozenset(w for w in _STOP_ES - _OLD_STOP if _VI_SYLLABLE.match(_fold_plain(w)))
+# Hư từ tiếng Đức trùng một âm tiết tiếng Việt gõ không dấu: "den" (đèn), "dem" (đêm), "hat" (hát), "mit" (mít),
+# "dich" (dịch), "nach" (nách), "man" (mận), "da" (đã), "die", "sie", "bei", "im", "um"... -> giữ khi hỏi tiếng Việt.
+_DE_VI_LIKE = frozenset(w for w in _STOP_DE - _OLD_STOP - _STOP_ES if _VI_SYLLABLE.match(_fold_plain(w)))
+_CONTENT["vi"] = _CONTENT["vi"] | _ES_VI_LIKE | _DE_VI_LIKE
 # Tiếng Anh: "con", "sin", "era", "solo", "dime", "tan", "para" (para. = paragraph), Han (nhà Hán); tiếng Pháp: "las"
 # (mệt), "sobre" (giản dị), "solo", "para"; tiếng Tây Ban Nha: "sur" (phía nam), "par" (cặp), "IA" / "AI".
+# Hư từ tiếng Đức có nghĩa ở tiếng khác - tiếng Anh: "die", "war", "hat", "man", "bin", "den", "MIT", "ALS" (bệnh),
+# "fur" (lông thú), "Uber"; tiếng Pháp: "au sein de", "bis" (điều 5 bis), "hier" (hôm qua), "dort" (ngủ), "mal" (đau);
+# tiếng Tây Ban Nha: "mal". Ngược lại hư từ tiếng Pháp có nghĩa ở tiếng Đức: "Ton" (âm thanh, đất sét), "Mais" (ngô).
 _CONTENT["en"] = _CONTENT["en"] | frozenset("con sin era solo dime tan para han".split())
-_CONTENT["fr"] = _CONTENT["fr"] | frozenset("las sobre solo para".split())
-_CONTENT["es"] = frozenset("sur par ai ia".split())
-_ALL_STOP = _OLD_STOP | _STOP_ES
+_CONTENT["en"] = _CONTENT["en"] | frozenset("die war hat man mit bin den als fur uber".split())
+_CONTENT["fr"] = _CONTENT["fr"] | frozenset("las sobre solo para".split()) | frozenset("sein bis hier dort mal".split())
+_CONTENT["es"] = frozenset("sur par ai ia mal".split())
+_CONTENT["de"] = frozenset("ton mais".split())
+_ALL_STOP = _OLD_STOP | _STOP_ES | _STOP_DE
 _STOP_BY_LANG = {
     "vi": _STOP_VI | (_ALL_STOP - _CONTENT["vi"]) | _STOP_ZH,
     "en": _STOP_EN | (_ALL_STOP - _CONTENT["en"]) | _STOP_ZH,
     "fr": _STOP_FR | (_ALL_STOP - _CONTENT["fr"]) | _STOP_ZH,
     "es": _STOP_ES | (_ALL_STOP - _CONTENT["es"]) | _STOP_ZH,
+    "de": _STOP_DE | (_ALL_STOP - _CONTENT["de"]) | _STOP_ZH,
 }
 # Câu hỏi tiếng Trung có lẫn chữ Latin thường là thuật ngữ tiếng Anh ("Python 的 list 是什么").
 _STOP_BY_LANG["zh"] = _STOP_BY_LANG["en"]
@@ -199,8 +248,8 @@ def to_search_text(text: str) -> str:
     """Văn bản cho chỉ mục không dấu (và để chuẩn hoá câu truy vấn tương ứng).
 
     NFKC gộp các ký tự "tương thích" về dạng thường: chữ ghép "ﬁ" -> "fi" (hay gặp
-    trong PDF), chữ số toàn khổ "１２" -> "12"... rồi đổi đ -> d, œ -> oe, æ -> ae, và tách từng chữ Hán thành một từ
-    riêng (split_han).
+    trong PDF), chữ số toàn khổ "１２" -> "12"... rồi đổi đ -> d, œ -> oe, æ -> ae, ß -> ss, và tách từng chữ Hán thành
+    một từ riêng (split_han).
     """
     return split_han(unicodedata.normalize("NFKC", text).translate(_D_MAP))
 
@@ -323,11 +372,12 @@ def _split_zh(run: str) -> list[str]:
 
 
 def query_lang(text: str) -> str | None:
-    """Ngôn ngữ của câu hỏi: "vi" / "en" / "fr" / "es" / "zh", None khi không rõ (câu quá ngắn, toàn danh từ...).
+    """Ngôn ngữ của câu hỏi: "vi" / "en" / "fr" / "es" / "zh" / "de", None khi không rõ (câu quá ngắn, toàn danh từ...).
 
     Câu có dấu chỉ tiếng Việt mới có (hỏi, nặng, ơ, ư, ă, đ) là tiếng Việt dù quá ngắn để đoán theo hư từ; câu có
-    chữ Hán (ít nhất 2 chữ, không có kana Nhật) là tiếng Trung; câu có ¿ ¡ ñ là tiếng Tây Ban Nha."""
-    from .langdetect import detect  # noqa: PLC0415 - langdetect không phụ thuộc module này
+    chữ Hán (ít nhất 2 chữ, không có kana Nhật) là tiếng Trung; câu có ¿ ¡ ñ là tiếng Tây Ban Nha; câu có ß hoặc ä ö ü
+    (không có chữ riêng của tiếng Bắc Âu / Thổ Nhĩ Kỳ / Hungary, "güe" / "güi" là tiếng Tây Ban Nha) là tiếng Đức."""
+    from .langdetect import detect, scores  # noqa: PLC0415 - langdetect không phụ thuộc module này
 
     lang = detect(text)
     if lang is not None:
@@ -338,6 +388,10 @@ def query_lang(text: str) -> str | None:
         return "zh"
     if any(ch in "¿¡ñÑ" for ch in text):
         return "es"
+    if _DE_MARK.search(text) and not _NOT_DE_MARK.search(text):
+        s = scores(text)  # "Malmö och Göteborg": hư từ tiếng Thuỵ Điển nặng hơn chữ ö -> không phải tiếng Đức
+        if s["de"] >= max(v for k, v in s.items() if k != "de"):
+            return "de"
     return None
 
 
@@ -363,12 +417,9 @@ def term_count(text: str, lang: str | None = "auto") -> int:
     âm tiết tiếng Việt) - để so câu hỏi ngắn / dài như nhau ở mọi ngôn ngữ ("第三章呢" = 3, "植物细胞有哪些结构" = 6)."""
     return sum(len(t) if all(_HAN.match(ch) for ch in t) else 1 for t in query_terms(text, lang))
 
-# ------------------------------------------------------------------ số ít / số nhiều (tiếng Anh, Pháp, Tây Ban Nha)
+# ------------------------------------------------------------------ số ít / số nhiều (tiếng Anh, Pháp, Tây Ban Nha, Đức)
 
 
-# Âm tiết tiếng Việt (đã bỏ dấu): phụ âm đầu + nguyên âm (1-3 chữ) + phụ âm cuối. Câu hỏi không rõ ngôn ngữ: từ
-# có dạng này có thể là tiếng Việt gõ không dấu ("ban", "can", "tin") -> không thêm dạng số nhiều.
-_VI_SYLLABLE = re.compile(r"^(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?[aeiouy]{1,3}(?:ng|nh|ch|[cmnpt])?$")
 _EN_IRREGULAR = {
     "child": "children", "man": "men", "woman": "women", "person": "people", "foot": "feet", "tooth": "teeth",
     "mouse": "mice", "goose": "geese", "criterion": "criteria", "phenomenon": "phenomena", "analysis": "analyses",
@@ -470,6 +521,14 @@ _ABBREV = {
            "univ": "universidad", "ej": "ejemplo", "cap": "capítulo", "art": "artículo", "doc": "documento",
            "docs": "documentos", "dcho": "derecho", "admon": "administración", "admón": "administración",
            "tlf": "teléfono", "tel": "teléfono", "pto": "punto", "estad": "estadística"},
+    # Tiếng Đức: không có "art" (Art = loại, "Art." trong nhãn điều luật do focus lo), "max" (tên riêng Max), "abs"
+    # (ABS phanh xe), "min" (minute / minimum).
+    "de": {"kap": "kapitel", "abschn": "abschnitt", "bd": "band", "nr": "nummer", "jh": "jahrhundert",
+           "jhd": "jahrhundert", "jhdt": "jahrhundert", "abb": "abbildung", "tab": "tabelle", "anm": "anmerkung",
+           "bsp": "beispiel", "hrsg": "herausgeber", "aufl": "auflage", "ziff": "ziffer", "mio": "millionen",
+           "mrd": "milliarden", "std": "stunde", "prof": "professor", "uni": "universität", "unis": "universitäten",
+           "info": "information", "infos": "informationen", "abt": "abteilung", "tel": "telefon",
+           "bzgl": "bezüglich", "inkl": "inklusive", "dt": "deutsch", "kfz": "kraftfahrzeug", "verf": "verfasser"},
 }
 
 # Tiếng Tây Ban Nha: số nhiều thêm -s (sau nguyên âm) / -es (sau phụ âm, -y), -z -> -ces; dấu sắc ở âm tiết cuối mất
@@ -513,6 +572,128 @@ def _es_variants(w: str) -> set[str]:
     return out
 
 
+# Tiếng Đức: số nhiều / biến cách của danh từ (và đuôi tính từ hay gặp). Mỗi đuôi từ vừa có thể là dạng gốc vừa có thể
+# là dạng đã biến tố ("Tage" = số nhiều của "Tag", "Zelle" là số ít) nên thêm cả hai chiều; dạng không có thật
+# ("zell", "täge") không khớp gì nên vô hại. Chỉ mục không dấu bỏ dấu ä ö ü ("stadte" đã khớp "Städte", "buchern"
+# khớp "Büchern"); dạng có umlaut ("städte", "bücher") được thêm để chỉ mục giữ dấu cũng khớp. Số nhiều -er (Buch ->
+# Bücher, Kind -> Kinder, Haus -> Häuser) là nhóm đóng: chỉ các từ gốc quen thuộc và từ ghép có đuôi là chúng
+# ("Wörterbuch", "Bundesland", "Krankenhaus"); từ ngắn (Amt, Rad, Tal...) chỉ khi đứng một mình.
+_DE_VOWELS = "aeiouyäöü"
+_DE_EN_SUFFIX = ("ung", "heit", "keit", "schaft", "ion", "tät", "itat", "ik", "enz", "anz", "ur", "ei")
+_DE_FEM_IN = ("erin", "tin", "gin", "din")  # Lehrerin, Ärztin, Kollegin, Freundin -> -innen
+_DE_ER_HEADS = tuple(
+    "buch haus land kind bild feld wort volk dorf blatt lied glas loch kleid licht gesicht geld nest grab schloss "
+    "mann wald gott geist glied kraut huhn holz korn lamm brett tuch wurm horn rind schild mund gras fass denkmal "
+    "schwert gehalt".split())
+_DE_ER_WORDS = frozenset("amt rad gut tal lid dach fach rand band".split())
+_DE_ER_EXCEPT = ("antwort", "pflicht")  # Antworten, Pflichten
+# Không phải số nhiều -s ("Glas", "Gas"), từ Latin / Hy Lạp không biến đổi theo các quy tắc trên ("Status", "Chaos").
+_DE_S_BASE = frozenset("glas gras gas".split())
+_DE_NO_VARIANTS = frozenset("kosmos chaos mythos logos pathos ethos epos atlas ananas alias bias".split())
+_DE_LAST_VOWELS = re.compile(f"([{_DE_VOWELS}]+)[^{_DE_VOWELS}]*$")
+_DE_UMLAUT = {"a": "ä", "o": "ö", "u": "ü", "au": "äu"}
+_DE_PLAIN = {"ä": "a", "ö": "o", "ü": "u"}
+_DE_TRANSLIT_OUT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
+# "ae" / "oe" / "ue" gõ thay ä ö ü ("Mueller", "Koeln", "Uebung"): chỉ khi đứng sau phụ âm hoặc ở đầu từ ("Feuer",
+# "neue", "Quelle" giữ nguyên).
+_DE_TRANSLIT_IN = re.compile(r"(?<![aeiouyäöüq])(ae|oe|ue)")
+
+
+def _de_umlaut(stem: str) -> str:
+    """Umlaut ở nguyên âm cuối của gốc từ: "stadt" -> "städt", "baum" -> "bäum", "buch" -> "büch"; nguyên âm khác (i, e,
+    ei, aa...) -> giữ nguyên."""
+    m = _DE_LAST_VOWELS.search(stem)
+    new = _DE_UMLAUT.get(m.group(1)) if m else None
+    return stem[:m.start(1)] + new + stem[m.end(1):] if new else stem
+
+
+def _de_plain(word: str) -> str:
+    """Bỏ umlaut cuối cùng (số nhiều -> gốc): "städt" -> "stadt", "bäum" -> "baum", "väter" -> "vater"."""
+    i = max(word.rfind("ä"), word.rfind("ö"), word.rfind("ü"))
+    return word if i < 0 else word[:i] + _DE_PLAIN[word[i]] + word[i + 1:]
+
+
+def _de_er_plural(stem: str) -> bool:
+    """Danh từ có số nhiều -er (Buch -> Bücher, Kind -> Kinder, Bundesland -> Bundesländer)."""
+    s = _de_plain(stem)
+    return (s in _DE_ER_WORDS or s.endswith(_DE_ER_HEADS)) and not s.endswith(_DE_ER_EXCEPT)
+
+
+def _de_variants(w: str) -> set[str]:
+    out: set[str] = set()
+    if w in _STOP_DE or w in _DE_NO_VARIANTS or w.endswith("us") and not w.endswith(("aus", "eus")) or len(w) < 3:
+        return out                                          # Status, Virus, Bus, Chaos: không đoán (Haus thì có)
+    if w.endswith(_DE_EN_SUFFIX):
+        out.add(w + "en")                                   # lösung -> lösungen, freiheit -> freiheiten
+    elif w.endswith(_DE_FEM_IN):
+        out.add(w + "nen")                                  # lehrerin -> lehrerinnen
+    elif w.endswith("nis"):
+        out.update((w + "se", w + "sen", w + "ses"))        # ergebnis -> ergebnisse, ergebnissen, ergebnisses
+    elif w.endswith(("nisse", "nissen", "nisses")):
+        base = w[:w.rindex("nis") + 3]
+        out.update((base, base + "se"))                     # ergebnissen -> ergebnis, ergebnisse
+    elif w.endswith("innen") and len(w) >= 8:
+        out.add(w[:-3])                                     # lehrerinnen -> lehrerin
+    elif w.endswith("en") and w[:-2].endswith(_DE_EN_SUFFIX):
+        out.add(w[:-2])                                     # lösungen -> lösung, informationen -> information
+    elif w.endswith(("ie", "ee")):
+        out.add(w + "n")                                    # theorie -> theorien, idee -> ideen
+    elif w.endswith("um") and len(w) >= 5 and not w.endswith("aum") and not re.search(f"[^{_DE_VOWELS}]tum$", w):
+        out.update((w[:-2] + "en", w + "s"))                # zentrum -> zentren, museum -> museen, datum -> daten
+    elif w.endswith("e"):
+        out.update((w + "n", w + "s"))                      # zelle -> zellen, tage -> tagen, gebäude -> gebäudes
+        if len(w) >= 4:
+            out.update((w[:-1], _de_plain(w[:-1])))         # tage -> tag, städte -> stadt, bäume -> baum
+    elif w.endswith(("ern", "eln")) and len(w) >= 6:
+        out.update((w[:-1], _de_plain(w[:-1])))             # kindern -> kinder, regeln -> regel, vätern -> vater
+        if w.endswith("ern") and _de_er_plural(w[:-3]):
+            out.add(_de_plain(w[:-3]))                      # büchern -> buch, kindern -> kind
+    elif w.endswith("en") and len(w) >= 5:
+        out.update((w[:-2], w[:-1], w + "s"))               # zeiten -> zeit, zellen -> zelle; leben -> lebens
+        out.update((_de_plain(w), _de_umlaut(w[:-2]) + "en"))  # gärten <-> garten, böden <-> boden
+        if w.endswith(("ien", "een", "tren")):
+            out.add(w[:-2] + "um")                          # mitochondrien -> mitochondrium, museen, zentren
+    elif w.endswith(("er", "el")) and len(w) >= 4:
+        if w.endswith("er") and len(w) >= 5 and _de_er_plural(w[:-2]):
+            out.add(_de_plain(w[:-2]))                      # bücher -> buch, kinder -> kind, häuser -> haus
+        else:
+            out.update((w + "n", w + "s", _de_plain(w), _de_umlaut(w[:-2]) + w[-2:]))
+            # lehrer -> lehrern, lehrers; väter <-> vater, äpfel <-> apfel
+    elif w.endswith("es") and len(w) >= 5:
+        out.update((w[:-2], w[:-1]))                        # tages -> tag, tage; gesetzes -> gesetz, gesetze
+    elif (w.endswith("s") and not w.endswith("ss") and w not in _DE_S_BASE and len(w) >= 4
+          and (w[-2] in "aoy" and w[-3] not in _DE_VOWELS or len(w) >= 6 and w[-2] not in _DE_VOWELS)):
+        out.add(w[:-1])                                     # autos -> auto, kameras -> kamera; vertrags -> vertrag
+    elif w.endswith("a") and len(w) >= 4:
+        out.update((w + "s", w[:-1] + "en"))                # kamera -> kameras, thema -> themen
+    elif w.endswith("au"):
+        out.add(w + "en")                                   # frau -> frauen
+    elif w[-1] in "oiyu" and not w.endswith("eu"):
+        out.add(w + "s")                                    # auto -> autos, taxi -> taxis, baby -> babys
+    elif w[-1] not in _DE_VOWELS:
+        # phụ âm cuối (kể cả -s của dạng gốc: Haus, Kurs, Fluss)
+        plain_s = not w.endswith(("s", "ß", "x", "z", "sch"))
+        if _de_er_plural(w):
+            um = _de_umlaut(w)
+            out.update((um + "er", um + "ern", w + "es"))   # buch -> bücher, büchern, buches; kind -> kinder
+        else:
+            out.update((w + "e", w + "en", w + "es", _de_umlaut(w) + "e"))
+            # tag -> tage, tages; staat -> staaten; stadt -> städte; fluss -> flüsse
+        if plain_s:
+            out.add(w + "s")                                # vertrag -> vertrags, buch -> buchs
+    # Cách viết thay chữ có dấu: "müller" -> "mueller" (tài liệu viết không có ä ö ü), "mueller" -> "müller",
+    # "straße" -> "strasse" (chỉ mục không dấu đã đổi ß -> ss; dạng này cho chỉ mục giữ dấu).
+    if any(ch in w for ch in "äöü"):
+        out.add(w.translate(_DE_TRANSLIT_OUT))
+    else:
+        out.add(_DE_TRANSLIT_IN.sub(lambda m: _DE_UMLAUT[m.group(1)[0]], w))
+    if "ß" in w:
+        out.add(w.replace("ß", "ss"))
+    out.discard(w)
+    # "Seite" không thành "seit", "Ware" không thành "war": bỏ dạng trùng hư từ.
+    return {v for v in out if len(v) >= 3 and v not in _ALL_STOP}
+
+
 def is_han(word: str) -> bool:
     """Từ (cụm) toàn chữ Hán."""
     return bool(word) and all(_HAN.match(ch) for ch in word)
@@ -527,19 +708,19 @@ def han_bigrams(word: str) -> list[str]:
 
 def word_variants(word: str, lang: str | None) -> set[str]:
     """Dạng khác của một từ trong câu hỏi (không gồm chính nó), theo ngôn ngữ của câu hỏi: số ít / số nhiều, từ đầy
-    đủ của từ viết tắt ("govt" -> government, "pb" -> problème, "pág" -> página).
+    đủ của từ viết tắt ("govt" -> government, "pb" -> problème, "pág" -> página, "Kap" -> Kapitel).
 
     Tiếng Việt: không có. Cụm chữ Hán (mọi ngôn ngữ): các cặp hai chữ liền nhau (han_bigrams). Không rõ ngôn ngữ: thử cả
     quy tắc Anh và Pháp, trừ từ có dạng một âm tiết tiếng Việt (có thể là tiếng Việt gõ không dấu). Số ít / số nhiều chỉ
-    áp dụng cho từ toàn chữ cái, dài >= 3."""
+    áp dụng cho từ toàn chữ cái, dài >= 3. Tiếng Đức còn thêm cách viết ae / oe / ue <-> ä ö ü và ß -> ss."""
     w = normalize(word).lower()
     if _HAN.match(w):
         return set(han_bigrams(w)) - {w}
     if lang == "zh":
         lang = "en"  # chữ Latin trong câu hỏi tiếng Trung: thường là thuật ngữ tiếng Anh
-    if lang == "vi" or (lang not in ("en", "fr", "es") and looks_vietnamese(w)):
+    if lang == "vi" or (lang not in ("en", "fr", "es", "de") and looks_vietnamese(w)):
         return set()
-    langs = (lang,) if lang in ("en", "fr", "es") else ("en", "fr")
+    langs = (lang,) if lang in ("en", "fr", "es", "de") else ("en", "fr")
     out = {_ABBREV[x][w] for x in langs if w in _ABBREV[x]}
     if len(w) >= 3 and w.isalpha():
         if "en" in langs:
@@ -548,12 +729,14 @@ def word_variants(word: str, lang: str | None) -> set[str]:
             out |= _fr_variants(w)
         if "es" in langs:
             out |= _es_variants(w)
+        if "de" in langs and w not in _ABBREV["de"]:
+            out |= _de_variants(w)
     out.discard(w)
     return out
 
 
 def fold_term(text: str) -> str:
-    """Dạng một từ trong chỉ mục không dấu (từ vựng của chunks_fts): viết thường, bỏ dấu, đ -> d, œ -> oe."""
+    """Dạng một từ trong chỉ mục không dấu (từ vựng của chunks_fts): viết thường, bỏ dấu, đ -> d, œ -> oe, ß -> ss."""
     text = unicodedata.normalize("NFD", to_search_text(text).lower())
     return "".join(ch for ch in text if not unicodedata.combining(ch))
 

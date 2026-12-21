@@ -94,7 +94,7 @@ def audio_options(registry: ModelRegistry = Depends(get_registry)):
 def output_lang(db: sqlite3.Connection, notebook_id: str, topic: str | None = None) -> tuple[str, str, str | None]:
     """Ngôn ngữ kết quả Studio cho một lần chạy -> (ngôn ngữ, thiết lập của notebook, ngôn ngữ chính của tài liệu).
 
-    Thiết lập "Ngôn ngữ trả lời" cố định (vi / en / fr / zh / es) -> ngôn ngữ đó. "Mặc định" (auto) -> ngôn ngữ của phần mô tả
+    Thiết lập "Ngôn ngữ trả lời" cố định (vi / en / fr / zh / es / de) -> ngôn ngữ đó. "Mặc định" (auto) -> ngôn ngữ của phần mô tả
     người dùng nhập (nếu có và đoán được), rồi ngôn ngữ chính của các nguồn đang bật, cuối cùng tiếng Việt."""
     setting = notebook_answer_lang(db, notebook_id)
     if setting != "auto":

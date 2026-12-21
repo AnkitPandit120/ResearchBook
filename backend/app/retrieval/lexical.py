@@ -18,10 +18,14 @@ cách viết khác của nhãn chương / phần ("chapter 3" -> "chapter three"
 Tiếng Tây Ban Nha: như tiếng Anh / Pháp (hư từ riêng, "luz" -> luces, "canción" -> canciones, "capítulo 3" ->
 "capítulo tres", "tercer capítulo"). Tiếng Trung: chỉ mục không dấu tách mỗi chữ Hán thành một từ (vi_text.split_han,
 migration 025); mỗi cụm của câu hỏi (giữa các hư từ 的 / 是 / 什么...) được tìm như một cụm liền nhau ("光 合 作 用")
-cộng các cặp hai chữ liền nhau của nó ("光 合", "合 作", "作 用"), "第3章" tìm thêm "第三章".
+cộng các cặp hai chữ liền nhau của nó ("光 合", "合 作", "作 用"), "第3章" tìm thêm "第三章". Tiếng Đức: như tiếng Anh /
+Pháp (hư từ riêng, "Zelle" -> Zellen, "Stadt" -> Städte, "Buch" -> Bücher, "Vertrag" -> Vertrags, "Mueller" -> Müller;
+chỉ mục không dấu đổi ß -> ss nên "Strasse" khớp "Straße", migration 031; "Kapitel 3" -> "Kapitel drei", "drittes
+Kapitel", "3. Kapitel").
 
-Từ tiếng Anh / Pháp / Tây Ban Nha KHÔNG có trong tài liệu nào của notebook (gõ sai chính tả "inspecter", "protectionisme"; dạng
-khác hẳn "arrive" / arrived, "herite" / hérita, "grow" / growth): tìm trong từ vựng của chỉ mục những từ gần nhất -
+Từ tiếng Anh / Pháp / Tây Ban Nha / Đức KHÔNG có trong tài liệu nào của notebook (gõ sai chính tả "inspecter",
+"protectionisme", "Mitochondiren"; dạng khác hẳn "arrive" / arrived, "herite" / hérita, "grow" / growth): tìm trong từ
+vựng của chỉ mục những từ gần nhất -
 cùng gốc (tiền tố) hoặc sai khác 1 chữ (2 chữ với từ dài) - rồi tìm thêm các từ ấy. Chỉ chạy khi thiếu từ, nên câu
 hỏi gõ đúng không chậm đi; tiếng Việt không áp dụng (âm tiết ngắn, sai một chữ thành từ khác).
 """
@@ -120,13 +124,14 @@ def build_match(query: str, *, accent_sensitive: bool, lang: str | None = "auto"
             clauses.extend(_quote(v) for v in sorted(forms))
         clauses.extend(_quote(p) for p in [*phrases, *extra])
     else:
-        # Chỉ mục không dấu: tokenizer tự bỏ dấu cho cả câu truy vấn; chỉ cần đ -> d, œ -> oe.
+        # Chỉ mục không dấu: tokenizer tự bỏ dấu cho cả câu truy vấn; chỉ cần đ -> d, œ -> oe, ß -> ss. Hai dạng chỉ
+        # khác dấu ("mietverträge" / "mietvertrage") là cùng một từ ở đây: chỉ tìm một lần, không tính điểm hai lần.
         seen: set[str] = set()
         for item in [*terms, *variants, *phrases, *extra]:
-            folded = to_search_text(item)
-            if folded not in seen:
-                seen.add(folded)
-                clauses.append(_quote(folded))
+            key = fold_term(item)
+            if key not in seen:
+                seen.add(key)
+                clauses.append(_quote(to_search_text(item)))
     return " OR ".join(dict.fromkeys(clauses))
 
 # ------------------------------------------------------------------ từ không có trong notebook
@@ -164,15 +169,17 @@ def _distance(a: str, b: str, limit: int) -> int:
 
 
 def _rescue(conn: sqlite3.Connection, scope: Scope, terms: list[str], lang: str | None) -> list[str]:
-    """Từ tiếng Anh / Pháp của câu hỏi không có trong notebook (kể cả dạng số ít / số nhiều): thay bằng các từ gần
-    nhất trong từ vựng của chỉ mục - cùng gốc ("arrive" -> arrived, "herite" -> herita, "grow" -> growth) hoặc sai
-    khác 1 chữ - 2 chữ với từ >= 10 chữ ("inspecter" -> inspector, "protectionisme" -> protectionnisme)."""
+    """Từ tiếng Anh / Pháp / Tây Ban Nha / Đức của câu hỏi không có trong notebook (kể cả dạng số ít / số nhiều): thay
+    bằng các từ gần nhất trong từ vựng của chỉ mục - cùng gốc ("arrive" -> arrived, "herite" -> herita, "grow" ->
+    growth, "Fahrrad" -> fahrradweg) hoặc sai khác 1 chữ - 2 chữ với từ >= 10 chữ ("inspecter" -> inspector,
+    "protectionisme" -> protectionnisme, "Mitochondiren" -> mitochondrien)."""
     if lang == "vi" or not scope.source_ids:
         return []
     words = []
     for term in terms:
         f = fold_term(term)
-        if len(f) >= RESCUE_MIN_LEN and f.isascii() and f.isalpha() and (lang in ("en", "fr", "es") or not looks_vietnamese(f)):
+        if len(f) >= RESCUE_MIN_LEN and f.isascii() and f.isalpha() and (
+                lang in ("en", "fr", "es", "de") or not looks_vietnamese(f)):
             words.append((term, f))
     out: list[str] = []
     vocab_ready = False

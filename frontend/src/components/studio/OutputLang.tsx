@@ -11,7 +11,15 @@ import { tr } from "../../i18n";
  */
 
 /** Tên tự gọi của ngôn ngữ (như nút chọn ngôn ngữ: không dịch). */
-const NATIVE: Record<string, string> = { vi: "Tiếng Việt", en: "English", fr: "Français", zh: "简体中文", es: "Español" }; // i18n-ignore: tên riêng
+// i18n-ignore: tên riêng (cả khối dưới)
+const NATIVE: Record<string, string> = {
+  vi: "Tiếng Việt", // i18n-ignore
+  en: "English",
+  fr: "Français", // i18n-ignore
+  zh: "简体中文",
+  es: "Español", // i18n-ignore
+  de: "Deutsch",
+};
 
 /** Hộp thoại mở lại là hỏi lại (đổi Ngôn ngữ trả lời / bật tắt nguồn thì thấy ngay). */
 export function useStudioLang(notebookId: string) {

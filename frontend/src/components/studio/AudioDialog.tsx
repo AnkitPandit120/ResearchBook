@@ -14,7 +14,7 @@ import { OutputLangNote, useStudioLang } from "./OutputLang";
  * Hộp thoại Tóm tắt âm thanh (kiểu podcast): hỏi yêu cầu trước khi tạo - nội dung muốn nghe, độ dài 2 / 5 / 10 phút,
  * kiểu (trò chuyện 2 người / một người đọc), giọng, model đọc của Gemini - và ước tính tiền đọc giọng.
  * Kịch bản viết theo Ngôn ngữ trả lời của notebook; tên hai người dẫn theo ngôn ngữ đó (Minh / Lan, James / Emma,
- * Hugo / Léa, 小明 / 小雅, Carlos / Lucía) - giọng chọn theo VAI (khoá "Minh" = người dẫn nam, "Lan" = người giải
+ * Hugo / Léa, 小明 / 小雅, Carlos / Lucía, Jonas / Lena) - giọng chọn theo VAI (khoá "Minh" = người dẫn nam, "Lan" = người giải
  * thích nữ) nên không đổi.
  */
 export function AudioDialog({

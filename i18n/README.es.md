@@ -16,7 +16,7 @@
 
   [🚀 Inicio rápido](#-inicio-rápido) • [💡 Funciones](#-funciones-principales) • [🤖 MCP](#-uso-con-asistentes-de-ia-mcp) • [🐳 Docker](#-docker) • [❓ Preguntas frecuentes](#-preguntas-frecuentes)
 
-  [🇬🇧 English](../README.md) • [🇻🇳 Tiếng Việt](./README.vi.md) • [🇫🇷 Français](./README.fr.md) • [🇨🇳 简体中文](./README.zh-CN.md)
+  [🇬🇧 English](../README.md) • [🇻🇳 Tiếng Việt](./README.vi.md) • [🇫🇷 Français](./README.fr.md) • [🇨🇳 简体中文](./README.zh-CN.md) • [🇩🇪 Deutsch](./README.de.md)
 </div>
 
 ---
@@ -36,8 +36,8 @@
 - ✅ **Local primero** - cuadernos, notas y claves se quedan en una carpeta de tu ordenador. Sin cuenta.
 - ✅ **Citas en las que puedes hacer clic** - cada idea lleva un `[1]`; haz clic para abrir el pasaje y la página exactos.
 - ✅ **Usa tu propia IA** - Gemini (nivel gratuito), OpenAI, Claude, DeepSeek, Grok, Mistral, Qwen y más de 10 otros, además de cualquier pasarela compatible con OpenAI / Anthropic. Incluye límites de gasto diarios y mensuales.
-- ✅ **Documentos reales** - PDF (también escaneados, con OCR), Word, PowerPoint, Excel, imágenes, Markdown, texto pegado y páginas web.
-- ✅ **Studio** - resúmenes, preguntas frecuentes, índices temáticos, cronologías, guías de repaso, cuestionarios, mapas mentales, tarjetas de estudio y resúmenes en audio.
+- ✅ **Documentos reales** - PDF (también escaneados, con OCR), Word, PowerPoint, Excel, EPUB, OpenDocument (ODT/ODS/ODP), HTML, imágenes, Markdown, texto pegado, páginas web, vídeos de YouTube y archivos de audio y vídeo.
+- ✅ **Studio** - resúmenes, preguntas frecuentes, índices temáticos, cronologías, guías de repaso, cuestionarios, mapas mentales, tarjetas de estudio, resúmenes en audio y tus propias plantillas de prompt.
 - ✅ **Servidor MCP** - Claude Code, Codex, Antigravity, Cursor y VS Code pueden buscar en tus cuadernos y citarlos.
 
 ---
@@ -47,10 +47,10 @@
 ```
 ┌──────────────────────────┐        ┌──────────────────────────────────────┐
 │  Tus fuentes             │        │  ResearchBook (en tu ordenador)      │
-│  PDF · DOCX · PPTX · XLSX│ ─────► │  • extrae texto (+ OCR si escaneado) │
-│  imágenes · páginas web  │        │  • divide en pasajes, guarda páginas │
+│  PDF · Office · EPUB     │ ─────► │  • extrae texto (+ OCR si escaneado) │
+│  imágenes · web · YouTube│        │  • divide en pasajes, guarda páginas │
 └──────────────────────────┘        │  • búsqueda por palabras (BM25)      │
-                                    │  • búsqueda semántica (modelo E5     │
+                                    │  • búsqueda semántica (modelo        │
 ┌──────────────────────────┐        │    local o una API de embeddings)    │
 │  Claude Code · Codex     │ ◄────► │  • servidor MCP (rsbook mcp)         │
 │  Antigravity · Cursor    │  MCP   └───────────────┬──────────────────────┘
@@ -83,7 +83,7 @@ En Windows, ejecuta estos comandos en el **Símbolo del sistema** (`cmd`). El pr
 
 > *"¿Cómo seleccionó cada estudio a los participantes? Cita la sección de métodos de cada artículo."*
 
-Haz clic en `[1]`, `[2]` en la respuesta para leer los pasajes originales. La interfaz está en English, Tiếng Việt, Français, 简体中文 y Español (botón de la bandera en la barra superior).
+Haz clic en `[1]`, `[2]` en la respuesta para leer los pasajes originales. La interfaz está en English, Tiếng Việt, Français, 简体中文, Español y Deutsch (botón de la bandera en la barra superior).
 
 ---
 
@@ -94,18 +94,25 @@ Haz clic en `[1]`, `[2]` en la respuesta para leer los pasajes originales. La in
 - Citas numeradas `[n]` en cada idea; pasa el ratón para ver una vista previa y haz clic para abrir el pasaje en su fuente.
 - Pregunta por capítulo, sección o artículo (*"¿qué dice el capítulo 3?"*, *"Artículo 5"*) y la IA lee esa parte completa.
 - Estilo de respuesta (predeterminado, tutor de estudio o tus propias instrucciones) y longitud (corta / media / larga / adaptable).
-- Idioma de respuesta por cuaderno: el de la pregunta, o siempre inglés / vietnamita / francés. Pregunta en un idioma sobre documentos en otro; la pregunta se traduce para encontrar los pasajes correctos.
-- Sugerencias de seguimiento, guarda cualquier respuesta como nota y vuelve a intentarlo con otro modelo con un clic.
+- Idioma de respuesta por cuaderno: el de la pregunta, o siempre inglés / vietnamita / francés / chino / español / alemán. Pregunta en un idioma sobre documentos en otro; la pregunta se traduce para encontrar los pasajes correctos.
+- Varios chats por cuaderno, sugerencias de seguimiento, guarda cualquier respuesta como nota y vuelve a intentarlo con otro modelo con un clic.
+- Los diagramas (Mermaid) se dibujan directamente en las respuestas y las notas.
 
 ### 🔎 Búsqueda por palabras clave + semántica (RAG)
 
-- Los pasajes se localizan antes de enviar nada a la IA: la búsqueda por palabras clave (BM25) gestiona tildes, erratas, plurales y abreviaturas en inglés, francés y vietnamita.
-- La búsqueda semántica encuentra el pasaje correcto aunque las palabras no coincidan. Úsala gratis y sin conexión con el lector local: [Básico](https://www.npmjs.com/package/researchbook-e5-vien) (inglés, vietnamita, francés) o [Avanzado](https://www.npmjs.com/package/researchbook-e5-multi) (añade chino, español, japonés, coreano, ruso…; recomendado para documentos en chino o español), o usa embeddings de Gemini, OpenAI, Voyage AI, Cohere o Jina AI.
+- Los pasajes se localizan antes de enviar nada a la IA: la búsqueda por palabras clave (BM25) gestiona tildes, erratas, plurales y abreviaturas en inglés, francés, español, alemán, chino y vietnamita.
+- La búsqueda semántica encuentra el pasaje correcto aunque las palabras no coincidan. Úsala gratis y sin conexión con el lector local: [Básico](https://www.npmjs.com/package/researchbook-e5-vien) (inglés, vietnamita, francés) o [Avanzado](https://www.npmjs.com/package/researchbook-e5-multi) (añade chino, español, alemán, japonés, coreano, ruso…; recomendado para documentos en chino, español o alemán), o usa embeddings de Gemini, OpenAI, Voyage AI, Cohere o Jina AI.
+- Más modelos locales: BGE-M3 (la mejor calidad, más de 100 idiomas) y Granite 97M (ligero), además de un reordenador local opcional (BGE Reranker v2 M3).
 - Los cuadernos pequeños se envían completos; los grandes pasan automáticamente a la búsqueda.
+- **Buscar en todos los cuadernos** a la vez, o **Preguntar a la IA en todos los cuadernos**: planifica varias búsquedas y redacta una única respuesta con citas a partir de todos ellos (los cuadernos protegidos con contraseña se omiten).
 
 ### 🎓 Studio
 
-Convierte tus fuentes en resúmenes, preguntas frecuentes, índices temáticos, cronologías, guías de repaso, cuestionarios, mapas mentales, tarjetas de estudio y resúmenes en audio (estilo pódcast, con dos presentadores o un narrador). Cada resultado se guarda como nota y se puede exportar a Markdown.
+Convierte tus fuentes en resúmenes, preguntas frecuentes, índices temáticos, cronologías, guías de repaso, cuestionarios, mapas mentales, tarjetas de estudio y resúmenes en audio (estilo pódcast, con dos presentadores o un narrador). **Plantillas de prompt**: elige una predefinida (análisis de artículo científico, crítica de la argumentación, términos y conceptos…) o escribe la tuya, ejecútala sobre una sola fuente o deja que se ejecute automáticamente con cada fuente nueva. Cada resultado se guarda como nota y se puede exportar a Markdown.
+
+### 🎬 YouTube, audio y vídeo
+
+Pega un enlace de YouTube para importar sus subtítulos con marcas de tiempo (no hace falta clave API). Los archivos de audio (MP3, M4A, WAV…) y de vídeo (MP4, MOV, WebM) los transcribe Google Gemini con marcas de tiempo (necesitas una clave de Gemini). Si añades un archivo o enlace que ya está en el cuaderno, se te pregunta antes.
 
 ### 💰 Control de costes
 
@@ -191,7 +198,7 @@ Abre `http://127.0.0.1:8000`. Todo (cuadernos, notas, claves API, copias de segu
 | `rsbook stop` | Detiene ResearchBook |
 | `rsbook status` | Si está en marcha o no, versión, uso de disco, actualización disponible |
 | `rsbook update` | Actualiza a la última versión (o pulsa **Instalar actualización** en la aplicación) |
-| `rsbook lang en` | Idioma del terminal: `en`, `vi`, `fr`, `zh`, `es` |
+| `rsbook lang en` | Idioma del terminal: `en`, `vi`, `fr`, `zh`, `es`, `de` |
 | `rsbook mcp config` | Configuración MCP lista para pegar en asistentes de IA |
 | `rsbook report` | Crea un archivo de informe de errores (sin documentos ni claves API) |
 | `rsbook uninstall` | Elimina los datos de ResearchBook y lo desinstala (pide confirmación) |
@@ -206,7 +213,7 @@ Abre `http://127.0.0.1:8000`. Todo (cuadernos, notas, claves API, copias de segu
 - Las claves API nunca se vuelven a mostrar completas; una clave guardada para una pasarela personalizada solo se envía a la dirección para la que se guardó.
 - Las contraseñas de los cuadernos protegen el acceso en la aplicación, pero no cifran los archivos. Las copias de seguridad también contienen los cuadernos protegidos, así que guárdalas con cuidado.
 - La aplicación solo escucha en `127.0.0.1`. Las páginas web usadas como fuentes deben ser direcciones públicas de Internet, salvo que estén permitidas en `URL_ALLOW_HOSTS`.
-- Sin cuenta, sin anuncios, sin telemetría. Aparte de tu proveedor de IA, ResearchBook solo se conecta a Internet para descargar Python en el primer arranque, buscar actualizaciones, descargar los complementos que instales y obtener las páginas web que añadas.
+- Sin cuenta, sin anuncios, sin telemetría. Aparte de tu proveedor de IA, ResearchBook solo se conecta a Internet para descargar Python en el primer arranque, buscar actualizaciones, descargar complementos y modelos locales, y obtener las páginas web y los subtítulos de YouTube que añadas. Los archivos de audio y vídeo que añadas se suben a Gemini para transcribirlos.
 
 ---
 
@@ -218,7 +225,7 @@ Abre `http://127.0.0.1:8000`. Todo (cuadernos, notas, claves API, copias de segu
 
 **¿Funciona sin conexión?** La lectura, la organización y la búsqueda local funcionan sin conexión. Las respuestas y Studio necesitan el proveedor de IA que hayas configurado (o un modelo local detrás de una pasarela compatible con OpenAI).
 
-**¿Qué idiomas admite?** La interfaz está disponible en inglés, vietnamita, francés, chino y español. La IA responde en los cinco idiomas (o en el de tu pregunta); el lector Avanzado busca en documentos en muchos más idiomas.
+**¿Qué idiomas admite?** La interfaz está disponible en inglés, vietnamita, francés, chino, español y alemán. La IA responde en los seis idiomas (o en el de tu pregunta); el lector Avanzado busca en documentos en muchos más idiomas.
 
 **¿Puede mi asistente leer cuadernos protegidos con contraseña?** No. Esos cuadernos solo están disponibles en la aplicación web.
 
@@ -240,7 +247,7 @@ Abre `http://127.0.0.1:8000`. Todo (cuadernos, notas, claves API, copias de segu
 
 ## 🛠️ Tecnologías
 
-FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime con multilingual-e5-small · httpx (sin SDK de proveedores) · CLI de Node.js y servidor MCP (sin dependencias).
+FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime (multilingual-e5-small, BGE-M3, Granite 97M, BGE Reranker v2 M3) · httpx (sin SDK de proveedores) · CLI de Node.js y servidor MCP (sin dependencias).
 
 Documentación para desarrolladores (ejecutar desde el código fuente, configuración, seguridad, pruebas, versiones): [docs/development.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/development.md) · traducciones: [docs/i18n.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/i18n.md).
 
@@ -249,6 +256,16 @@ Documentación para desarrolladores (ejecutar desde el código fuente, configura
 ## 🤝 Contribuir
 
 Se agradecen reportes de errores, traducciones, documentación y código. Empieza por [CONTRIBUTING.md](https://github.com/researchbook-team/ResearchBook/blob/main/CONTRIBUTING.md) y los [good first issues](https://github.com/researchbook-team/ResearchBook/labels/good%20first%20issue); haz preguntas en [Discussions](https://github.com/researchbook-team/ResearchBook/discussions). Informa de problemas de seguridad en privado según [SECURITY.md](https://github.com/researchbook-team/ResearchBook/blob/main/SECURITY.md).
+
+---
+
+## 📬 Contacto
+
+- Sitio web oficial: [huyrsbook.dev](https://huyrsbook.dev/)
+- Correo electrónico: [khongcobiet1049@gmail.com](mailto:khongcobiet1049@gmail.com)
+- Discord: [discord.com/invite/8KA7KvGEp](https://discord.com/invite/8KA7KvGEp)
+- GitHub: [researchbook-team/ResearchBook](https://github.com/researchbook-team/ResearchBook)
+- npm: [researchbook](https://www.npmjs.com/package/researchbook)
 
 ---
 

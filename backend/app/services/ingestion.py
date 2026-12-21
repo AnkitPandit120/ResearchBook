@@ -16,7 +16,7 @@ import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
-from ..retrieval.vien import foreign_script
+from .doclang import lang_note
 from .langdetect import detect_doc
 from ..config import settings
 from ..db import connect, now_iso
@@ -28,7 +28,8 @@ from .vi_text import chunk_search_text
 
 log = logging.getLogger(__name__)
 
-FILE_SOURCE_TYPES = {"pdf", "docx", "txt", "md", "pptx", "xlsx", "image", "audio", "video"}
+FILE_SOURCE_TYPES = {"pdf", "docx", "txt", "md", "pptx", "xlsx", "image", "audio", "video", "epub", "html", "odt", "ods",
+                     "odp"}
 
 _executor: ThreadPoolExecutor | None = None
 _active: set[str] = set()  # nguồn đang xếp hàng hoặc đang xử lý
@@ -239,6 +240,7 @@ def _process(conn, source_id: str) -> None:
     from .storage import keep_originals
 
     drop_file = bool(row["file_path"]) and not keep_originals(conn)
+    doc_lang = detect_doc(doc.text)
 
     with conn:
         if conn.execute("SELECT 1 FROM sources WHERE id = ?", (source_id,)).fetchone() is None:
@@ -278,7 +280,7 @@ def _process(conn, source_id: str) -> None:
             " WHERE id = ?",
             (
                 len(doc.text), estimate_tokens(doc.text), doc.page_count, doc.meta.get("ocr_model"),
-                foreign_script(doc.text) or "", detect_doc(doc.text),
+                lang_note(doc.text, doc_lang), doc_lang,
                 title_update,
                 doc.meta.get("final_url") if row["type"] == "url" else None,
                 now_iso(), int(drop_file), row["file_path"], source_id,

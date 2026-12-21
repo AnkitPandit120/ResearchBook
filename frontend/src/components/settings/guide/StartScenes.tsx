@@ -381,7 +381,7 @@ export function AddScene({ paused }: SceneProps) {
                 </span>
                 <span className="mt-2 text-[10.5px] font-medium leading-snug text-fg">{t("Kéo thả tệp vào đây hoặc bấm để chọn")}</span>
                 <span className="mt-1 line-clamp-2 text-[8.5px] leading-snug text-fg-3">
-                  {t("PDF, Word, PowerPoint, Excel, TXT, MD, ảnh (PNG/JPG/WebP) · tối đa 50 MB mỗi tệp")}
+                  {t("PDF, Word, PowerPoint, Excel, EPUB, HTML, ODT/ODS/ODP, TXT, MD, ảnh (PNG/JPG/WebP) · tối đa 50 MB mỗi tệp")}
                 </span>
               </div>
             </div>

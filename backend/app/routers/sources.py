@@ -50,7 +50,8 @@ MAX_PASTED_CHARS = 2_000_000
 
 # Chữ ký đầu file, để bắt các trường hợp đổi đuôi (vd ảnh đặt tên .pdf).
 _ZIP = (b"PK\x03\x04",)
-_MAGIC = {"pdf": (b"%PDF-",), "docx": _ZIP, "pptx": _ZIP, "xlsx": _ZIP}
+_MAGIC = {"pdf": (b"%PDF-",), "docx": _ZIP, "pptx": _ZIP, "xlsx": _ZIP, "epub": _ZIP, "odt": _ZIP, "ods": _ZIP,
+          "odp": _ZIP}
 # Ảnh: chữ ký theo đuôi file (WebP = "RIFF....WEBP", kiểm thêm ở dưới).
 _IMAGE_MAGIC = {
     ".png": (b"\x89PNG\r\n\x1a\n",),
@@ -59,6 +60,7 @@ _IMAGE_MAGIC = {
     ".webp": (b"RIFF",),
 }
 _LABELS = {"pdf": "PDF", "docx": "Word (.docx)", "pptx": "PowerPoint (.pptx)", "xlsx": "Excel (.xlsx)",
+           "epub": "EPUB", "odt": "OpenDocument (.odt)", "ods": "OpenDocument (.ods)", "odp": "OpenDocument (.odp)",
            "image": N_("ảnh"), "audio": N_("âm thanh"), "video": "video"}
 
 
@@ -130,7 +132,8 @@ def _file_type_or_error(filename: str) -> str:
         return FILE_TYPES[ext]
     if ext in UNSUPPORTED_HINTS:
         raise IngestError(tr(UNSUPPORTED_HINTS[ext]))
-    supported = "PDF, DOCX, PPTX, XLSX, TXT, MD, PNG, JPG, WEBP, MP3, M4A, WAV, OGG, FLAC, MP4, MOV, WEBM"
+    supported = ("PDF, DOCX, PPTX, XLSX, EPUB, HTML, ODT, ODS, ODP, TXT, MD, PNG, JPG, WEBP, MP3, M4A, WAV, OGG, FLAC, "
+                 "MP4, MOV, WEBM")
     raise IngestError(
         tr('Định dạng "{ext}" không được hỗ trợ. Chỉ nhận: {supported}.', ext=ext or tr("không có đuôi"),
            supported=supported)

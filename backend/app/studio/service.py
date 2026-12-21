@@ -11,7 +11,7 @@ Chiến lược:
 Mọi phần dùng CHUNG bảng đánh số [n] (đánh số trên toàn bộ đoạn trước khi chia), nên trích
 dẫn trong kết quả cuối vẫn trỏ đúng đoạn gốc và được ánh xạ như chat.
 
-Ngôn ngữ đầu ra (StudioRequest.lang: vi / en / fr) do routers/studio.py chọn theo "Ngôn ngữ trả lời" của notebook:
+Ngôn ngữ đầu ra (StudioRequest.lang: vi / en / fr / zh / es / de) do routers/studio.py chọn theo "Ngôn ngữ trả lời" của notebook:
 prompt, nhãn định dạng, tên người dẫn podcast và tiêu đề ghi chú đều theo ngôn ngữ đó (xem prompts.py); meta ghi chú
 lưu "lang" (đọc lại giọng nói, xuất Markdown dùng lại).
 
@@ -102,7 +102,7 @@ class StudioRequest:
     tts_key: str | None = None
     tts_base_url: str = "https://generativelanguage.googleapis.com"
     tts_transport: object = None            # để test
-    # Ngôn ngữ đầu ra (vi / en / fr). lang_auto: notebook để "Mặc định" (người dùng ghi rõ ngôn ngữ khác trong phần
+    # Ngôn ngữ đầu ra (vi / en / fr / zh / es / de). lang_auto: notebook để "Mặc định" (người dùng ghi rõ ngôn ngữ khác trong phần
     # mô tả thì AI theo đó).
     lang: str = DEFAULT_LANG
     lang_auto: bool = False

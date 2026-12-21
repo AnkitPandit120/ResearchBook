@@ -11,7 +11,7 @@ Nguồn dài: "map" - mỗi phần được ghi chú lại (giữ trích dẫn [
 các ghi chú thành kết quả cuối, giữ nguyên số [n]. Vì mọi phần dùng CHUNG một bảng đánh số
 [n] (đánh số toàn cục trước khi chia phần), trích dẫn ở kết quả cuối vẫn trỏ đúng đoạn gốc.
 
-Ngôn ngữ đầu ra (vi / en / fr / zh / es): theo "Ngôn ngữ trả lời" của notebook, chọn cho mỗi lần chạy ở routers/studio.py
+Ngôn ngữ đầu ra (vi / en / fr / zh / es / de): theo "Ngôn ngữ trả lời" của notebook, chọn cho mỗi lần chạy ở routers/studio.py
 (cố định -> ngôn ngữ đó; Mặc định -> ngôn ngữ của phần mô tả người dùng nhập, rồi ngôn ngữ chính của tài liệu, rồi
 tiếng Việt). Hướng dẫn cho AI viết bằng tiếng Việt; MỌI chữ sẽ nằm trong kết quả (tiêu đề mục, nhãn định dạng mà
 giao diện đọc như "### Câu 1" / "**Đáp án:**" / "### 第 1 题" / "**答案：**", tên người dẫn podcast, tiêu đề ghi chú) lấy từ WORDS / TITLES theo
@@ -33,11 +33,11 @@ from ..i18n import N_
 from ..services.langdetect import PROMPT_NAMES
 from .audio import HOST_NAMES
 
-LANGS = ("vi", "en", "fr", "zh", "es")
+LANGS = ("vi", "en", "fr", "zh", "es", "de")
 DEFAULT_LANG = "vi"
 
 def out_lang(lang: str | None) -> str:
-    """Ngôn ngữ đầu ra hợp lệ (vi / en / fr / zh / es); lạ hoặc chưa rõ -> tiếng Việt."""
+    """Ngôn ngữ đầu ra hợp lệ (vi / en / fr / zh / es / de); lạ hoặc chưa rõ -> tiếng Việt."""
     return lang if lang in LANGS else DEFAULT_LANG
 
 @dataclass(frozen=True)
@@ -196,6 +196,23 @@ WORDS: dict[str, Words] = {
         root="<tema central>", branch="<rama>",
         says="<intervención de {name}>",
     ),
+    "de": Words(
+        colon=":",
+        key_points="Kernaussagen", by_source="Quelle für Quelle",
+        faq_question="<Frage>?", faq_answer="<Antwort in 1–4 Sätzen, mit Quellenangaben [số]>",
+        timeline_line="**<Zeitpunkt>** — <Ereignis in 1–2 Sätzen> [số]", people="Wichtige Personen",
+        person_line="<Name> — <Rolle>",
+        goals="Lernziele", terms="Zentrale Begriffe", term_line="**<Begriff>**: <kurze Definition> [số]",
+        review="Wiederholungsfragen", answers="Lösungsvorschläge", discussion="Diskussionsfragen",
+        question="Frage", question_text="<Fragetext>", option="<Antwortoption>",
+        answer="Antwort", answer_text="<ein Buchstabe: A, B, C oder D>",
+        explanation="Erklärung", explanation_text="<1–2 Sätze, mit Quellenangaben [số]>",
+        card="Karte", front="Frage", back="Antwort",
+        front_text="<Vorderseite: kurze Frage, Begriff oder Hinweis>",
+        back_text="<Rückseite: kurze Antwort, mit Quellenangaben [số]>",
+        root="<zentrales Thema>", branch="<Zweig>",
+        says="<Redebeitrag von {name}>",
+    ),
 }
 
 # Tiêu đề ghi chú lưu trong DB (là NỘI DUNG, theo ngôn ngữ đầu ra - không phải chữ giao diện).
@@ -215,6 +232,9 @@ TITLES: dict[str, dict[str, str]] = {
     "es": {"summary": "Resumen de las fuentes", "faq": "Preguntas frecuentes", "outline": "Índice temático",
            "timeline": "Cronología", "study_guide": "Guía de estudio", "quiz": "Cuestionario", "mindmap": "Mapa mental",
            "flashcards": "Tarjetas de estudio", "audio": "Resumen en audio"},
+    "de": {"summary": "Quellenzusammenfassung", "faq": "Häufige Fragen", "outline": "Themenübersicht",
+           "timeline": "Zeitleiste", "study_guide": "Lernhilfe", "quiz": "Quiz", "mindmap": "Mindmap",
+           "flashcards": "Lernkarten", "audio": "Audio-Zusammenfassung"},
 }
 # Tiêu đề có số câu / số thẻ / số phút.
 COUNTED_TITLES: dict[str, dict[str, str]] = {
@@ -224,6 +244,7 @@ COUNTED_TITLES: dict[str, dict[str, str]] = {
     "zh": {"quiz": "{n} 题测验", "flashcards": "{n} 张抽认卡", "audio": "{n} 分钟音频概览"},
     "es": {"quiz": "Cuestionario de {n} preguntas", "flashcards": "{n} tarjetas de estudio",
            "audio": "Resumen en audio de {n} min"},
+    "de": {"quiz": "Quiz mit {n} Fragen", "flashcards": "{n} Lernkarten", "audio": "Audio-Zusammenfassung ({n} Min.)"},
 }
 
 def note_title(task_key: str, lang: str | None, count: int | None = None, minutes: int | None = None,
@@ -247,6 +268,7 @@ _NATIVE_RULE = {
     "fr": "Rédigez l'intégralité du résultat en français.",
     "zh": "请用简体中文撰写全部内容。",
     "es": "Redacta todo el resultado en español.",
+    "de": "Verfasse das gesamte Ergebnis auf Deutsch.",
 }
 
 def language_rule(lang: str | None, auto: bool = False) -> str:

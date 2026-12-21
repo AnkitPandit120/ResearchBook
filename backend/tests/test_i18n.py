@@ -24,6 +24,7 @@ def fake_catalog(monkeypatch):
             "Mở {name}": "Open {name}",
         },
         "fr": {"{n} nguồn": {"one": "{n} source", "other": "{n} sources"}},
+        "de": {"{n} nguồn": {"one": "{n} Quelle", "other": "{n} Quellen"}},
     }
     monkeypatch.setattr(i18n, "_catalog", lambda lang: data.get(lang, {}))
     return data
@@ -44,13 +45,18 @@ def test_translate_fill_and_plural(fake_catalog):
         assert i18n.tr("Chưa dịch {x}", x=5) == "Chưa dịch 5"  # thiếu bản dịch: giữ tiếng Việt
     with i18n.use("fr"):
         assert i18n.tr("{n} nguồn", n=0) == "0 source"  # tiếng Pháp: 0 cũng là số ít
+    with i18n.use("de"):
+        assert i18n.tr("{n} nguồn", n=1) == "1 Quelle"  # tiếng Đức: số ít / số nhiều như tiếng Anh
+        assert i18n.tr("{n} nguồn", n=0) == "0 Quellen"
+        assert i18n.fmt_num(1234567) == "1.234.567"
     assert i18n.current() == "vi"  # ra khỏi khối use() là trả lại ngôn ngữ cũ
 
 
 def test_unknown_placeholders_and_codes_are_safe(fake_catalog):
     assert i18n.tr("Giữ {nguyen} {x}", x=None) == "Giữ {nguyen} {x}"
     assert i18n.normalize("FR-fr") == "fr"
-    assert i18n.normalize("de") == "vi"
+    assert i18n.normalize("de-AT") == "de"
+    assert i18n.normalize("it") == "vi"
     assert i18n.normalize(None) == "vi"
 
 
@@ -77,7 +83,7 @@ def _forms(value) -> list[str]:
 
 
 @pytest.mark.parametrize("side", ["backend/app/locales", "frontend/src/i18n/locales"])
-@pytest.mark.parametrize("lang", ["en", "fr", "zh", "es"])
+@pytest.mark.parametrize("lang", ["en", "fr", "zh", "es", "de"])
 def test_catalog_files_are_valid(side, lang):
     """Bản dịch giữ đúng {biến} và <thẻ> của câu gốc, không có ô rỗng."""
     data = json.loads((ROOT / side / f"{lang}.json").read_text(encoding="utf-8"))

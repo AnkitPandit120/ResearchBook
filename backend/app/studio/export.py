@@ -1,7 +1,7 @@
 """Xuất ghi chú ra Markdown (.md): giữ [n] trong bài và thêm mục "Nguồn trích dẫn" ở cuối.
 
 Phần khung của file (loại ghi chú, "Cập nhật", "Nguồn trích dẫn", "Xuất từ ResearchBook") viết cùng ngôn ngữ với
-NỘI DUNG ghi chú (vi / en / fr / zh / es), không theo ngôn ngữ giao diện: xem export_lang().
+NỘI DUNG ghi chú (vi / en / fr / zh / es / de), không theo ngôn ngữ giao diện: xem export_lang().
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from collections.abc import Sequence
 
 from ..services.langdetect import detect
 
-LANGS = ("vi", "en", "fr", "zh", "es")
+LANGS = ("vi", "en", "fr", "zh", "es", "de")
 
 KIND_LABELS: dict[str, dict[str, str]] = {
     "vi": {
@@ -87,6 +87,20 @@ KIND_LABELS: dict[str, dict[str, str]] = {
         "flashcards": "Tarjetas de estudio",
         "audio": "Resumen en audio",
     },
+    "de": {
+        "manual": "Notiz",
+        "chat": "Gespeicherte Antwort",
+        "summary": "Quellenzusammenfassung",
+        "faq": "Häufige Fragen",
+        "outline": "Themenübersicht",
+        "timeline": "Zeitleiste",
+        "study_guide": "Lernhilfe",
+        "briefing": "Kurzbericht",
+        "quiz": "Quiz",
+        "mindmap": "Mindmap",
+        "flashcards": "Lernkarten",
+        "audio": "Audio-Zusammenfassung",
+    },
 }
 
 # Chữ khung của file xuất theo ngôn ngữ.
@@ -101,6 +115,8 @@ CHROME: dict[str, dict[str, str]] = {
            "footer": "_导出自 ResearchBook。_"},
     "es": {"updated": "Actualizado: {when} (UTC)", "sources": "Fuentes citadas", "page": ", p. {page}",
            "footer": "_Exportado desde ResearchBook._"},
+    "de": {"updated": "Aktualisiert: {when} (UTC)", "sources": "Zitierte Quellen", "page": ", S. {page}",
+           "footer": "_Exportiert aus ResearchBook._"},
 }
 
 # [n] trích dẫn còn lại trong bài nhưng nguồn đã bị xoá -> bỏ khỏi bản xuất.
@@ -126,7 +142,7 @@ def export_lang(note: dict, setting: str | None = None) -> str:
     return setting if setting in LANGS else "vi"
 
 def note_to_markdown(note: dict, notebook_title: str | None = None, lang: str | None = None) -> str:
-    """lang: vi / en / fr / zh / es cho phần khung; None -> export_lang(note)."""
+    """lang: vi / en / fr / zh / es / de cho phần khung; None -> export_lang(note)."""
     lang = lang if lang in LANGS else export_lang(note)
     words, kinds = CHROME[lang], KIND_LABELS[lang]
     citations: Sequence[dict] = note.get("citations") or []

@@ -839,7 +839,7 @@ const TOOLS = [
     name: "add_file_source",
     title: "Add local files as sources",
     description:
-      "Upload files from this computer into a notebook: PDF (also scanned), DOCX, PPTX, XLSX, TXT, MD, images. Only files inside the folders the user allowed (default: Documents, Downloads, Desktop, OneDrive; never hidden folders), max 10 files. Waits (up to wait_seconds) for text extraction and indexing so the files can be searched right away.",
+      "Upload files from this computer into a notebook: PDF (also scanned), DOCX, PPTX, XLSX, EPUB, HTML, ODT, ODS, ODP, TXT, MD, images. Only files inside the folders the user allowed (default: Documents, Downloads, Desktop, OneDrive; never hidden folders), max 10 files. Waits (up to wait_seconds) for text extraction and indexing so the files can be searched right away.",
     inputSchema: {
       type: "object",
       properties: {

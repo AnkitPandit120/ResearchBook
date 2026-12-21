@@ -16,7 +16,7 @@ Nút "Tắt" / "Cập nhật" trên giao diện: máy chủ ghi "shutdown" / "re
   restart  -> thoát mã RESTART_CODE (75): start.bat chạy lại launcher, cài / build bản mới nếu cần.
   update   -> thoát mã UPDATE_CODE (76): (bản npm) rsbook cài bản mới từ npm rồi chạy lại.
 
-Ngôn ngữ thông báo: biến RESEARCHBOOK_LANG (vi, en, fr, zh, es; rsbook truyền ngôn ngữ đang chọn), không có thì đọc
+Ngôn ngữ thông báo: biến RESEARCHBOOK_LANG (vi, en, fr, zh, es, de; rsbook truyền ngôn ngữ đang chọn), không có thì đọc
 <thư mục dữ liệu>/.lang (bản npm), mặc định tiếng Việt (start.bat / dev.bat). Bản dịch: MESSAGES ở cuối tệp.
 """
 
@@ -55,7 +55,7 @@ VENV_PY = VENV / ("Scripts/python.exe" if IS_WIN else "bin/python")
 ENV_PATH = BACKEND / ".env"
 UV: str | None = None       # đường dẫn uv (cài thư viện nhanh hơn pip); rsbook truyền qua RESEARCHBOOK_UV
 
-LANGS = ("vi", "en", "fr", "zh", "es")
+LANGS = ("vi", "en", "fr", "zh", "es", "de")
 # rsbook (màn hình tương tác) đặt RESEARCHBOOK_TAGS=1: các dòng nó cần nhận ra được gắn nhãn [ResearchBook:venv] /
 # [ResearchBook:error] / [ResearchBook:ready] để không phải so chữ (chữ đổi theo ngôn ngữ).
 TAGS = os.environ.get("RESEARCHBOOK_TAGS") == "1"
@@ -441,132 +441,164 @@ def main() -> None:
         say(tr("Một tiến trình đã thoát với mã lỗi {codes}.", codes=codes))
 
 
-# Bản dịch thông báo của launcher: { "câu tiếng Việt": { en, fr, zh, es } } - văn phong theo docs/i18n.md.
+# Bản dịch thông báo của launcher: { "câu tiếng Việt": { en, fr, zh, es, de } } - văn phong theo docs/i18n.md.
 # Thêm câu mới: viết tr("câu tiếng Việt") rồi thêm một mục ở đây (thiếu thì hiện tiếng Việt, không hỏng).
 MESSAGES: dict[str, dict[str, str]] = {
-    "LỖI: {msg}": {"en": "ERROR: {msg}", "fr": "ERREUR : {msg}", "zh": "错误：{msg}", "es": "ERROR: {msg}"},
+    "LỖI: {msg}": {
+        "en": "ERROR: {msg}",
+        "fr": "ERREUR : {msg}",
+        "zh": "错误：{msg}",
+        "es": "ERROR: {msg}",
+        "de": "FEHLER: {msg}",
+    },
     "{what} thất bại (mã lỗi {code}).": {
         "en": "{what} failed (exit code {code}).",
         "fr": "Échec de l'étape « {what} » (code {code}).",
         "zh": "{what}失败（错误码 {code}）。",
         "es": "Error en el paso «{what}» (código {code}).",
+        "de": "{what} fehlgeschlagen (Fehlercode {code}).",
     },
     "Không tìm thấy lệnh: {cmd}": {
         "en": "Command not found: {cmd}",
         "fr": "Commande introuvable : {cmd}",
         "zh": "找不到命令：{cmd}",
         "es": "No se encontró el comando: {cmd}",
+        "de": "Befehl nicht gefunden: {cmd}",
     },
     "Đã tạo backend/.env từ .env.example - hãy điền API key vào đó.": {
         "en": "Created backend/.env from .env.example - add your API keys there.",
         "fr": "backend/.env a été créé à partir de .env.example : ajoutez-y vos clés API.",
         "zh": "已根据 .env.example 创建 backend/.env，请在其中填写 API 密钥。",
         "es": "Se creó backend/.env a partir de .env.example: añade ahí tus claves API.",
+        "de": "backend/.env wurde aus .env.example erstellt - trage dort deine API-Schlüssel ein.",
     },
     "Đã thêm cấu hình mới vào {where}: {keys}": {
         "en": "Added new settings to {where}: {keys}",
         "fr": "Nouveaux réglages ajoutés ({where}) : {keys}",
         "zh": "已添加新配置（{where}）：{keys}",
         "es": "Se añadieron ajustes nuevos ({where}): {keys}",
+        "de": "Neue Einstellungen hinzugefügt ({where}): {keys}",
     },
     "tệp cấu hình": {"en": "the config file", "fr": "fichier de configuration", "zh": "配置文件",
-                     "es": "archivo de configuración"},
+                     "es": "archivo de configuración", "de": "Konfigurationsdatei"},
     "Tạo môi trường Python": {
         "en": "Creating the Python environment",
         "fr": "Création de l'environnement Python",
         "zh": "创建 Python 环境",
         "es": "Creando el entorno de Python",
+        "de": "Erstellung der Python-Umgebung",
     },
     "Tạo môi trường Python (.venv)": {
         "en": "Creating the Python environment (.venv)",
         "fr": "Création de l'environnement Python (.venv)",
         "zh": "创建 Python 环境（.venv）",
         "es": "Creando el entorno de Python (.venv)",
+        "de": "Erstellung der Python-Umgebung (.venv)",
     },
     "Cài thư viện Python": {
         "en": "Installing Python libraries",
         "fr": "Installation des bibliothèques Python",
         "zh": "安装 Python 依赖库",
         "es": "Instalando las bibliotecas de Python",
+        "de": "Installation der Python-Bibliotheken",
     },
     "Cài thư viện frontend (npm)": {
         "en": "Installing frontend libraries (npm)",
         "fr": "Installation des bibliothèques du frontend (npm)",
         "zh": "安装前端依赖库（npm）",
         "es": "Instalando las bibliotecas del frontend (npm)",
+        "de": "Installation der Frontend-Bibliotheken (npm)",
     },
     "Build giao diện (frontend)": {
         "en": "Building the interface (frontend)",
         "fr": "Compilation de l'interface (frontend)",
         "zh": "构建界面（frontend）",
         "es": "Compilando la interfaz (frontend)",
+        "de": "Build der Oberfläche (Frontend)",
     },
-    "Sẵn sàng: {url}": {"en": "Ready: {url}", "fr": "Prêt : {url}", "zh": "已就绪：{url}", "es": "Listo: {url}"},
+    "Sẵn sàng: {url}": {
+        "en": "Ready: {url}",
+        "fr": "Prêt : {url}",
+        "zh": "已就绪：{url}",
+        "es": "Listo: {url}",
+        "de": "Bereit: {url}",
+    },
     "Khởi động ResearchBook": {
         "en": "Start ResearchBook", "fr": "Lancer ResearchBook", "zh": "启动 ResearchBook", "es": "Iniciar ResearchBook",
+        "de": "ResearchBook starten",
     },
     "chế độ phát triển (hot reload)": {
         "en": "development mode (hot reload)",
         "fr": "mode développement (rechargement à chaud)",
         "zh": "开发模式（热重载）",
         "es": "modo de desarrollo (recarga en caliente)",
+        "de": "Entwicklungsmodus (Hot Reload)",
     },
     "không tự mở trình duyệt": {
         "en": "don't open the browser",
         "fr": "ne pas ouvrir le navigateur",
         "zh": "不自动打开浏览器",
         "es": "no abrir el navegador",
+        "de": "Browser nicht automatisch öffnen",
     },
     "luôn build lại frontend": {
         "en": "always rebuild the frontend",
         "fr": "toujours recompiler le frontend",
         "zh": "始终重新构建前端",
         "es": "recompilar siempre el frontend",
+        "de": "Frontend immer neu bauen",
     },
     "chỉ cài đặt/build rồi thoát": {
         "en": "only install/build, then exit",
         "fr": "installer/compiler uniquement, puis quitter",
         "zh": "只安装/构建，然后退出",
         "es": "solo instalar/compilar y salir",
+        "de": "nur installieren/bauen, dann beenden",
     },
     "thư mục dữ liệu (bản cài bằng npm)": {
         "en": "data folder (npm install)",
         "fr": "dossier de données (installation npm)",
         "zh": "数据文件夹（npm 安装版）",
         "es": "carpeta de datos (instalación con npm)",
+        "de": "Datenordner (npm-Installation)",
     },
     "Cần Python 3.10 trở lên (đang dùng {version}).": {
         "en": "Python 3.10 or later is required (you have {version}).",
         "fr": "Python 3.10 ou une version plus récente est requis (version actuelle : {version}).",
         "zh": "需要 Python 3.10 或更高版本（当前为 {version}）。",
         "es": "Se necesita Python 3.10 o posterior (tienes {version}).",
+        "de": "Python 3.10 oder neuer wird benötigt (du hast {version}).",
     },
     "Chế độ phát triển chỉ chạy từ thư mục mã nguồn (dev.bat).": {
         "en": "Development mode only runs from the source folder (dev.bat).",
         "fr": "Le mode développement ne fonctionne que depuis le dossier source (dev.bat).",
         "zh": "开发模式只能在源代码文件夹中运行（dev.bat）。",
         "es": "El modo de desarrollo solo funciona desde la carpeta del código fuente (dev.bat).",
+        "de": "Der Entwicklungsmodus läuft nur aus dem Quellcode-Ordner (dev.bat).",
     },
     "Thiếu giao diện đã build (frontend/dist). Hãy cài lại: npm i -g researchbook": {
         "en": "The built interface is missing (frontend/dist). Please reinstall: npm i -g researchbook",
         "fr": "L'interface compilée est introuvable (frontend/dist). Réinstallez : npm i -g researchbook",
         "zh": "缺少已构建的界面（frontend/dist）。请重新安装：npm i -g researchbook",
         "es": "Falta la interfaz compilada (frontend/dist). Vuelve a instalar: npm i -g researchbook",
+        "de": "Die gebaute Oberfläche fehlt (frontend/dist). Installiere neu: npm i -g researchbook",
     },
     "Không tìm thấy npm. Hãy cài Node.js (https://nodejs.org) rồi chạy lại.": {
         "en": "npm wasn't found. Install Node.js (https://nodejs.org), then run this again.",
         "fr": "npm est introuvable. Installez Node.js (https://nodejs.org), puis relancez.",
         "zh": "找不到 npm。请安装 Node.js（https://nodejs.org）后重新运行。",
         "es": "No se encontró npm. Instala Node.js (https://nodejs.org) y vuelve a ejecutarlo.",
+        "de": "npm wurde nicht gefunden. Installiere Node.js (https://nodejs.org) und starte dann erneut.",
     },
     "Không tìm thấy npm - dùng bản giao diện đã build sẵn.": {
         "en": "npm wasn't found - using the prebuilt interface.",
         "fr": "npm est introuvable : utilisation de l'interface déjà compilée.",
         "zh": "找不到 npm，将使用预先构建好的界面。",
         "es": "No se encontró npm: se usará la interfaz ya compilada.",
+        "de": "npm wurde nicht gefunden - die vorgefertigte Oberfläche wird verwendet.",
     },
     "Cài đặt xong.": {"en": "Setup complete.", "fr": "Installation terminée.", "zh": "安装完成。",
-                      "es": "Instalación completada."},
+                      "es": "Instalación completada.", "de": "Einrichtung abgeschlossen."},
     "Cổng {port} đang được dùng (có thể ResearchBook đang chạy ở cửa sổ khác). "
     "Đóng chương trình đó hoặc đổi PORT trong {where}.": {
         "en": "Port {port} is in use (ResearchBook may be running in another window). "
@@ -576,55 +608,71 @@ MESSAGES: dict[str, dict[str, str]] = {
         "zh": "端口 {port} 已被占用（ResearchBook 可能正在另一个窗口中运行）。请关闭该程序，或修改 PORT（{where}）。",
         "es": "El puerto {port} está en uso (puede que ResearchBook se esté ejecutando en otra ventana). "
               "Cierra ese programa o cambia PORT ({where}).",
+        "de": "Port {port} wird bereits verwendet (ResearchBook läuft vielleicht in einem anderen Fenster). "
+              "Schließe dieses Programm oder ändere PORT ({where}).",
     },
     "Cổng {port} (Vite) đang được dùng.": {
         "en": "Port {port} (Vite) is in use.",
         "fr": "Le port {port} (Vite) est déjà utilisé.",
         "zh": "端口 {port}（Vite）已被占用。",
         "es": "El puerto {port} (Vite) está en uso.",
+        "de": "Port {port} (Vite) wird bereits verwendet.",
     },
     "Đang khởi động tại {url}  (nhấn Ctrl+C để dừng)": {
         "en": "Starting at {url}  (press Ctrl+C to stop)",
         "fr": "Démarrage sur {url}  (Ctrl+C pour arrêter)",
         "zh": "正在启动：{url}  （按 Ctrl+C 停止）",
         "es": "Iniciando en {url}  (pulsa Ctrl+C para detener)",
+        "de": "Wird gestartet unter {url}  (Ctrl+C zum Beenden)",
     },
     "Đã nhận lệnh tắt từ giao diện. Đang dừng...": {
         "en": "Shutdown requested from the interface. Stopping...",
         "fr": "Arrêt demandé depuis l'interface. Arrêt en cours...",
         "zh": "已收到界面发出的关闭指令。正在停止...",
         "es": "Se ha pedido el apagado desde la interfaz. Deteniendo...",
+        "de": "Beenden über die Oberfläche angefordert. Wird beendet...",
     },
     "Đang tắt bản cũ để cập nhật...": {
         "en": "Shutting down the old version to update...",
         "fr": "Arrêt de l'ancienne version pour la mise à jour...",
         "zh": "正在关闭旧版本以便更新...",
         "es": "Cerrando la versión anterior para actualizar...",
+        "de": "Alte Version wird für das Update beendet...",
     },
-    "Đang dừng...": {"en": "Stopping...", "fr": "Arrêt en cours...", "zh": "正在停止...", "es": "Deteniendo..."},
+    "Đang dừng...": {
+        "en": "Stopping...",
+        "fr": "Arrêt en cours...",
+        "zh": "正在停止...",
+        "es": "Deteniendo...",
+        "de": "Wird beendet...",
+    },
     "Đang khởi động bản mới...": {
         "en": "Starting the new version...",
         "fr": "Démarrage de la nouvelle version...",
         "zh": "正在启动新版本...",
         "es": "Iniciando la nueva versión...",
+        "de": "Neue Version wird gestartet...",
     },
     "Đang tải bản mới...": {
         "en": "Downloading the new version...",
         "fr": "Téléchargement de la nouvelle version...",
         "zh": "正在下载新版本...",
         "es": "Descargando la nueva versión...",
+        "de": "Neue Version wird heruntergeladen...",
     },
     "Đã tắt ResearchBook. Hẹn gặp lại!": {
         "en": "ResearchBook is off. See you soon!",
         "fr": "ResearchBook est arrêté. À bientôt !",
         "zh": "ResearchBook 已关闭。再见！",
         "es": "ResearchBook se ha apagado. ¡Hasta pronto!",
+        "de": "ResearchBook wurde beendet. Bis bald!",
     },
     "Một tiến trình đã thoát với mã lỗi {codes}.": {
         "en": "A process exited with error code {codes}.",
         "fr": "Un processus s'est terminé avec le code d'erreur {codes}.",
         "zh": "有进程以错误码 {codes} 退出。",
         "es": "Un proceso terminó con el código de error {codes}.",
+        "de": "Ein Prozess wurde mit Fehlercode {codes} beendet.",
     },
 }
 

@@ -162,3 +162,52 @@ def test_migrations_028_029_keep_usage_and_sources(tmp_path):
         assert c.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] == 0
     finally:
         c.close()
+
+def test_migration_030_answer_lang_de_keeps_notebooks(tmp_path):
+    """030 dựng lại bảng notebooks (CHECK answer_lang thêm de) và cho đoán lại các nguồn "ngôn ngữ khác"."""
+    db = tmp_path / "v29.db"
+    assert migrate(db, target=29) == 29
+    c = connect(db)
+    with c:
+        c.execute("INSERT INTO notebooks (id, title, created_at, updated_at, chat_style, chat_length, password_hash,"
+                  " embedding, pinned_at, answer_lang, title_locked, auto_template_id) VALUES ('nb', 'Sổ', 't1', 't2',"
+                  " 'learning', 'long', 'h', 'local:e5', 'p', 'es', 0, 'tpl')")
+        rows = [("s1", "", ""),                                             # "ngôn ngữ khác": có thể là tiếng Đức
+                ("s2", "vi", ""),                                           # đã rõ: giữ nguyên
+                ("s3", "", "chữ Latin có dấu khác (Đức, Ba Lan, Séc...)"),  # nhãn chung cũ: tính lại
+                ("s4", "", "tiếng Nhật"),                                   # nhãn riêng: giữ
+                ("s5", "en", None)]
+        for sid, doc_lang, note in rows:
+            c.execute("INSERT INTO sources (id, notebook_id, type, title, status, enabled, created_at, updated_at,"
+                      " doc_lang, lang_note) VALUES (?, 'nb', 'text', ?, 'ready', 1, 't', 't', ?, ?)",
+                      (sid, sid, doc_lang, note))
+        c.execute("INSERT INTO messages (id, notebook_id, role, content, created_at) VALUES ('m1', 'nb', 'user', 'x', 't')")
+    cols_before = [r[1] for r in c.execute("PRAGMA table_info(notebooks)")]
+    c.close()
+
+    assert migrate(db) >= 30
+    c = connect(db)
+    try:
+        assert [r[1] for r in c.execute("PRAGMA table_info(notebooks)")] == cols_before
+        row = c.execute("SELECT title, chat_style, chat_length, password_hash, embedding, pinned_at, answer_lang,"
+                        " title_locked, created_at, updated_at, auto_template_id FROM notebooks").fetchone()
+        assert tuple(row) == ("Sổ", "learning", "long", "h", "local:e5", "p", "es", 0, "t1", "t2", "tpl")
+        got = {r[0]: (r[1], r[2]) for r in c.execute("SELECT id, doc_lang, lang_note FROM sources")}
+        assert got == {"s1": (None, None), "s2": ("vi", ""), "s3": (None, None), "s4": (None, "tiếng Nhật"),
+                       "s5": ("en", None)}
+        assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        with c:
+            c.execute("UPDATE notebooks SET answer_lang = 'de'")
+        try:
+            with c:
+                c.execute("UPDATE notebooks SET answer_lang = 'it'")
+            raise AssertionError("CHECK answer_lang phải chặn ngôn ngữ lạ")
+        except sqlite3.IntegrityError:
+            pass
+        with c:
+            c.execute("DELETE FROM notebooks WHERE id = 'nb'")
+        assert c.execute("SELECT COUNT(*) FROM sources").fetchone()[0] == 0
+        assert c.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 0
+    finally:
+        c.close()

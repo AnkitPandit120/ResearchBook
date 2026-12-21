@@ -18,7 +18,7 @@ WATCH_URL = "https://www.youtube.com/watch?v={id}"
 PLAYER_URL = "https://www.youtube.com/youtubei/v1/player?key={key}"
 INNERTUBE_CLIENT = {"clientName": "ANDROID", "clientVersion": "20.10.38"}
 USER_AGENT = "ResearchBook/0.1 (personal research notebook; caption fetch)"
-PREFERRED_LANGS = ("vi", "en", "fr", "es", "zh-Hans", "zh", "zh-Hant")
+PREFERRED_LANGS = ("vi", "en", "fr", "es", "de", "zh-Hans", "zh", "zh-Hant")
 PARAGRAPH_SECONDS = 60
 MAX_TRANSCRIPT_BYTES = 8 * 1024 * 1024
 

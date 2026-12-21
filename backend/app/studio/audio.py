@@ -1,11 +1,12 @@
 """Studio → Tóm tắt âm thanh (kiểu podcast): AI viết kịch bản nói từ nguồn, Gemini đọc thành giọng, nén MP3.
 
 1. Kịch bản: chạy như mọi tác vụ Studio (prompts.audio_instructions) - "Trò chuyện" giữa hai người dẫn (nam dẫn dắt,
-   nữ giải thích; tên theo ngôn ngữ đầu ra: Minh / Lan, James / Emma, Hugo / Léa, 小明 / 小雅, Carlos / Lucía), hoặc
+   nữ giải thích; tên theo ngôn ngữ đầu ra: Minh / Lan, James / Emma, Hugo / Léa, 小明 / 小雅, Carlos / Lucía,
+   Jonas / Lena), hoặc
    "Một người đọc"; độ dài theo số phút (~150 từ / phút; tiếng Trung tính theo chữ Hán: ~250 chữ / phút). Trích dẫn [số] giữ trong kịch bản (bấm được khi đọc) nhưng bị bỏ khi đọc thành tiếng.
    Giọng chọn theo VAI ("Minh" = người dẫn nam, "Lan" = người giải thích nữ, "narrator" = một người đọc - giữ tên khoá
    cũ để ghi chú / tuỳ chọn đã lưu vẫn đúng), nên đổi ngôn ngữ không phải chọn lại giọng. Giọng dựng sẵn của Gemini
-   đọc được nhiều thứ tiếng (Việt, Anh, Pháp, Trung, Tây Ban Nha... - tự nhận ngôn ngữ của chữ): chỉ dẫn giọng đọc
+   đọc được nhiều thứ tiếng (Việt, Anh, Pháp, Trung, Tây Ban Nha, Đức... - tự nhận ngôn ngữ của chữ): chỉ dẫn giọng đọc
    (STYLE_HINTS) viết bằng chính ngôn ngữ đó. Tên người nói gửi cho Gemini luôn là chữ Latin không dấu (SPEAKER_IDS:
    "Xiaoming" thay cho "小明") cho chắc khớp cấu hình nhiều giọng.
 2. Đọc: Gemini 3.8 Flash TTS / Flash-Lite TTS qua Interactions API (POST /v1beta/interactions, tài liệu "Speech
@@ -61,6 +62,7 @@ HOST_NAMES: dict[str, tuple[str, str]] = {
     "fr": ("Hugo", "Léa"),  # i18n-ignore: tên người trong kịch bản
     "zh": ("小明", "小雅"),
     "es": ("Carlos", "Lucía"),  # i18n-ignore: tên người trong kịch bản
+    "de": ("Jonas", "Lena"),
 }
 # Tên người nói gửi cho Gemini khi tên trong kịch bản không viết bằng chữ Latin (mặc định: tên bỏ dấu, "Lea").
 SPEAKER_IDS: dict[str, tuple[str, str]] = {"zh": ("Xiaoming", "Xiaoya")}
@@ -119,6 +121,12 @@ STYLE_HINTS: dict[str, dict[str, str]] = {  # i18n-ignore
         "dialogue": "una conversación de pódcast natural y cercana, en español neutro, relajada y a un ritmo moderado",
         # i18n-ignore
         "narration": "un relato claro y cálido, en español neutro, a un ritmo moderado, destacando las ideas clave",
+    },
+    "de": {
+        # i18n-ignore
+        "dialogue": "ein natürliches, freundliches Podcast-Gespräch auf Hochdeutsch, locker und in ruhigem Tempo",
+        # i18n-ignore
+        "narration": "eine klare, warme Erzählung auf Hochdeutsch, in ruhigem Tempo, wichtige Gedanken leicht betont",
     },
 }
 

@@ -1,14 +1,15 @@
-"""Đoán ngôn ngữ (Việt / Anh / Pháp / Trung / Tây Ban Nha) của câu hỏi hoặc tài liệu, và ngôn ngữ trả lời của notebook.
+"""Đoán ngôn ngữ (Việt / Anh / Pháp / Trung / Tây Ban Nha / Đức) của câu hỏi hoặc tài liệu, và ngôn ngữ trả lời của notebook.
 
-Nhanh, không cần thư viện, không gọi AI: đếm chữ có dấu chỉ tiếng Việt / chỉ tiếng Pháp / chỉ tiếng Tây Ban Nha mới có,
+Nhanh, không cần thư viện, không gọi AI: đếm chữ có dấu chỉ tiếng Việt / chỉ tiếng Pháp / chỉ tiếng Tây Ban Nha / chỉ
+tiếng Đức mới có,
 cộng các hư từ hay gặp của từng tiếng (so trên chữ đã bỏ dấu, nên câu gõ không dấu như "chuong 3 noi gi" vẫn nhận ra
 tiếng Việt). Tiếng Trung: đếm chữ Hán; chữ kana (Nhật) / Hangul (Hàn) tính cho nhóm "khác" nên văn bản tiếng Nhật
 (có chữ Hán lẫn kana) không bị nhận nhầm thành tiếng Trung. Tiếng Bồ Đào Nha cũng là nhóm "khác" (không nhận nhầm
-thành tiếng Tây Ban Nha / tiếng Pháp).
+thành tiếng Tây Ban Nha / tiếng Pháp); tiếng Hà Lan cũng vậy (không nhận nhầm thành tiếng Đức).
 
 Ngôn ngữ trả lời (notebooks.answer_lang, menu Tuỳ chỉnh → Ngôn ngữ trả lời):
 - "auto" (Mặc định): theo ngôn ngữ của câu hỏi; Studio (không có câu hỏi) theo ngôn ngữ chính của tài liệu.
-- "vi" / "en" / "fr" / "zh" / "es": luôn trả lời bằng ngôn ngữ đó, dù hỏi bằng tiếng nào hay tài liệu viết bằng tiếng nào.
+- "vi" / "en" / "fr" / "zh" / "es" / "de": luôn trả lời bằng ngôn ngữ đó, dù hỏi bằng tiếng nào hay tài liệu viết bằng tiếng nào.
 """
 
 # i18n-ignore-file: hư từ / tên ngôn ngữ dùng để nhận diện và để viết prompt cho AI, không hiện lên giao diện.
@@ -19,12 +20,14 @@ import re
 import sqlite3
 import unicodedata
 
-LANGS = ("vi", "en", "fr", "zh", "es")
+LANGS = ("vi", "en", "fr", "zh", "es", "de")
 ANSWER_LANGS = ("auto", *LANGS)
 # Tên ngôn ngữ trong prompt (prompt viết bằng tiếng Việt) và tên tự gọi (để AI không nhầm).
 PROMPT_NAMES = {"vi": "tiếng Việt", "en": "tiếng Anh (English)", "fr": "tiếng Pháp (français)",
-                "zh": "tiếng Trung giản thể (简体中文)", "es": "tiếng Tây Ban Nha (español)"}
-NATIVE_NAMES = {"vi": "Tiếng Việt", "en": "English", "fr": "Français", "zh": "简体中文", "es": "Español"}
+                "zh": "tiếng Trung giản thể (简体中文)", "es": "tiếng Tây Ban Nha (español)",
+                "de": "tiếng Đức (Deutsch)"}
+NATIVE_NAMES = {"vi": "Tiếng Việt", "en": "English", "fr": "Français", "zh": "简体中文", "es": "Español",
+                "de": "Deutsch"}
 
 DOC_SAMPLE_CHARS = 20_000   # đọc chừng này ký tự đầu nguồn để đoán ngôn ngữ (đủ, không chậm với sách dài)
 DOC_MAJORITY = 0.6          # một ngôn ngữ chiếm >= 60% số ký tự các nguồn thì là ngôn ngữ chính của notebook
@@ -43,10 +46,16 @@ _VI_ALL = {
 } | {"đ"}
 _VI_SHARED = set("áíóúýìòỳãõ")
 _VI_MARKS = _VI_ALL - _VI_SHARED
-_FR_MARKS = {"ç", "œ", "æ", "ë", "î", "ï", "û", "ü", "ÿ", "«", "»"}
+_FR_MARKS = {"ç", "œ", "æ", "ë", "î", "ï", "û", "ÿ", "«", "»"}
 # Dấu hiệu tiếng Tây Ban Nha (hay bị nhầm với tiếng Pháp vì chung "de", "que"...) và tiếng Bồ Đào Nha (nhóm "khác").
 _ES_MARKS = {"ñ", "¿", "¡"}
 _PT_MARKS = {"ã", "õ"}
+# Tiếng Đức: ß chỉ tiếng Đức mới có (điểm mạnh); ä ö ü dùng chung với tiếng Thuỵ Điển, Phần Lan, Thổ Nhĩ Kỳ, Hungary...
+# (điểm nhẹ, hư từ quyết định). ü rất hiếm trong tiếng Pháp ("capharnaüm") nên không còn tính cho tiếng Pháp.
+_DE_MARKS = {"ß"}
+_DE_SHARED = {"ä", "ö", "ü"}
+# Chữ của tiếng Bắc Âu (nhóm "khác"): tiếng Thuỵ Điển có ä ö như tiếng Đức nhưng còn å.
+_NORDIC_MARKS = {"å", "ø"}
 
 # Chữ viết Đông Á. Chữ Hán: mỗi chữ ~ một từ -> 1 điểm cho tiếng Trung. Kana (tiếng Nhật luôn có, tiếng Trung gần như
 # không bao giờ) / Hangul: điểm nặng cho nhóm "khác", để văn bản tiếng Nhật (chữ Hán + kana) không thành tiếng Trung.
@@ -79,10 +88,29 @@ _WORDS = {
         "trata cual cuales donde porque por para se su sus le les no hay son fue era ser sobre entre tambien "
         "puede pueden tiene tienen dice segun cuando quien quienes cuanto cuantos capitulo resumen resumir "
         "explica explicar personaje personajes libro parte idea principal usted ustedes".split()),
+    # Tiếng Đức (đã bỏ dấu: "für" -> "fur", "über" -> "uber", "erkläre" -> "erklare"; ß giữ nguyên). Không có "da"
+    # (= "đã" gõ không dấu); "den", "es", "des", "du", "was", "in", "an"... trùng tiếng khác nên chỉ được nửa điểm.
+    "de": set(
+        "der die das den dem des ein eine einen einem einer eines und oder aber nicht kein keine ist sind war waren "
+        "wird werden wurde wurden hat haben hatte hatten sein seine ihre ihr ich du er sie es wir mit von vom zu zum "
+        "zur im ins auf fur uber unter nach bei beim aus durch gegen ohne um als wie was wer wo wann warum wieso "
+        "weshalb welche welcher welches welchen auch noch nur schon sehr mehr kann konnen muss mussen soll sollte "
+        "dass daß sich diese dieser dieses diesem diesen man dann denn doch wenn weil ob gibt geht worum bitte "
+        "kapitel abschnitt teil buch zusammenfassung zusammenfassen fasse erklare erklaren beschreibe hauptfigur "
+        "figur figuren erste ersten zweite zweiten dritte dritten".split()),
     # Bồ Đào Nha: không phải ngôn ngữ trả lời, chỉ để khỏi nhận nhầm thành tiếng Tây Ban Nha / tiếng Pháp.
     "pt": set(
         "um uma os da dos das em na no nao sao mais voce voces isso essa esse ele ela eles elas tambem entao muito "
         "pelo pela ao aos diz seu sua quais qual onde capitulo resumo livro personagem para que como por".split()),
+    # Hà Lan: không phải ngôn ngữ trả lời, chỉ để khỏi nhận nhầm thành tiếng Đức ("die", "er", "als", "was"...).
+    "nl": set(
+        "de het een van en is niet dat op te zijn voor met aan ook maar wordt worden werd hij zij wij naar uit bij "
+        "over door als wat hoe waarom welke wie waar deze dit die er kan moet hebben heeft geen hoofdstuk deel boek "
+        "samenvatting".split()),
+    # Thuỵ Điển / Na Uy / Đan Mạch: nhóm "khác", để văn bản có ä ö không bị nhận nhầm thành tiếng Đức.
+    "sv": set(
+        "och att det som en ett är ar var för for med på pa inte av till om har jag han hon vi ni sig men så sa kan "
+        "ska skulle från fran vid efter eller också ocksa og ikke af til er med".split()),
 }
 _COUNTS: dict[str, int] = {}
 for _lang, _ws in _WORDS.items():
@@ -101,7 +129,7 @@ def scores(text: str) -> dict[str, float]:
     """Điểm của từng ngôn ngữ cho một đoạn văn bản (càng cao càng giống).
 
     Ngoài LANGS còn các nhóm "khác" (không phải ngôn ngữ trả lời, chỉ để khỏi nhận nhầm): "pt" = Bồ Đào Nha,
-    "cjk" = tiếng Nhật / tiếng Hàn."""
+    "nl" = Hà Lan, "sv" = Bắc Âu, "cjk" = tiếng Nhật / tiếng Hàn."""
     out = {lang: 0.0 for lang in _WORDS}
     out["zh"] = 0.0
     out["cjk"] = 0.0
@@ -117,6 +145,12 @@ def scores(text: str) -> dict[str, float]:
             out["es"] += 1.5
         elif ch in _PT_MARKS:
             out["pt"] += 1.5
+        elif ch in _DE_MARKS:
+            out["de"] += 1.5
+        elif ch in _DE_SHARED:
+            out["de"] += 0.3
+        elif ch in _NORDIC_MARKS:
+            out["sv"] += 1.5
         elif ch in _VI_MARKS:
             out["vi"] += 1.5
         elif ch in _VI_SHARED:
@@ -135,7 +169,7 @@ def scores(text: str) -> dict[str, float]:
 
 
 def detect(text: str | None, *, min_score: float = 1.5) -> str | None:
-    """"vi" / "en" / "fr" / "zh" / "es", hoặc None khi quá ngắn / không rõ / là ngôn ngữ khác."""
+    """"vi" / "en" / "fr" / "zh" / "es" / "de", hoặc None khi quá ngắn / không rõ / là ngôn ngữ khác."""
     if not text or not text.strip():
         return None
     s = scores(text)
@@ -147,7 +181,7 @@ def detect(text: str | None, *, min_score: float = 1.5) -> str | None:
 
 
 def detect_doc(text: str | None) -> str:
-    """Ngôn ngữ chính của một tài liệu: "vi" / "en" / "fr" / "zh" / "es", "" = ngôn ngữ khác hoặc không rõ (giá trị sources.doc_lang)."""
+    """Ngôn ngữ chính của một tài liệu: "vi" / "en" / "fr" / "zh" / "es" / "de", "" = ngôn ngữ khác hoặc không rõ (giá trị sources.doc_lang)."""
     if not text:
         return ""
     sample = text[:DOC_SAMPLE_CHARS]
@@ -155,7 +189,7 @@ def detect_doc(text: str | None) -> str:
     # Chữ Hán / kana không cách nhau bằng dấu cách: mỗi chữ tính là một từ (thay cho cả cụm \w+ liền nhau).
     words = max(len(_TOKEN.findall(sample)) + int(s["zh"] + s["cjk"] / _KANA_WEIGHT), 1)
     best = max(s, key=s.get)
-    # Tài liệu thật có hư từ dày đặc (~20-40% số từ); dưới 5% là ngôn ngữ khác (Đức, Nga, Ả Rập...).
+    # Tài liệu thật có hư từ dày đặc (~20-40% số từ); dưới 5% là ngôn ngữ khác (Nga, Ý, Ả Rập...).
     if s[best] < max(3.0, words * 0.05):
         return ""
     second = max(v for k, v in s.items() if k != best)
@@ -165,7 +199,7 @@ def detect_doc(text: str | None) -> str:
 # ------------------------------------------------------------------ notebook
 
 def notebook_answer_lang(conn: sqlite3.Connection, notebook_id: str) -> str:
-    """Thiết lập "Ngôn ngữ trả lời" của notebook: auto / vi / en / fr / zh / es."""
+    """Thiết lập "Ngôn ngữ trả lời" của notebook: auto / vi / en / fr / zh / es / de."""
     row = conn.execute("SELECT answer_lang FROM notebooks WHERE id = ?", (notebook_id,)).fetchone()
     value = row[0] if row else None
     return value if value in ANSWER_LANGS else "auto"
@@ -182,7 +216,7 @@ def _backfill(conn: sqlite3.Connection, notebook_id: str) -> None:
 
 
 def notebook_doc_lang(conn: sqlite3.Connection, notebook_id: str) -> str | None:
-    """Ngôn ngữ chính của các nguồn đang bật (vi / en / fr / zh / es), None khi trộn nhiều tiếng hoặc chưa có nguồn."""
+    """Ngôn ngữ chính của các nguồn đang bật (vi / en / fr / zh / es / de), None khi trộn nhiều tiếng hoặc chưa có nguồn."""
     _backfill(conn, notebook_id)
     weight: dict[str, int] = {}
     total = 0

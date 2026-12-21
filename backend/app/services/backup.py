@@ -310,7 +310,8 @@ def _import_data(z: zipfile.ZipFile, names: set[str], data: dict) -> str:
     src_map: dict[str, str] = {}
     msg_map: dict[str, str] = {}
     written: list[Path] = []
-    allowed_types = {"pdf", "docx", "txt", "md", "text", "url", "pptx", "xlsx", "image", "audio", "video"}
+    allowed_types = {"pdf", "docx", "txt", "md", "text", "url", "pptx", "xlsx", "image", "audio", "video", "epub", "html",
+                     "odt", "ods", "odp"}
     conn = connect()
     try:
         with conn:

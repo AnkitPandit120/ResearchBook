@@ -2,7 +2,7 @@
 
 Mỗi bản phát hành thêm MỘT mục ở ĐẦU danh sách: version đúng như backend/app/__init__.py, title ngắn, items là
 các câu ngắn viết cho người dùng (không nhắc tên file, lệnh hay cấu hình). Chỉ hiện các bản <= bản đang chạy.
-title và từng item bọc N_() (services/whatsnew.py dịch lúc trả về); thêm bản dịch en/fr/zh/es (docs/i18n.md).
+title và từng item bọc N_() (services/whatsnew.py dịch lúc trả về); thêm bản dịch en/fr/zh/es/de (docs/i18n.md).
 """
 
 from __future__ import annotations
@@ -10,6 +10,25 @@ from __future__ import annotations
 from .i18n import N_
 
 RELEASES: list[dict] = [
+    {
+        "version": "1.9.10",
+        "title": N_("Tiếng Đức, nhiều cuộc trò chuyện, mẫu prompt và nguồn YouTube"),
+        "items": [
+            N_("Thêm tiếng Đức (Deutsch) cho giao diện, câu trả lời và cửa sổ lệnh: trò chuyện, câu hỏi gợi ý, Studio, "
+               "tóm tắt âm thanh và tìm theo từ khoá trong tài liệu tiếng Đức, kể cả hỏi theo chương (\"Kapitel 3\")."),
+            N_("Thêm nguồn sách EPUB, trang HTML đã lưu về máy và tài liệu OpenDocument của LibreOffice (.odt, .ods, "
+               ".odp)."),
+            N_("Thêm nguồn từ link YouTube (lấy phụ đề kèm mốc thời gian) và tệp âm thanh / video (Gemini chép lời). "
+               "Thêm trùng tệp hoặc link thì được hỏi lại."),
+            N_("Mỗi notebook có nhiều cuộc trò chuyện riêng; câu trả lời và ghi chú vẽ được sơ đồ."),
+            N_("Studio có mẫu prompt: dùng mẫu có sẵn hoặc tự viết, chạy trên một nguồn, hoặc tự chạy mỗi khi thêm "
+               "nguồn mới."),
+            N_("Tìm trong nội dung mọi notebook và Hỏi AI trên mọi notebook, câu trả lời có trích dẫn."),
+            N_("Thêm bộ đọc hiểu chạy trên máy BGE-M3 (tốt nhất) và Granite 97M (nhẹ), cùng bộ xếp hạng lại chạy trên "
+               "máy."),
+            N_("Thêm mục Liên hệ ở Cài đặt → Giới thiệu: website, email, Discord, GitHub và npm."),
+        ],
+    },
     {
         "version": "1.9.9",
         "title": N_("Sắp xếp nguồn theo ngôn ngữ giao diện"),

@@ -16,7 +16,7 @@
 
   [🚀 Quick Start](#-quick-start) • [💡 Features](#-key-features) • [🤖 MCP](#-use-with-ai-assistants-mcp) • [🐳 Docker](#-docker) • [❓ FAQ](#-faq)
 
-  [🇻🇳 Tiếng Việt](./i18n/README.vi.md) • [🇫🇷 Français](./i18n/README.fr.md) • [🇨🇳 简体中文](./i18n/README.zh-CN.md) • [🇪🇸 Español](./i18n/README.es.md)
+  [🇻🇳 Tiếng Việt](./i18n/README.vi.md) • [🇫🇷 Français](./i18n/README.fr.md) • [🇨🇳 简体中文](./i18n/README.zh-CN.md) • [🇪🇸 Español](./i18n/README.es.md) • [🇩🇪 Deutsch](./i18n/README.de.md)
 </div>
 
 ---
@@ -36,8 +36,8 @@
 - ✅ **Local first** - notebooks, notes and keys stay in one folder on your computer. No account.
 - ✅ **Clickable citations** - every point gets a `[1]`; click it to open the exact passage and page.
 - ✅ **Bring your own AI** - Gemini (free tier), OpenAI, Claude, DeepSeek, Grok, Mistral, Qwen and 10+ more, plus any OpenAI / Anthropic compatible gateway. Daily and monthly spend limits included.
-- ✅ **Real documents** - PDF (scanned too, via OCR), Word, PowerPoint, Excel, images, Markdown, pasted text, web pages.
-- ✅ **Studio** - summaries, FAQs, topic outlines, timelines, study guides, quizzes, mind maps, flashcards and audio overviews.
+- ✅ **Real documents** - PDF (scanned too, via OCR), Word, PowerPoint, Excel, EPUB, OpenDocument (ODT/ODS/ODP), HTML, images, Markdown, pasted text, web pages, YouTube videos, audio and video files.
+- ✅ **Studio** - summaries, FAQs, topic outlines, timelines, study guides, quizzes, mind maps, flashcards, audio overviews and your own prompt templates.
 - ✅ **MCP server** - Claude Code, Codex, Antigravity, Cursor and VS Code can search and cite your notebooks.
 
 ---
@@ -47,10 +47,10 @@
 ```
 ┌──────────────────────────┐        ┌──────────────────────────────────────┐
 │  Your sources            │        │  ResearchBook (on your computer)     │
-│  PDF · DOCX · PPTX · XLSX│ ─────► │  • extract text (+ OCR for scans)    │
-│  images · web pages      │        │  • split into passages, keep pages   │
+│  PDF · Office · EPUB     │ ─────► │  • extract text (+ OCR for scans)    │
+│  images · web · YouTube  │        │  • split into passages, keep pages   │
 └──────────────────────────┘        │  • keyword search (BM25)             │
-                                    │  • semantic search (on-device E5     │
+                                    │  • semantic search (on-device        │
 ┌──────────────────────────┐        │    model or an embedding API)        │
 │  Claude Code · Codex     │ ◄────► │  • MCP server (rsbook mcp)           │
 │  Antigravity · Cursor    │  MCP   └───────────────┬──────────────────────┘
@@ -83,7 +83,7 @@ On Windows, run these in **Command Prompt** (`cmd`). The first run takes from a 
 
 > *"How did each study select participants? Cite the methods section of each paper."*
 
-Click `[1]`, `[2]` in the answer to read the original passages. The interface is in English, Tiếng Việt, Français, 简体中文 and Español (flag button in the top bar).
+Click `[1]`, `[2]` in the answer to read the original passages. The interface is in English, Tiếng Việt, Français, 简体中文, Español and Deutsch (flag button in the top bar).
 
 ---
 
@@ -94,18 +94,25 @@ Click `[1]`, `[2]` in the answer to read the original passages. The interface is
 - Numbered citations `[n]` for every point; hover to preview, click to open the passage in its source.
 - Ask by chapter, section or article (*"what does chapter 3 say?"*, *"Article 5"*) and the AI reads that whole part.
 - Answer style (default, study coach, or your own instructions) and length (short / medium / long / adaptive).
-- Answer language per notebook: follow the question, or always English / Vietnamese / French. Ask in one language about documents in another; the question is translated to find the right passages.
-- Follow-up suggestions, save any answer as a note, retry with a different model in one click.
+- Answer language per notebook: follow the question, or always English / Vietnamese / French / Chinese / Spanish / German. Ask in one language about documents in another; the question is translated to find the right passages.
+- Several chats per notebook, follow-up suggestions, save any answer as a note, retry with a different model in one click.
+- Diagrams (Mermaid) are drawn right in answers and notes.
 
 ### 🔎 Keyword + semantic search (RAG)
 
-- Passages are found before anything is sent to the AI: keyword search (BM25) handles accents, typos, plurals and abbreviations in English, French and Vietnamese.
-- Semantic search finds the right passage even when the words differ. Run it free and offline with the on-device reader: [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (English, Vietnamese, French) or [Advanced](https://www.npmjs.com/package/researchbook-e5-multi) (adds Chinese, Spanish, Japanese, Korean, Russian…; recommended for Chinese or Spanish documents), or use Gemini, OpenAI, Voyage AI, Cohere or Jina AI embeddings.
+- Passages are found before anything is sent to the AI: keyword search (BM25) handles accents, typos, plurals and abbreviations in English, French, Spanish, German, Chinese and Vietnamese.
+- Semantic search finds the right passage even when the words differ. Run it free and offline with the on-device reader: [Basic](https://www.npmjs.com/package/researchbook-e5-vien) (English, Vietnamese, French) or [Advanced](https://www.npmjs.com/package/researchbook-e5-multi) (adds Chinese, Spanish, German, Japanese, Korean, Russian…; recommended for Chinese, Spanish or German documents), or use Gemini, OpenAI, Voyage AI, Cohere or Jina AI embeddings.
+- More on-device models: BGE-M3 (best quality, 100+ languages) and Granite 97M (light), plus an optional on-device reranker (BGE Reranker v2 M3).
 - Small notebooks are sent whole; large ones switch to search automatically.
+- **Search all notebooks** at once, or **Ask AI across notebooks**: it plans a few searches and writes one cited answer from all of them (password-protected notebooks are skipped).
 
 ### 🎓 Studio
 
-Turn sources into summaries, FAQs, topic outlines, timelines, study guides, quizzes, mind maps, flashcards and audio overviews (podcast-style, two hosts or one narrator). Every output is saved as a note and can be exported to Markdown.
+Turn sources into summaries, FAQs, topic outlines, timelines, study guides, quizzes, mind maps, flashcards and audio overviews (podcast-style, two hosts or one narrator). **Prompt templates**: pick a built-in one (paper analysis, critique, glossary…) or write your own, run it on a single source, or let it run automatically on every new source. Every output is saved as a note and can be exported to Markdown.
+
+### 🎬 YouTube, audio and video
+
+Paste a YouTube link to import its captions with timestamps (no API key needed). Audio (MP3, M4A, WAV…) and video (MP4, MOV, WebM) files are transcribed with timestamps by Google Gemini (needs a Gemini key). Adding a file or link that is already in the notebook asks first.
 
 ### 💰 Cost control
 
@@ -191,7 +198,7 @@ Open `http://127.0.0.1:8000`. Everything (notebooks, notes, API keys, backups, o
 | `rsbook stop` | Stop ResearchBook |
 | `rsbook status` | Running or not, version, disk usage, update available |
 | `rsbook update` | Update to the latest version (or click **Install update** in the app) |
-| `rsbook lang en` | Terminal language: `en`, `vi`, `fr`, `zh`, `es` |
+| `rsbook lang en` | Terminal language: `en`, `vi`, `fr`, `zh`, `es`, `de` |
 | `rsbook mcp config` | Ready-to-paste MCP config for AI assistants |
 | `rsbook report` | Create a bug report file (no documents, no API keys) |
 | `rsbook uninstall` | Delete ResearchBook's data and uninstall (asks for confirmation) |
@@ -206,7 +213,7 @@ Open `http://127.0.0.1:8000`. Everything (notebooks, notes, API keys, backups, o
 - API keys are never shown back in full; a saved key for a custom gateway is only ever sent to the address it was saved for.
 - Notebook passwords protect access in the app; they do not encrypt files. Backups contain protected notebooks too, so store them carefully.
 - The app listens on `127.0.0.1` only. Web pages as sources must be public Internet addresses unless allowed in `URL_ALLOW_HOSTS`.
-- No account, no ads, no telemetry. Besides your AI provider, ResearchBook only goes online to download Python on first run, check for updates, download add-ons you install and fetch web pages you add.
+- No account, no ads, no telemetry. Besides your AI provider, ResearchBook only goes online to download Python on first run, check for updates, download add-ons and on-device models, and fetch the web pages and YouTube captions you add. Audio and video files you add are uploaded to Gemini for transcription.
 
 ---
 
@@ -218,7 +225,7 @@ Open `http://127.0.0.1:8000`. Everything (notebooks, notes, API keys, backups, o
 
 **Does it work offline?** Reading, organising and on-device search work offline. Answers and Studio need the AI provider you configured (or a local model behind an OpenAI compatible gateway).
 
-**Which languages?** The interface supports English, Vietnamese, French, Chinese and Spanish. AI answers in all five (or in the language of your question); the Advanced reader searches documents in many more languages.
+**Which languages?** The interface supports English, Vietnamese, French, Chinese, Spanish and German. AI answers in all six (or in the language of your question); the Advanced reader searches documents in many more languages.
 
 **Can my assistant read password-protected notebooks?** No. Those notebooks are only available in the web app.
 
@@ -240,7 +247,7 @@ Open `http://127.0.0.1:8000`. Everything (notebooks, notes, API keys, backups, o
 
 ## 🛠️ Tech Stack
 
-FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime with multilingual-e5-small · httpx (no vendor SDKs) · Node.js CLI and MCP server (no dependencies).
+FastAPI + Uvicorn · SQLite (WAL, FTS5) · React 19 + Vite + TypeScript + Tailwind · ONNX Runtime (multilingual-e5-small, BGE-M3, Granite 97M, BGE Reranker v2 M3) · httpx (no vendor SDKs) · Node.js CLI and MCP server (no dependencies).
 
 Developer docs (run from source, configuration, security, tests, releases): [docs/development.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/development.md) · translations: [docs/i18n.md](https://github.com/researchbook-team/ResearchBook/blob/main/docs/i18n.md).
 
@@ -249,6 +256,16 @@ Developer docs (run from source, configuration, security, tests, releases): [doc
 ## 🤝 Contributing
 
 Bug reports, translations, docs and code are all welcome. Start with [CONTRIBUTING.md](https://github.com/researchbook-team/ResearchBook/blob/main/CONTRIBUTING.md) and the [good first issues](https://github.com/researchbook-team/ResearchBook/labels/good%20first%20issue); ask questions in [Discussions](https://github.com/researchbook-team/ResearchBook/discussions). Please report security problems privately as described in [SECURITY.md](https://github.com/researchbook-team/ResearchBook/blob/main/SECURITY.md).
+
+---
+
+## 📬 Contact
+
+- Website: [huyrsbook.dev](https://huyrsbook.dev/)
+- Email: [khongcobiet1049@gmail.com](mailto:khongcobiet1049@gmail.com)
+- Discord: [discord.com/invite/8KA7KvGEp](https://discord.com/invite/8KA7KvGEp)
+- GitHub: [researchbook-team/ResearchBook](https://github.com/researchbook-team/ResearchBook)
+- npm: [researchbook](https://www.npmjs.com/package/researchbook)
 
 ---
 

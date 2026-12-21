@@ -9,6 +9,7 @@ for (const [locale, titles] of [
   ["fr-FR", ["École", "Être", "Ezra"]],
   ["es-ES", ["Nz", "Ña"]],
   ["zh-CN", ["二", "三", "一"]],
+  ["de-DE", ["Ähre", "Azur", "Öl", "Ozean"]],
 ]) {
   test(`name and same-type titles follow ${locale}`, () => {
     const list = titles.map((title) => ({ type: "pdf", title })).reverse();

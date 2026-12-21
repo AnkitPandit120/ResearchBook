@@ -1,5 +1,5 @@
 /**
- * Đa ngôn ngữ cho giao diện (Tiếng Việt mặc định + English, Français, 中文, Español).
+ * Đa ngôn ngữ cho giao diện (Tiếng Việt mặc định + English, Français, 中文, Español, Deutsch).
  *
  * Cách dùng (kiểu gettext: CÂU TIẾNG VIỆT chính là khoá, thiếu bản dịch thì hiện tiếng Việt):
  *   t("Tạo notebook")                          -> chuỗi đã dịch
@@ -14,7 +14,7 @@
  */
 import { Fragment, createElement, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 
-export type Lang = "vi" | "en" | "fr" | "zh" | "es";
+export type Lang = "vi" | "en" | "fr" | "zh" | "es" | "de";
 
 export interface LangInfo {
   code: Lang;
@@ -31,6 +31,7 @@ export const LANGS: LangInfo[] = [
   { code: "fr", name: "Français", locale: "fr-FR" }, // i18n-ignore
   { code: "zh", name: "简体中文", locale: "zh-CN" },
   { code: "es", name: "Español", locale: "es-ES" }, // i18n-ignore
+  { code: "de", name: "Deutsch", locale: "de-DE" },
 ];
 
 export const DEFAULT_LANG: Lang = "vi";
@@ -46,6 +47,7 @@ const loaders: Record<Exclude<Lang, "vi">, () => Promise<{ default: Catalog }>> 
   fr: () => import("./locales/fr.json"),
   zh: () => import("./locales/zh.json"),
   es: () => import("./locales/es.json"),
+  de: () => import("./locales/de.json"),
 };
 
 function isLang(v: unknown): v is Lang {

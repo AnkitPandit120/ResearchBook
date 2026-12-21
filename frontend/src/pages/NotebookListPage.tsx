@@ -324,7 +324,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
 
       <div className="mt-8 grid gap-4 text-left sm:grid-cols-3">
         <Feature icon={FileText} title={t("Đa dạng nguồn đọc")}>
-          {t("Tải PDF (kể cả bản scan), Word, PowerPoint, Excel, trang web hoặc dán văn bản.")}
+          {t("Tải PDF (kể cả bản scan), Word, PowerPoint, Excel, EPUB, OpenDocument, trang web hoặc dán văn bản.")}
         </Feature>
         <Feature icon={Quote} title={t("Đối chiếu trích dẫn")}>
           {t("Mọi luận điểm đều đính kèm mốc [1][2], bấm là mở và tô sáng đoạn gốc.")}

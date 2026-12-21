@@ -1,4 +1,4 @@
-"""Kiểm tra / gộp bản dịch giao diện ResearchBook (vi gốc + en, fr, zh, es).
+"""Kiểm tra / gộp bản dịch giao diện ResearchBook (vi gốc + en, fr, zh, es, de).
 
 Câu tiếng Việt là khoá (kiểu gettext):
   - frontend: t("…") / tr("…") / N("…") trong frontend/src  -> frontend/src/i18n/locales/<mã>.json
@@ -14,7 +14,7 @@ Lệnh (chạy ở thư mục gốc repo, Windows: py -X utf8 scripts/i18n_check
                         tạo / cập nhật tệp dịch một phần (i18n-parts/…): thêm khoá mới của các file đã cho
                         (bản dịch rỗng), bỏ khoá không còn dùng, báo khoá chưa dịch và {biến}/<thẻ> lệch
   prune                 xoá khỏi locales các câu không còn dùng trong mã (sau khi sửa / bỏ chữ)
-  merge                 gộp i18n-parts/fe-*.json, be-*.json ({khoá: {en, fr, zh, es}}) vào locales
+  merge                 gộp i18n-parts/fe-*.json, be-*.json ({khoá: {en, fr, zh, es, de}}) vào locales
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ FE_LOCALES = ROOT / "frontend" / "src" / "i18n" / "locales"
 BE_APP = ROOT / "backend" / "app"
 BE_LOCALES = BE_APP / "locales"
 PARTS = ROOT / "i18n-parts"
-LANGS = ("en", "fr", "zh", "es")
+LANGS = ("en", "fr", "zh", "es", "de")
 VI = re.compile(r"[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u1E00-\u1EFF]")
 VAR = re.compile(r"\{([A-Za-z0-9_]+)\}")
 TAG = re.compile(r"<(/?)([A-Za-z0-9]+)\s*/?>")
@@ -224,7 +224,7 @@ def merge() -> int:
         data = json.loads(part.read_text(encoding="utf-8"))
         for key, tr in data.items():
             if not isinstance(tr, dict):
-                print(f"{part.name}: bỏ qua {key[:60]!r} (không phải {{en, fr, zh, es}})")
+                print(f"{part.name}: bỏ qua {key[:60]!r} (không phải {{en, fr, zh, es, de}})")
                 continue
             for lang in LANGS:
                 forms = _forms(tr.get(lang))
