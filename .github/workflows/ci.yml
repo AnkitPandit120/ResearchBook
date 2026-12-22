@@ -69,16 +69,20 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: matrix.node-version == 22
         with:
           python-version: "3.12"
       - name: Build giao diện
+        if: matrix.node-version == 22
         working-directory: frontend
         run: |
           npm ci --no-fund --no-audit
           npm run build
       - name: Thư viện Python
+        if: matrix.node-version == 22
         run: python -m pip install --disable-pip-version-check -r backend/requirements-dev.txt
       - name: Kiểm thử backend
+        if: matrix.node-version == 22
         run: python -m pytest -q -p no:cacheprovider backend/tests
       - name: Kiểm thử lệnh rsbook
         run: node scripts/test_cli.js
