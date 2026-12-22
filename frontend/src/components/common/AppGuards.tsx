@@ -153,7 +153,12 @@ export function ConnectionBanner() {
   useEffect(() => {
     let stopped = false;
     let timer: number | undefined;
+    let running = false;
     const check = async () => {
+      if (stopped || running) return;
+      running = true;
+      window.clearTimeout(timer);
+      timer = undefined;
       try {
         const r = await fetch("/api/health", { cache: "no-store" });
         const ok = r.ok;
@@ -167,8 +172,13 @@ export function ConnectionBanner() {
         });
       } catch {
         setDown(true);
+      } finally {
+        running = false;
       }
-      if (!stopped) timer = window.setTimeout(check, down ? 4000 : 20000);
+      if (!stopped) {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(check, down ? 4000 : 20000);
+      }
     };
     timer = window.setTimeout(check, down ? 4000 : 1500);
     const onFocus = () => void check();
