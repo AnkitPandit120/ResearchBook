@@ -124,10 +124,14 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
   // Có hội thoại: cuộn xuống tin mới nhất khi người dùng đang ở cuối. Chưa hỏi gì: giữ ở đầu để thấy biểu tượng, tên, mô tả.
   const hasConversation = (messages.data?.length ?? 0) > 0 || !!live;
   useEffect(() => {
+    stickToBottomRef.current = true;
+    setShowJumpToLatest(false);
+  }, [notebookId, activeSession]);
+  useEffect(() => {
     if (hasConversation && stickToBottomRef.current) {
       bottomRef.current?.scrollIntoView({ block: "end" });
     }
-  }, [hasConversation, messages.data?.length, live?.content, live?.thinking, live?.status]);
+  }, [hasConversation, activeSession, messages.data?.length, live?.content, live?.thinking, live?.status]);
 
   const ask = async (question: string) => {
     const q = question.trim();
@@ -363,7 +367,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
                 onClick={jumpToLatest}
                 className="cursor-pointer rounded-full border border-line-strong bg-raised px-3 py-1 text-xs font-medium text-fg-2 shadow-sm transition hover:bg-subtle hover:text-fg"
               >
-                {t("Jump to latest")}
+                {t("Xuống tin mới nhất")}
               </button>
             </div>
           )}

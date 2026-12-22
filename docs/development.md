@@ -537,7 +537,7 @@ backend/
   app/
     main.py             FastAPI, xử lý lỗi tiếng Việt, phục vụ frontend/dist
     security.py         Host allowlist, chống CSRF, giới hạn body, header bảo mật
-    config.py, db.py    cấu hình, SQLite + migration (migrations/001..008)
+    config.py, db.py    cấu hình, SQLite + migration (migrations/*.sql)
     routers/            notebooks, sources, folders (thư mục nguồn), retrieval, chat, notes, studio, backup
     ingest/             pdf, word, office (pptx/xlsx), odf (odt/ods/odp), epub, markup (html), text, url (chặn SSRF),
                         ocr (AI đọc chữ)
@@ -560,7 +560,7 @@ frontend/src/
   pages/                danh sách notebook, trang notebook, Chi phí & sao lưu
   components/           sources, chat, studio, ai (bộ chọn model), common
   lib/                  theme, models, cost
-  i18n/vi.ts            chuỗi giao diện tiếng Việt
+  i18n/locales/*.json   bản dịch giao diện (khoá là câu tiếng Việt)
 ```
 
 ### Phát hành bản mới lên npm
