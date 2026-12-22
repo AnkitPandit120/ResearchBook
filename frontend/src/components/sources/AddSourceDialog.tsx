@@ -126,6 +126,15 @@ export default function AddSourceDialog({
 
   return (
     <Dialog open={open} onClose={onClose} title={t("Thêm nguồn tài liệu")}>
+      <div
+        onDragEnter={(e) => e.stopPropagation()}
+        onDragOver={(e) => e.stopPropagation()}
+        onDragLeave={(e) => e.stopPropagation()}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      >
       <div className="mb-4 flex gap-1 rounded-xl border border-line bg-subtle/75 p-1" role="tablist">
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
@@ -150,13 +159,22 @@ export default function AddSourceDialog({
 
       {tab === "file" && (
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
+          onDragEnter={(e) => {
+            e.stopPropagation();
             setDragging(true);
           }}
-          onDragLeave={() => setDragging(false)}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setDragging(true);
+          }}
+          onDragLeave={(e) => {
+            e.stopPropagation();
+            setDragging(false);
+          }}
           onDrop={(e) => {
             e.preventDefault();
+            e.stopPropagation();
             setDragging(false);
             void upload(Array.from(e.dataTransfer.files));
           }}
@@ -265,6 +283,7 @@ export default function AddSourceDialog({
           {error}
         </p>
       )}
+      </div>
     </Dialog>
   );
 }
