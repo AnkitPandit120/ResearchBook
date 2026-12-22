@@ -110,7 +110,7 @@ def test_remove_dists_deletes_only_recorded_files(tmp_path, monkeypatch):
     (shared / "mine.py").write_text("")
     (shared / "theirs.py").write_text("")             # của thư viện khác: giữ
     outside = tmp_path / "outside.txt"
-    outside.write_text("không được xoá")
+    outside.write_text("không được xoá", encoding="utf-8")
     info = sp / "fakepkg_rb-1.0.dist-info"
     info.mkdir()
     (info / "METADATA").write_text("Metadata-Version: 2.1\nName: fakepkg-rb\nVersion: 1.0\n")
