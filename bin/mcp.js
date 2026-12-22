@@ -697,6 +697,7 @@ const TOOLS = [
       let chunks;
       let label;
       let retrievers = [];
+      let failedNotebooks = [];
       if (notebook) {
         const nb = await resolveNotebook(ctx, notebook);
         const r = await searchOne(nb, k);
@@ -707,22 +708,36 @@ const TOOLS = [
         const all = (await notebooks(ctx, true)).filter((n) => !n.locked && n.source_count > 0);
         if (!all.length) return { text: "Chưa có notebook nào có nguồn để tìm.", data: { chunks: [] } };
         ctx.progress(`Đang tìm trong ${all.length} notebook...`);
-        const results = await mapLimit(all, 4, (nb) => searchOne(nb, Math.min(k, 10)).catch(() => null));
-        const ranked = results.filter(Boolean).flatMap((r) => r.chunks.map((c, rank) => ({ c, rank })));
-        ranked.sort((a, b) => a.rank - b.rank || b.c.score - a.c.score);
+        const results = await mapLimit(all, 4, (nb) =>
+          searchOne(nb, Math.min(k, 10))
+            .then((r) => ({ ok: true, value: r }))
+            .catch((err) => ({ ok: false, id: nb.id, title: nb.title, error: err?.message || String(err) }))
+        );
+        const succeeded = results.filter((r) => r.ok).map((r) => r.value);
+        failedNotebooks = results.filter((r) => !r.ok).map(({ id, title, error }) => ({ id, title, error }));
+        if (!succeeded.length) {
+          const detail = failedNotebooks.map((f) => `${f.title} (${f.error})`).join("; ");
+          throw new Error(`Tìm kiếm thất bại ở tất cả ${all.length} notebook: ${detail}`);
+        }
+        const ranked = succeeded.flatMap((r) => r.chunks.map((c, rank) => ({ c, rank })));
+        ranked.sort((a, b) => a.rank - a.rank || b.c.score - a.c.score);
         chunks = ranked.slice(0, k).map((x) => x.c);
-        retrievers = [...new Set(results.filter(Boolean).flatMap((r) => r.retrievers))];
+        retrievers = [...new Set(succeeded.flatMap((r) => r.retrievers))];
         label = `${all.length} notebook`;
       }
       const data = { query: q, retrievers, chunks };
-      if (!chunks.length) return { text: `Không tìm thấy đoạn nào khớp trong ${label}.`, data };
+      if (failedNotebooks.length) data.failed_notebooks = failedNotebooks;
+      const failNote = failedNotebooks.length
+        ? `\n\nLưu ý: Không tìm được trong ${failedNotebooks.length} notebook: ${failedNotebooks.map((f) => `"${f.title}"`).join(", ")}.`
+        : "";
+      if (!chunks.length) return { text: `Không tìm thấy đoạn nào khớp trong ${label}.${failNote}`, data };
       const parts = chunks.map((c, i) => {
         const where = [c.source_title, pageText(c.page, c.page_end), c.heading].filter(Boolean).join(" · ");
         const nbPart = notebook ? "" : `notebook "${c.notebook_title}", `;
         return `[${i + 1}] ${where}\n(${nbPart}source_id ${c.source_id}, chunk_id ${c.chunk_id})\n${c.content}`;
       });
       return {
-        text: `${label} - ${chunks.length} đoạn (tìm bằng: ${retrievers.join(", ")}):\n\n${parts.join("\n\n---\n\n")}`,
+        text: `${label} - ${chunks.length} đoạn (tìm bằng: ${retrievers.join(", ")}):\n\n${parts.join("\n\n---\n\n")}${failNote}`,
         data,
       };
     },
