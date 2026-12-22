@@ -383,6 +383,82 @@ async function main() {
       assert.strictEqual(i4.status, 1);
       assert.strictEqual(fs.readFileSync(badFile, "utf8"), '{ // chú thích\n "a": 1 }');
     });
+
+    // Issue #38: search_notebook over all notebooks must not swallow errors
+    const makeErrServer = (failIds, failStatus = 500) => new Promise((resolve) => {
+      const s = http.createServer((req, res) => {
+        const send = (code, obj) => {
+          res.writeHead(code, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(obj));
+        };
+        if (req.url === "/api/notebooks") {
+          return send(200, [
+            { id: "a", title: "Alpha", source_count: 1, updated_at: "x" },
+            { id: "b", title: "Beta", source_count: 1, updated_at: "x" },
+          ]);
+        }
+        const m = req.url.match(/^\/api\/notebooks\/([^/]+)\/retrieve$/);
+        if (m) {
+          if (failIds.includes(m[1])) return send(failStatus, { detail: "boom" });
+          const top = m[1] === "a" ? 0.9 : 0.5;
+          return send(200, {
+            retrievers: ["fts"],
+            chunks: [0, 1].map((i) => ({ chunk_id: i + 1, source_id: "s1", source_title: "Doc", content: `hit ${m[1]}${i}`, score: top - i * 0.1 })),
+          });
+        }
+        return send(404, { detail: "not found" });
+      });
+      s.listen(0, "127.0.0.1", () => resolve({ s, url: `http://127.0.0.1:${s.address().port}` }));
+    });
+
+    const allFail = await makeErrServer(["a", "b"]);
+    try {
+      const rf = await mcp({ RESEARCHBOOK_URL: allFail.url }, [call("search_notebook", { query: "test" })]);
+      check("38 search_notebook trả lỗi khi tất cả notebook thất bại", () => {
+        assert.strictEqual(rf[0].result.isError, true, text(rf[0]));
+        assert.match(text(rf[0]), /Alpha/);
+        assert.match(text(rf[0]), /Beta/);
+      });
+    } finally {
+      allFail.s.close();
+    }
+
+    const busy = await makeErrServer(["a", "b"], 429);
+    try {
+      const rb = await mcp({ RESEARCHBOOK_URL: busy.url }, [call("search_notebook", { query: "test" })]);
+      check("38 search_notebook giữ mã lỗi khi mọi notebook lỗi giống nhau", () => {
+        assert.strictEqual(rb[0].result.structuredContent.error.code, "RATE_LIMITED");
+        assert.strictEqual(rb[0].result.structuredContent.error.retriable, true);
+      });
+    } finally {
+      busy.s.close();
+    }
+
+    const allOk = await makeErrServer([]);
+    try {
+      const ro = await mcp({ RESEARCHBOOK_URL: allOk.url }, [call("search_notebook", { query: "test" })]);
+      check("38 search_notebook xen kẽ kết quả của các notebook theo thứ hạng", () => {
+        const order = ro[0].result.structuredContent.chunks.map((c) => c.content);
+        assert.deepStrictEqual(order, ["hit a0", "hit b0", "hit a1", "hit b1"]);
+      });
+    } finally {
+      allOk.s.close();
+    }
+
+    const partialFail = await makeErrServer(["b"]);
+    try {
+      const rp = await mcp({ RESEARCHBOOK_URL: partialFail.url }, [call("search_notebook", { query: "test" })]);
+      check("38 search_notebook trả kết quả và nêu notebook lỗi khi thất bại một phần", () => {
+        assert.ok(!rp[0].result.isError, text(rp[0]));
+        assert.match(text(rp[0]), /hit/);
+        assert.match(text(rp[0]), /Beta/);
+        assert.strictEqual(rp[0].result.structuredContent.failed_notebooks.length, 1);
+        assert.strictEqual(rp[0].result.structuredContent.failed_notebooks[0].id, "b");
+      });
+    } finally {
+      partialFail.s.close();
+    }
+
     console.log(`\n${passed} kiểm tra đạt.`);
   } finally {
     srv.close();

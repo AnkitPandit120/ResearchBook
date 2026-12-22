@@ -81,6 +81,19 @@ def _norm(p: PurePosixPath) -> PurePosixPath:
 
 # ------------------------------------------------------------------ PowerPoint
 
+_A_T = f"{{{NS['a']}}}t"
+_A_BR = f"{{{NS['a']}}}br"
+_A_P = f"{{{NS['a']}}}p"
+
+
+def _para_text(para) -> str:
+    parts = [" " if el.tag == _A_BR else (el.text or "") for el in para.iter(_A_T, _A_BR)]
+    return " ".join("".join(parts).split())
+
+
+def _cell_text(tc) -> str:
+    return " ".join(p for p in (_para_text(para) for para in tc.iter(_A_P)) if p)
+
 
 def _shape_texts(root) -> tuple[str | None, list[str]]:
     """(tiêu đề, các đoạn chữ) của một slide, theo thứ tự xuất hiện."""
@@ -91,14 +104,12 @@ def _shape_texts(root) -> tuple[str | None, list[str]]:
         is_title = ph is not None and (ph.get("type") or "") in ("title", "ctrTitle")
         if sp.tag.endswith("graphicFrame"):
             for tr in sp.iter(f"{{{NS['a']}}}tr"):
-                cells = [" ".join("".join(t.text or "" for t in tc.iter(f"{{{NS['a']}}}t")).split())
-                         for tc in tr.findall("a:tc", NS)]
+                cells = [_cell_text(tc) for tc in tr.findall("a:tc", NS)]
                 if any(cells):
                     lines.append("| " + " | ".join(cells) + " |")
             continue
-        for para in sp.iter(f"{{{NS['a']}}}p"):
-            text = "".join(t.text or "" for t in para.iter(f"{{{NS['a']}}}t"))
-            text = " ".join(text.split())
+        for para in sp.iter(_A_P):
+            text = _para_text(para)
             if not text:
                 continue
             if is_title and title is None:

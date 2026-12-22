@@ -108,6 +108,30 @@ class _Writer:
             out.append(_WS.sub(" ", child.tail or ""))
         return "".join(out)
 
+    def _flat_text(self, el) -> str:
+        """Gom chữ của tiêu đề / ô bảng thành một dòng: thêm dấu cách ở <br> và ranh giới thẻ khối."""
+        parts: list[str] = []
+
+        def collect(node) -> None:
+            if node.text:
+                parts.append(node.text)
+            for child in node:
+                cname = local_name(child)
+                if cname and not (_hidden(child) if cname == "math" else self._skipped(child, cname)):
+                    if cname == "br":
+                        parts.append(" ")
+                    elif cname in _BLOCKS or cname in _HEADINGS:
+                        parts.append(" ")
+                        collect(child)
+                        parts.append(" ")
+                    else:
+                        collect(child)
+                if child.tail:
+                    parts.append(child.tail)
+
+        collect(el)
+        return " ".join("".join(parts).split())
+
     # ---------------------------------------------------------- duyệt cây
 
     def walk(self, el) -> None:
@@ -118,8 +142,7 @@ class _Writer:
             return
         if name in _HEADINGS:
             self.flush()
-            text = " ".join(el.text_content().split()) if hasattr(el, "text_content") else \
-                " ".join("".join(el.itertext()).split())
+            text = self._flat_text(el)
             if text:
                 self.blocks.append(f"{'#' * _HEADINGS[name]} {text}")
             return
@@ -166,7 +189,7 @@ class _Writer:
                 parent = parent.getparent()
             if parent is not table:
                 continue
-            cells = [" ".join("".join(c.itertext()).split()) for c in tr_el if local_name(c) in ("td", "th")]
+            cells = [self._flat_text(c) for c in tr_el if local_name(c) in ("td", "th")]
             if any(cells):
                 rows.append("| " + " | ".join(cells) + " |")
         if rows:

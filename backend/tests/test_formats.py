@@ -257,6 +257,76 @@ def test_html_file_encoding_main_and_chrome(tmp_path):
         "Chỉ là chữ thường thôi."
 
 
+def test_line_breaks_do_not_glue_words_in_html_epub_and_pptx(tmp_path):
+    html = (
+        "<html><body>"
+        "<h1>Chapter 1<br>The Beginning</h1>"
+        "<h2><b>Re</b>search</h2>"
+        "<table>"
+        "<tr><td><p>Mức phạt</p><p>Từ 1 triệu</p></td><td>Mức phạt<br>Từ 1 triệu</td></tr>"
+        "<tr><td><b>Re</b>search</td><td><div>Dòng 1</div><div>Dòng 2</div></td></tr>"
+        "<tr><td>Năng lượng</td><td><math><mi>E</mi><mo>=</mo><mi>m</mi></math></td></tr>"
+        "</table>"
+        "</body></html>"
+    )
+    doc = extract_file(_write(tmp_path, "breaks.html", html.encode("utf-8")), "html")
+    assert "# Chapter 1 The Beginning" in doc.text
+    assert "## Research" in doc.text
+    assert "| Mức phạt Từ 1 triệu | Mức phạt Từ 1 triệu |" in doc.text
+    assert "| Research | Dòng 1 Dòng 2 |" in doc.text
+    assert "| Năng lượng | E=m |" in doc.text
+
+    epub = _epub(chapters=[(
+        "c1.xhtml",
+        (
+            "<h1>Chapter 1<br/>The Beginning</h1>"
+            "<h2><b>Re</b>search</h2>"
+            "<table><tr><td><p>Mức phạt</p><p>Từ 1 triệu</p></td></tr></table>"
+        ),
+    )])
+    epub_doc = extract_file(_write(tmp_path, "breaks.epub", epub), "epub")
+    assert "# Chapter 1 The Beginning" in epub_doc.text
+    assert "## Research" in epub_doc.text
+    assert "| Mức phạt Từ 1 triệu |" in epub_doc.text
+
+    slide = (
+        '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        "<p:cSld><p:spTree>"
+        '<p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody>'
+        "<a:p><a:r><a:t>Chapter 1</a:t></a:r><a:br/><a:r><a:t>The Beginning</a:t></a:r></a:p>"
+        "</p:txBody></p:sp>"
+        '<p:sp><p:nvSpPr><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr><p:txBody>'
+        "<a:p><a:r><a:t>Re</a:t></a:r><a:r><a:t>search</a:t></a:r></a:p>"
+        "</p:txBody></p:sp>"
+        "<p:graphicFrame><a:graphic><a:graphicData><a:tbl><a:tr>"
+        "<a:tc><a:txBody><a:p><a:r><a:t>Mức phạt</a:t></a:r></a:p>"
+        "<a:p><a:r><a:t>Từ 1 triệu</a:t></a:r></a:p></a:txBody></a:tc>"
+        "<a:tc><a:txBody><a:p><a:r><a:t>Re</a:t></a:r><a:r><a:t>search</a:t></a:r>"
+        "<a:br/><a:r><a:t>Book</a:t></a:r></a:p></a:txBody></a:tc>"
+        "</a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>"
+        "</p:spTree></p:cSld></p:sld>"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(
+            "ppt/presentation.xml",
+            '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>',
+        )
+        z.writestr(
+            "ppt/_rels/presentation.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Target="slides/slide1.xml"/></Relationships>',
+        )
+        z.writestr("ppt/slides/slide1.xml", slide.encode("utf-8"))
+    pptx_doc = extract_file(_write(tmp_path, "breaks.pptx", buf.getvalue()), "pptx")
+    assert "# Slide 1: Chapter 1 The Beginning" in pptx_doc.text
+    assert "- Research" in pptx_doc.text
+    assert "| Mức phạt Từ 1 triệu | Research Book |" in pptx_doc.text
+
+
 @pytest.mark.parametrize("name,kind,data,msg", [
     ("x.odt", "odt", _odf("odt", "<text:p>x</text:p>", encrypted=True), "mật khẩu"),
     ("x.odt", "odt", _odf("ods", "<table:table/>"), "OpenDocument (.odt)"),          # .ods đổi đuôi thành .odt
