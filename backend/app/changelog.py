@@ -11,6 +11,17 @@ from .i18n import N_
 
 RELEASES: list[dict] = [
     {
+        "version": "1.9.14",
+        "title": N_("Dùng ResearchBook ngay trong Claude, Codex, Gemini"),
+        "items": [
+            N_("Cài đặt có tab MCP mới: chọn ứng dụng AI bạn dùng, làm theo từng bước có hình minh hoạ, bấm là sao chép lệnh. Nối xong, trợ lý tìm trong các notebook của bạn và trả lời kèm tên tài liệu, số trang."),
+            N_("Bộ cài có thêm Logo theo dịp lễ: logo đổi theo ngày lễ của nơi bạn sống, tắt được bất cứ lúc nào."),
+            N_("Mở ResearchBook từ cửa sổ lệnh không còn tự bật trình duyệt: chọn “Mở ResearchBook trên trình duyệt” rồi nhấn Enter. Trong menu có thêm mục cập nhật lên bản mới."),
+            N_("Chữ phụ (ngày tháng, gợi ý, ghi chú nhỏ) và chữ trên nút chính rõ hơn, dễ đọc hơn ở cả giao diện sáng và tối."),
+            N_("Sửa một số lỗi khi trò chuyện, thêm nguồn và tìm kiếm."),
+        ],
+    },
+    {
         "version": "1.9.13",
         "title": N_("Tự nhận ngôn ngữ của máy và trình duyệt"),
         "items": [

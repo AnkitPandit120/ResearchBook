@@ -156,7 +156,7 @@ function session(env) {
 
 function runCli(args, env) {
   const { spawnSync } = require("child_process");
-  return spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env: { ...process.env, ...env } });
+  return spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env: { ...process.env, RSBOOK_LANG: "vi", ...env } });
 }
 
 const call = (name, args) => ["tools/call", { name, arguments: args }];
@@ -361,6 +361,26 @@ async function main() {
       assert.deepStrictEqual(cfg.mcpServers.researchbook.env, { RESEARCHBOOK_MCP_READONLY: "1" });
       assert.ok(fs.existsSync(`${cursorFile}.researchbook.bak`));
       assert.match(i2.stdout, /đã có sẵn/);
+    });
+    const e1 = runCli(["mcp", "install", "cursor"], { ...homeEnv, RSBOOK_LANG: "en" });
+    const e2 = runCli(["mcp", "config"], { ...homeEnv, RSBOOK_LANG: "en" });
+    check("12 mcp install / config nói cùng ngôn ngữ với rsbook", () => {
+      assert.match(e1.stdout, /^ResearchBook is already in .*mcp\.json\n$/);
+      assert.strictEqual(e2.status, 0, e2.stderr);
+      assert.ok(!/[ăâđêôơưĂÂĐÊÔƠƯạ-ỹẠ-Ỹ]/.test(e2.stdout.replaceAll(process.execPath, "").replaceAll(tmp, "")), e2.stdout);
+    });
+    const agNew = path.join(home, ".gemini", "config", "mcp_config.json");
+    const agOld = path.join(home, ".gemini", "antigravity", "mcp_config.json");
+    fs.mkdirSync(path.dirname(agOld), { recursive: true });
+    fs.writeFileSync(agOld, "{}");
+    const a1 = runCli(["mcp", "install", "antigravity"], homeEnv);
+    fs.mkdirSync(path.dirname(agNew), { recursive: true });
+    const a2 = runCli(["mcp", "install", "antigravity"], homeEnv);
+    check("12 mcp install antigravity ghi vào tệp bản Antigravity đang dùng", () => {
+      assert.strictEqual(a1.status, 0, a1.stderr);
+      assert.ok(JSON.parse(fs.readFileSync(agOld, "utf8")).mcpServers.researchbook);
+      assert.strictEqual(a2.status, 0, a2.stderr);
+      assert.ok(JSON.parse(fs.readFileSync(agNew, "utf8")).mcpServers.researchbook);
     });
     const codexFile = path.join(home, ".codex", "config.toml");
     fs.mkdirSync(path.dirname(codexFile), { recursive: true });

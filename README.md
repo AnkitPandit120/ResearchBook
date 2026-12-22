@@ -75,7 +75,7 @@ npm i -g researchbook
 rsbook
 ```
 
-On Windows, run these in **Command Prompt** (`cmd`). The first run takes from a few seconds to a few minutes, then ResearchBook opens in your browser at `http://127.0.0.1:8000`. Prefer containers? See [Docker](#-docker).
+On Windows, run these in **Command Prompt** (`cmd`). The first run takes from a few seconds to a few minutes, then a menu appears: press **Enter** on *Open ResearchBook in your browser* (`http://127.0.0.1:8000`). Prefer containers? See [Docker](#-docker).
 
 **2. Connect an AI provider** - **Settings** (gear icon) → **AI & API keys** → pick a provider → **Get a key** → paste → **Save key**. Google Gemini has a free tier and is the easiest start.
 
@@ -139,6 +139,8 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 ## 🤖 Use with AI Assistants (MCP)
 
 ResearchBook ships a local **MCP** (Model Context Protocol) server. Claude Code, Claude Desktop, OpenAI Codex, Google Antigravity, Cursor, VS Code and Gemini CLI can list your notebooks, search passages with page numbers, read sources, add files, save notes and run Studio. If ResearchBook is not open, it starts in the background.
+
+**Step by step, with pictures** - **Settings → MCP** in the app: pick your AI app, then click to copy each command.
 
 **Fastest setup** - let `rsbook` add itself to your app's MCP config (other servers are kept, a `.researchbook.bak` backup is made), or print a ready-to-paste config:
 
@@ -206,7 +208,7 @@ Open `http://127.0.0.1:8000`. Everything (notebooks, notes, API keys, backups, o
 
 | Command | What it does |
 |---|---|
-| `rsbook` | Start ResearchBook and open the browser (menu: open browser, logs, bug report, language, quit) |
+| `rsbook` | Start ResearchBook (menu: open in browser, logs, bug report, update, language, quit) |
 | `rsbook stop` | Stop ResearchBook |
 | `rsbook status` | Running or not, version, disk usage, update available |
 | `rsbook update` | Update to the latest version (or click **Install update** in the app) |

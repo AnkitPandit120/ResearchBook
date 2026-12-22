@@ -262,8 +262,8 @@ def test_bundled_models_json_maps_every_level():
             plan = map_reasoning(m.provider, m, level)
             assert plan.level in m.reasoning_levels
     by = {m.model: m for m in models}
-    # Theo tài liệu: Opus 5.5 / GPT-6.1 Sol / Gemini 3.8 Flash không tắt suy luận được.
-    for name in ("claude-opus-5-5", "gpt-6.1-sol", "gemini-3.8-flash"):
+    # Theo tài liệu: Opus 5.6 / 5.5, Sonnet 5.6, GPT-6.1 Sol / Gemini 3.8 Flash không tắt suy luận được.
+    for name in ("claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "gpt-6.1-sol", "gemini-3.8-flash"):
         assert "off" not in by[name].reasoning_levels
     assert map_reasoning("anthropic", by["claude-sonnet-5-5"], "off").params == {"thinking": {"type": "between_tools"}}
     assert any(m.cheap for m in models)

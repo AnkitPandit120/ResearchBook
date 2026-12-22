@@ -1,33 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, Loader2, LockKeyhole } from "lucide-react";
 import { ApiError, REMOTE_LOGIN_EVENT, api } from "../../api/client";
 import type { RemoteSession } from "../../api/types";
 import { t } from "../../i18n";
+import { AppLogo } from "../common/AppLogo";
 import { LanguagePicker } from "../common/LanguagePicker";
 import { Button } from "../common/ui";
+import { REMOTE_SESSION_KEY, useRemoteSession, useRemoteView } from "./session";
 
-export const REMOTE_SESSION_KEY = ["remote-session"] as const;
-
-/**
- * Trạng thái đăng nhập. Trên điện thoại hỏi lại máy chủ mỗi 30 giây và mỗi khi quay lại tab: bị đăng xuất từ máy tính
- * (hoặc đổi mật khẩu) thì điện thoại về màn hình đăng nhập ngay, không đợi tới lần bấm tiếp theo.
- */
-function useRemoteSession() {
-  return useQuery({
-    queryKey: REMOTE_SESSION_KEY,
-    queryFn: api.remoteSession,
-    retry: false,
-    staleTime: 20_000,
-    refetchOnWindowFocus: (q) => !!q.state.data?.remote,
-    refetchInterval: (q) => (q.state.data?.remote && q.state.data.authenticated ? 30_000 : false),
-  });
-}
-
-/** Đang mở từ điện thoại (cổng HTTPS cho điện thoại) hay trên chính máy tính chạy ResearchBook. */
-export function useRemoteView(): boolean {
-  return !!useRemoteSession().data?.remote;
-}
+export { REMOTE_SESSION_KEY, useRemoteView };
 
 /**
  * Mở từ điện thoại mà chưa đăng nhập (hoặc phiên vừa hết hạn / bị thu hồi): chỉ hiện màn hình nhập mật khẩu, không
@@ -38,7 +20,8 @@ export function RemoteLoginGate({ children }: { children: ReactNode }) {
   const q = useRemoteSession();
 
   useEffect(() => {
-    const onLogin = () => qc.setQueryData<RemoteSession>(REMOTE_SESSION_KEY, { remote: true, authenticated: false });
+    const onLogin = () =>
+      qc.setQueryData<RemoteSession>(REMOTE_SESSION_KEY, (old) => ({ ...old, remote: true, authenticated: false }));
     window.addEventListener(REMOTE_LOGIN_EVENT, onLogin);
     return () => window.removeEventListener(REMOTE_LOGIN_EVENT, onLogin);
   }, [qc]);
@@ -48,7 +31,7 @@ export function RemoteLoginGate({ children }: { children: ReactNode }) {
     return (
       <RemoteLoginScreen
         onDone={() => {
-          qc.setQueryData<RemoteSession>(REMOTE_SESSION_KEY, { remote: true, authenticated: true });
+          qc.setQueryData<RemoteSession>(REMOTE_SESSION_KEY, (old) => ({ ...old, remote: true, authenticated: true }));
           void qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== REMOTE_SESSION_KEY[0] });
         }}
       />
@@ -87,7 +70,7 @@ function RemoteLoginScreen({ onDone }: { onDone: () => void }) {
     <div className="flex min-h-full items-center justify-center bg-canvas p-5">
       <form onSubmit={submit} className="rb-card w-full max-w-sm rounded-2xl border border-line bg-surface p-6">
         <div className="flex items-center gap-2.5">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-9" />
+          <AppLogo size={36} />
           <span className="font-serif text-[20px] font-medium tracking-tight text-fg">ResearchBook</span>
           {/* Người nước ngoài mở từ điện thoại: đổi ngôn ngữ ngay ở màn hình đăng nhập. */}
           <span className="ml-auto">

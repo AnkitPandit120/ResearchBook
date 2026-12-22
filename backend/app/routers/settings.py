@@ -510,7 +510,7 @@ async def _probe(provider, test_model: str | None) -> CustomProviderTestResult:
         return CustomProviderTestResult(
             ok=False, models=models,
             message=(f"{list_error} " if list_error else "")
-            + tr('Hãy nhập tên một model của cổng này (vd. gpt-4o-mini, claude-sonnet-5-5) vào ô "Model để thử".'),
+            + tr('Hãy nhập tên một model của cổng này (vd. gpt-4o-mini, claude-sonnet-5-6) vào ô "Model để thử".'),
         )
     ok, detail = await _try_model(provider, target)
     if not ok:

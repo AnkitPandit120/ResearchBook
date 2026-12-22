@@ -25,6 +25,7 @@ import {
 import { api } from "../api/client";
 import { useDeleteNotebook, useNotebooks, usePinNotebook, useUpdateNotebook } from "../api/hooks";
 import type { Notebook } from "../api/types";
+import { AppLogo } from "../components/common/AppLogo";
 import { Popover } from "../components/common/Popover";
 import { SettingsLink } from "../components/common/SettingsLink";
 import { ErrorState, Spinner } from "../components/common/Status";
@@ -119,13 +120,7 @@ export default function NotebookListPage() {
       <header className="sticky top-0 z-10 border-b border-line/85 bg-canvas/88 backdrop-blur-md">
         <div className="mx-auto flex max-w-[88rem] items-center gap-2.5 px-4 py-3 sm:px-6 lg:px-8">
           {/* Logo + tên: không bôi đen / kéo được (kéo chuột chọn chữ trên thanh đầu trang không tô vào đây). */}
-          <img
-            src={`${import.meta.env.BASE_URL}favicon.svg`}
-            alt=""
-            aria-hidden
-            draggable={false}
-            className="size-9 shrink-0 select-none"
-          />
+          <AppLogo size={36} />
           <span className="select-none font-serif text-[20px] font-medium tracking-tight text-fg max-sm:hidden">ResearchBook</span>
 
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">

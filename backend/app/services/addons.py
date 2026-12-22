@@ -9,6 +9,8 @@ Ba bộ đọc hiểu chạy trên máy KHÁC NHAU + một bộ xếp hạng l�
 Mọi bộ dùng chung thư viện chạy mô hình onnxruntime + tokenizers + numpy (requirements-embed.txt, ~85 MB): cài kèm bộ
 đầu tiên, chỉ gỡ khi gỡ bộ cuối cùng.
 
+Ngoài ra có bộ logo theo dịp lễ (kind="look", services/festive_logos.py): vài chục KB hình, không cần thư viện nào.
+
 Thêm mục mới: khai báo trong ADDONS (tệp requirements riêng trong backend/ + phần dữ liệu tải thêm trong
 _data_dirs / _data_ready / _fetch_data).
 
@@ -61,7 +63,7 @@ class Addon:
     onnx: str | None = None         # mô hình ONNX (onnx_models.MODELS) - dung lượng tính theo tệp của mô hình
     group: str | None = None        # các mục chung MỘT thẻ, chọn một (GROUPS)
     option: str | None = None       # tên ngắn của mục trong thẻ chung
-    kind: str = "embed"             # embed: bộ đọc hiểu | rerank: bộ xếp hạng lại
+    kind: str = "embed"             # embed: bộ đọc hiểu | rerank: bộ xếp hạng lại | look: giao diện (bộ logo)
 
 
 EMBED_MODULES = ("onnxruntime", "tokenizers", "numpy")
@@ -97,6 +99,10 @@ ADDONS: tuple[Addon, ...] = (
              "cần key, hỗ trợ tiếng Việt. Mỗi câu hỏi chờ thêm khoảng 5-10 giây. Cài xong, bật ở Cài đặt → Đọc hiểu "
              "nguồn."),
           EMBED_REQUIREMENTS, EMBED_MODULES, 0, 0, onnx="bge-reranker-v2-m3", kind="rerank"),
+    Addon("festive-logos", N_("Logo theo dịp lễ"),
+          N_("Logo ResearchBook đổi hình vào các ngày lễ quốc tế và ngày lễ của nước bạn. Ngày lễ được tính ngay trên "
+             "máy, không gọi mạng."),
+          "", (), 0, 0, kind="look"),
 )
 
 # Phần không dùng khi chạy, cắt sau khi cài (đường dẫn trong site-packages). Thư mục tên "tests" của mọi thư viện
@@ -232,6 +238,8 @@ def _installed_names() -> set[str]:
 def _removable(addon: Addon) -> list[str]:
     """Thư viện gỡ được khi gỡ add-on: thuộc add-on này và KHÔNG thư viện nào khác đang cài cần tới (thư viện lõi,
     add-on khác, bộ công cụ kiểm thử...)."""
+    if not addon.requirements:
+        return []
     mine = _closure(_requirement_specs(BACKEND_DIR / addon.requirements))
     if any(o.id != addon.id and o.requirements == addon.requirements and installed(o) for o in ADDONS):
         return []   # bộ cài khác dùng chung thư viện vẫn đang cài
@@ -392,6 +400,10 @@ def _data_dirs(addon: Addon) -> list[Path]:
         from ..retrieval import onnx_models
 
         return [onnx_models.model_dir(m)]
+    if addon.kind == "look":
+        from . import festive_logos
+
+        return festive_logos.folders()
     return []
 
 
@@ -405,6 +417,10 @@ def _data_ready(addon: Addon) -> bool:
         from ..retrieval import onnx_models
 
         return onnx_models.downloaded(m)
+    if addon.kind == "look":
+        from . import festive_logos
+
+        return festive_logos.ready()
     return True
 
 
@@ -433,6 +449,13 @@ def _fetch_onnx(addon: Addon, report: Callable[[str, float | None], None]) -> No
 
 
 def _fetch_data(addon: Addon, report: Callable[[str, float | None], None]) -> None:
+    if addon.kind == "look":
+        from . import festive_logos
+
+        report(N_("Đang tải bộ logo"), None)
+        if not festive_logos.download():
+            raise AddonError(tr("Chưa tải được bộ logo. Kiểm tra kết nối mạng rồi thử lại."))
+        return
     if addon.onnx:
         _fetch_onnx(addon, report)
         return
@@ -572,7 +595,11 @@ def _used_by(conn: Any, states: dict[str, bool]) -> dict[str, list[str]]:
 def _context(full: bool = True) -> dict[str, Any]:
     """Thông tin chung cho trạng thái các mục: đã cài chưa; với full: gợi ý theo tài liệu, sổ tay đang dùng từng bộ,
     bộ xếp hạng lại đang bật."""
-    ctx: dict[str, Any] = {"states": {a.id: installed(a) for a in ADDONS}, "foreign": None, "used": {},
+    # Chụp việc đang chạy TRƯỚC khi xem đã cài chưa: việc xong ở giữa hai bước thì lần này vẫn báo "đang cài" và giao diện
+    # hỏi lại. Làm ngược lại sẽ có lúc báo "chưa cài, không bận" dù vừa cài xong, và giao diện thôi không hỏi nữa.
+    with _lock:
+        jobs = {k: dict(v) for k, v in _jobs.items()}
+    ctx: dict[str, Any] = {"jobs": jobs, "states": {a.id: installed(a) for a in ADDONS}, "foreign": None, "used": {},
                            "rerank": None, "libs": {}}
     if not full:
         return ctx
@@ -610,7 +637,7 @@ def _libs_size(addon: Addon, ctx: dict[str, Any]) -> int:
 def status(addon: Addon, ctx: dict[str, Any] | None = None) -> dict[str, Any]:
     ctx = ctx or _context(full=False)
     states = ctx["states"]
-    job = _jobs.get(addon.id)
+    job = ctx["jobs"].get(addon.id)
     is_installed = states[addon.id]
     switch_from = next((tr(o.title) for o in _alternatives(addon) if states[o.id]), None) if not is_installed else None
     size = 0
@@ -622,6 +649,11 @@ def status(addon: Addon, ctx: dict[str, Any] | None = None) -> dict[str, Any]:
     own_download, own_disk = _own_mb(addon)
     libs = _packages_ready(addon)
     m = _onnx_model(addon)
+    kb: tuple[int, int] | None = None   # bộ rất nhẹ: hiện dung lượng theo KB
+    if addon.kind == "look":
+        from . import festive_logos
+
+        kb = (festive_logos.DOWNLOAD_KB, round(size / 1024) if size else festive_logos.DISK_KB)
     group = GROUPS.get(addon.group or "")
     return {
         "id": addon.id,
@@ -631,6 +663,8 @@ def status(addon: Addon, ctx: dict[str, Any] | None = None) -> dict[str, Any]:
         "disk_mb": own_disk + (0 if libs else LIBS_DISK_MB),
         "installed": is_installed,
         "size_mb": round(size / MB) if size else None,
+        "download_kb": kb[0] if kb else None,
+        "disk_kb": kb[1] if kb else None,
         "pending_removal": addon.id in _pending(),
         "busy": job["action"] if job and job.get("running") else None,
         "step": tr(job["step"], **(job.get("step_args") or {})) if job and job.get("step") else None,

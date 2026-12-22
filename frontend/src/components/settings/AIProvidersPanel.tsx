@@ -730,7 +730,7 @@ const KIND_INFO: Record<CustomKind, { title: string; hint: string; urlExample: s
     title: "Anthropic Compatible",
     hint: N("Cổng dùng chuẩn API của Claude (Anthropic)."),
     urlExample: "https://api.example.com/anthropic",
-    modelExample: "claude-sonnet-5-5",
+    modelExample: "claude-sonnet-5-6",
   },
   openai: {
     title: "OpenAI Compatible",
@@ -1241,7 +1241,7 @@ function RemotePicker({ provider, onPick }: { provider: ProviderSettings; onPick
 const PLACEHOLDER: Record<string, string> = {
   gemini: "gemini-helium",
   openai: "gpt-6.2-sol",
-  anthropic: "claude-sonnet-5-5",
+  anthropic: "claude-sonnet-5-6",
   deepseek: "deepseek-flash",
   xai: "grok-4.7",
   openrouter: N("hãng/tên-model, vd. qwen/qwen3.8-max"),

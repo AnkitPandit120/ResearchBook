@@ -75,7 +75,7 @@ npm i -g researchbook
 rsbook
 ```
 
-Trên Windows, gõ hai lệnh trong **Command Prompt** (bấm phím Windows, gõ `cmd`, Enter). Lần đầu mất từ vài chục giây đến vài phút, sau đó ResearchBook mở trên trình duyệt ở `http://127.0.0.1:8000`. macOS / Linux báo lỗi `EACCES` thì dùng `sudo npm i -g researchbook` hoặc cài Node.js bằng [nvm](https://github.com/nvm-sh/nvm) / Homebrew. Thích dùng container? Xem [Docker](#-docker).
+Trên Windows, gõ hai lệnh trong **Command Prompt** (bấm phím Windows, gõ `cmd`, Enter). Lần đầu mất từ vài chục giây đến vài phút, sau đó hiện menu: nhấn **Enter** ở mục *Mở ResearchBook trên trình duyệt* (`http://127.0.0.1:8000`). macOS / Linux báo lỗi `EACCES` thì dùng `sudo npm i -g researchbook` hoặc cài Node.js bằng [nvm](https://github.com/nvm-sh/nvm) / Homebrew. Thích dùng container? Xem [Docker](#-docker).
 
 **2. Kết nối một hãng AI** - **Cài đặt** (biểu tượng bánh răng) → **AI & API key** → chọn hãng → **Lấy key** → dán key → **Lưu key**. Google Gemini có gói miễn phí, dễ bắt đầu nhất.
 
@@ -139,6 +139,8 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 ## 🤖 Dùng với trợ lý AI (MCP)
 
 ResearchBook có sẵn máy chủ **MCP** (Model Context Protocol) chạy trên máy. Claude Code, Claude Desktop, OpenAI Codex, Google Antigravity, Cursor, VS Code, Gemini CLI xem được danh sách notebook, tìm đoạn liên quan kèm số trang, đọc nguồn, thêm tệp, lưu ghi chú và chạy Studio. ResearchBook chưa mở thì tự bật ngầm.
+
+**Từng bước, có hình minh hoạ** - **Cài đặt → MCP** trong app: chọn ứng dụng AI, rồi bấm để sao chép từng lệnh.
 
 **Cách nối nhanh nhất** - để `rsbook` tự thêm vào cấu hình MCP của ứng dụng (giữ nguyên các máy chủ khác, có bản sao lưu `.researchbook.bak`), hoặc in sẵn cấu hình để dán:
 
@@ -206,7 +208,7 @@ Mở `http://127.0.0.1:8000`. Mọi thứ (notebook, ghi chú, API key, bản sa
 
 | Lệnh | Tác dụng |
 |---|---|
-| `rsbook` | Mở ResearchBook và trình duyệt (menu: mở trình duyệt, nhật ký, tệp báo lỗi, ngôn ngữ, tắt) |
+| `rsbook` | Mở ResearchBook (menu: mở trình duyệt, nhật ký, tệp báo lỗi, cập nhật, ngôn ngữ, tắt) |
 | `rsbook stop` | Tắt ResearchBook |
 | `rsbook status` | Đang chạy không, phiên bản, dung lượng, có bản mới không |
 | `rsbook update` | Cập nhật lên bản mới nhất (hoặc bấm **Cập nhật bản mới** trong app) |

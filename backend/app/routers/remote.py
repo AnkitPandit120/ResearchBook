@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import get_db
 from ..i18n import tr
-from ..services import remote, remote_server
+from ..services import festive_logos, remote, remote_server
 
 router = APIRouter(prefix="/remote", tags=["remote"])
 
@@ -32,10 +32,12 @@ def _is_remote(request: Request) -> bool:
 
 @router.get("/session")
 def session(request: Request):
-    """Giao diện hỏi: đang mở từ điện thoại không, đã đăng nhập chưa (trên máy tính: luôn đã "đăng nhập")."""
+    """Giao diện hỏi trước khi vẽ: đang mở từ điện thoại không, đã đăng nhập chưa (trên máy tính: luôn đã "đăng nhập"),
+    đã cài bộ logo theo dịp lễ chưa (màn hình đăng nhập cũng có logo)."""
     remote_view = _is_remote(request)
     return {"remote": remote_view,
-            "authenticated": (not remote_view) or bool(request.scope.get("researchbook.session"))}
+            "authenticated": (not remote_view) or bool(request.scope.get("researchbook.session")),
+            "festive_logos": festive_logos.ready()}
 
 
 @router.post("/login")

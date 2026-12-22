@@ -14,9 +14,9 @@
     "Command Code (commandcode): cổng API một key cho nhiều hãng; model ghi đúng tên Command Code liệt kê (vd. deepseek/deepseek-v4.1-flash, gpt-6.1-sol); model Claude của Command Code chỉ có ở API kiểu Anthropic nên không dùng được ở đây. Không gửi mức suy luận (model dùng mức mặc định). Microsoft AI (mai): model ghi đúng TÊN DEPLOYMENT trong Microsoft Foundry (mặc định trùng tên model, vd. MAI-Code-2-Flash); cần nhập thêm endpoint trong Cài đặt. MAI-Code-2-Flash: reasoning_effort low..max (MAI-Code-2 bản lớn chỉ có trong GitHub Copilot, chưa bán trên Foundry); MAI-Thinking-1 không nhận mức suy luận.",
     "Perplexity (perplexity): Orchestrator API, một key gọi model của nhiều hãng, KHÔNG tìm web (chỉ trả lời từ nguồn); model ghi có tiền tố (vd. perplexity/hydra-1-flash, openai/gpt-6-luna); model OpenAI / Claude cần hạng Tier 1. reasoning_effort none..max tuỳ model (ghi reasoning_map). Mistral (mistral): reasoning_effort; Mistral 5 Flash / Nano: low/high/max (luôn suy luận), Large 4: low/medium/high, Small 4: none/high.",
     "options.fallbacks (Anthropic): \"default\" = tự chuyển sang model dự phòng khi bộ lọc an toàn từ chối. options.show_thinking: false = không xin tóm tắt suy luận. options.explicit_cache (OpenAI GPT-5.6+): true = đánh dấu cache phần nguồn.",
-    "Model không có mức off (vd. Claude Opus 5.5, GPT-6.1 Sol, Gemini 3.8 Flash) là vì hãng không cho tắt suy luận ở model đó.",
+    "Model không có mức off (vd. Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.1 Sol, Gemini 3.8 Flash) là vì hãng không cho tắt suy luận ở model đó.",
     "options.max_request_tokens: giới hạn token MỖI REQUEST của gói bạn dùng (Groq miễn phí: 8000 token/phút). App tự gửi ít nguồn hơn cho vừa. Nếu bạn dùng gói trả phí của Groq, xoá dòng này để dùng đủ context 131K.",
-    "price (tuỳ chọn, USD cho 1 triệu token): {\"input\", \"output\", \"cached_input\"?, \"cache_write\"?, \"long_context_threshold\"?, \"long_input\"?, \"long_output\"?}. Dùng để ước tính chi phí và tính ngân sách. Cập nhật ngày 16/12/2026. Giá OpenRouter thay đổi theo nhà cung cấp. DeepSeek dùng giá cao điểm, thấp điểm bằng một nửa."
+    "price (tuỳ chọn, USD cho 1 triệu token): {\"input\", \"output\", \"cached_input\"?, \"cache_write\"?, \"long_context_threshold\"?, \"long_input\"?, \"long_output\"?}. Dùng để ước tính chi phí và tính ngân sách. Cập nhật ngày 16/12/2026 (Claude: 22/12/2026). Giá OpenRouter thay đổi theo nhà cung cấp. DeepSeek dùng giá cao điểm, thấp điểm bằng một nửa."
   ],
   "default": null,
   "studio_default": null,
@@ -741,6 +741,58 @@
     },
     {
       "provider": "anthropic",
+      "model": "claude-opus-5-6",
+      "label": "Claude Opus 5.6",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 4.0,
+        "output": 20.0,
+        "cached_input": 0.2,
+        "cache_write": 5.0
+      },
+      "price_note": "$4 / $20 mỗi 1M token vào/ra",
+      "vision": true,
+      "options": {
+        "fallbacks": "default"
+      }
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-6",
+      "label": "Claude Sonnet 5.6",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 10.0,
+        "cached_input": 0.1,
+        "cache_write": 2.5
+      },
+      "price_note": "$2 / $10 mỗi 1M token vào/ra",
+      "vision": true,
+      "options": {
+        "fallbacks": "default"
+      }
+    },
+    {
+      "provider": "anthropic",
       "model": "claude-fable-5-2",
       "label": "Claude Fable 5.2",
       "context_window": 1000000,
@@ -1354,6 +1406,50 @@
         "cached_input": 0.2
       },
       "price_note": "$4 / $20 mỗi 1M token",
+      "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "anthropic/claude-opus-5.6",
+      "label": "Claude Opus 5.6 (OpenRouter)",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "medium",
+      "streaming": true,
+      "price": {
+        "input": 4.0,
+        "output": 20.0,
+        "cached_input": 0.2
+      },
+      "price_note": "$4 / $20 mỗi 1M token",
+      "vision": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "anthropic/claude-sonnet-5.6",
+      "label": "Claude Sonnet 5.6 (OpenRouter)",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": true,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default_reasoning": "low",
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 10.0,
+        "cached_input": 0.1
+      },
+      "price_note": "$2 / $10 mỗi 1M token",
       "vision": true
     },
     {
@@ -2615,6 +2711,22 @@
       },
       "price_note": "$0.10 / $0.50 mỗi 1M token; cần hạng Tier 1 (nạp tích luỹ $50)",
       "cheap": true,
+      "vision": true
+    },
+    {
+      "provider": "perplexity",
+      "model": "anthropic/claude-sonnet-5-6",
+      "label": "Claude Sonnet 5.6",
+      "context_window": 1000000,
+      "max_output_tokens": 32000,
+      "supports_reasoning": false,
+      "streaming": true,
+      "price": {
+        "input": 2.0,
+        "output": 10.0,
+        "cached_input": 0.1
+      },
+      "price_note": "$2 / $10 mỗi 1M token; cần hạng Tier 1 (nạp tích luỹ $50)",
       "vision": true
     },
     {

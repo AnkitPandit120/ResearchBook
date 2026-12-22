@@ -81,6 +81,9 @@ export interface AddonStatus {
   disk_mb: number;
   installed: boolean;
   size_mb: number | null;
+  /** Bộ rất nhẹ (bộ logo): hiện theo KB thay cho MB. */
+  download_kb?: number | null;
+  disk_kb?: number | null;
   pending_removal: boolean;
   busy: "install" | "uninstall" | null;
   step: string | null;
@@ -90,8 +93,8 @@ export interface AddonStatus {
   switch_from?: string | null;
   /** Gợi ý theo tài liệu của bạn (vd. có tài liệu tiếng Nhật thì nên dùng bộ đa ngôn ngữ). */
   hint?: string | null;
-  /** embed: bộ đọc hiểu · rerank: bộ xếp hạng lại. */
-  kind?: "embed" | "rerank";
+  /** embed: bộ đọc hiểu · rerank: bộ xếp hạng lại · look: giao diện (bộ logo). */
+  kind?: "embed" | "rerank" | "look";
   /** Các mục chung một thẻ, chọn một (E5 Small: Cơ bản / Nâng cao). */
   group?: string | null;
   group_title?: string | null;
@@ -132,6 +135,8 @@ export interface RemoteSession {
   /** Đang mở từ điện thoại (cổng HTTPS cho điện thoại). */
   remote: boolean;
   authenticated: boolean;
+  /** Đã cài bộ logo theo dịp lễ (Cài đặt → Bộ cài). Chỉ có khi hỏi trạng thái, không có trong phản hồi đăng nhập / đăng xuất. */
+  festive_logos?: boolean;
 }
 
 export interface RemoteDevice {

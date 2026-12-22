@@ -2,7 +2,7 @@
 /*
  * rsbook - lệnh chạy ResearchBook (cài bằng: npm i -g researchbook).
  *
- *   rsbook                 chạy ResearchBook và mở trình duyệt (menu: mở web, xem nhật ký, tắt)
+ *   rsbook                 chạy ResearchBook và hiện menu (mở web, xem nhật ký, cập nhật, tắt); không tự mở trình duyệt
  *   rsbook stop            tắt ResearchBook đang chạy ở cửa sổ khác
  *   rsbook status          đang chạy không, phiên bản, thư mục dữ liệu
  *   rsbook update          cập nhật lên bản mới nhất
@@ -682,10 +682,26 @@ async function running() {
   return null;
 }
 
-function requestStop(info) {
+/** Ghi lệnh cho launcher: "shutdown" (tắt) hoặc "update" (tắt để rsbook cài bản mới rồi chạy lại). */
+function requestStop(info, action = "shutdown") {
   try {
-    fs.writeFileSync(info.control, "shutdown", "utf8");
+    fs.writeFileSync(info.control, action, "utf8");
     return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Nhờ máy chủ tự tắt êm để cập nhật (trang web đang mở cũng biết mà chờ). false: phải ghi lệnh trực tiếp. */
+async function requestUpdate(info) {
+  try {
+    const res = await fetch(`${info.url}/api/system/update`, {
+      method: "POST",
+      headers: { Origin: info.url },
+      signal: AbortSignal.timeout(15000),
+    });
+    await res.arrayBuffer();
+    return res.ok;
   } catch {
     return false;
   }
@@ -782,7 +798,6 @@ function runOnce(py, uv, opts) {
     }
     if (!interactive) {
       child.on("exit", (code) => resolve(code ?? 1));
-      if (!opts.noBrowser && !opts.restarted) waitReady(60).then((info) => info && openWeb(info.url));
       return;
     }
 
@@ -826,7 +841,6 @@ function runOnce(py, uv, opts) {
       if (!info || child.exitCode !== null) return;
       endLibs(true);
       ready = true;
-      if (!opts.noBrowser && !opts.restarted) openWeb(info.url);
       tui.start(info);
     });
     child.on("exit", (code) => {
@@ -836,7 +850,7 @@ function runOnce(py, uv, opts) {
       if (!ready && code !== 0 && code !== RESTART_CODE && code !== UPDATE_CODE) {
         console.log(dim(tailLog(15).map((l) => "  " + l).join("\n")));
       }
-      resolve(code ?? 1);
+      resolve(tui.wantUpdate && code !== 0 ? UPDATE_CODE : code ?? 1);
     });
   });
 }
@@ -864,6 +878,10 @@ class Menu {
     this.note = ""; // dòng báo ngắn dưới menu (vd. vừa đổi ngôn ngữ)
     this.lines = 0; // số dòng màn hình menu đang chiếm (để vẽ lại tại chỗ)
     this.headerRows = 0; // số dòng của khung logo ngay trên menu; 0 = giữa hai phần đã có chữ khác (nhật ký...)
+    this.latest = undefined; // bản mới nhất trên npm: undefined chưa hỏi xong, null không hỏi được (mất mạng)
+    this.busy = false; // đang in thứ khác (tệp báo lỗi): việc chạy nền không được vẽ đè menu lên
+    this.checking = false;
+    this.wantUpdate = false; // đã chọn cập nhật: launcher bị dừng kiểu gì (trừ Ctrl+C) cũng cài bản mới tiếp
     this.onKey = this.onKey.bind(this);
   }
 
@@ -873,9 +891,16 @@ class Menu {
       { label: t("Mở ResearchBook trên trình duyệt"), run: () => openWeb(this.info.url) },
       { label: t("Xem nhật ký gần đây"), run: () => this.showLog() },
       { label: t("Tạo tệp báo lỗi"), run: () => this.makeReport() },
+      this.hasUpdate()
+        ? { label: t("Cập nhật lên bản mới"), hint: `v${shortVersion(PKG.version)} → v${shortVersion(this.latest)}`, run: () => this.update() }
+        : { label: t("Kiểm tra bản mới"), hint: `v${shortVersion(PKG.version)}`, run: () => this.checkUpdate() },
       { label: langLabel(), hint: langInfo().name, run: () => this.openLangs() },
       { label: t("Tắt ResearchBook"), run: () => this.shutdown() },
     ];
+  }
+
+  hasUpdate() {
+    return !!this.latest && isNewer(this.latest, PKG.version);
   }
 
   /** Các dòng menu sẽ in (không gồm khung logo); tách riêng để kiểm tra được mà không cần terminal thật. */
@@ -917,6 +942,8 @@ class Menu {
     process.stdin.on("keypress", this.onKey);
     if (TTY) process.stdout.write("\x1b[?25l"); // ẩn con trỏ nhấp nháy khi đang ở menu
     this.render();
+    // Hỏi npm chạy nền: có bản mới thì mục "Kiểm tra bản mới" đổi thành "Cập nhật lên bản mới".
+    void this.lookUp();
   }
 
   stop() {
@@ -1015,9 +1042,44 @@ class Menu {
   async makeReport() {
     this.erase();
     this.headerRows = 0;
+    this.busy = true;
     await report();
+    this.busy = false;
     console.log("");
     if (this.info) this.render();
+  }
+
+  async lookUp() {
+    this.latest = await latestVersion();
+    if (this.info && !this.busy) this.render();
+  }
+
+  /** "Kiểm tra bản mới": hỏi npm ngay. Có bản mới thì chỉ báo; người dùng nhấn Enter lần nữa mới cập nhật. */
+  async checkUpdate() {
+    if (this.checking) return;
+    this.checking = true;
+    this.note = dim(t("Đang kiểm tra bản mới..."));
+    this.render();
+    const latest = await latestVersion();
+    this.checking = false;
+    this.latest = latest;
+    if (!latest) this.note = `${yellow("!")} ${t("Không kiểm tra được bản mới (kiểm tra kết nối mạng).")}`;
+    else if (this.hasUpdate()) {
+      this.note = `${green("●")} ${t("Có bản {version}. Nhấn Enter ở mục Cập nhật lên bản mới để cài.", { version: "v" + shortVersion(latest) })}`;
+    } else this.note = `${green("✓")} ${t("Bạn đang dùng bản mới nhất ({version}).", { version: "v" + shortVersion(PKG.version) })}`;
+    if (this.info && !this.busy) this.render();
+  }
+
+  /** Cập nhật như nút "Cập nhật ngay" trên web: máy chủ tắt êm, launcher thoát mã 76, serve() cài bản mới rồi chạy lại. */
+  async update() {
+    if (!this.info) return;
+    const info = this.info;
+    this.wantUpdate = true;
+    this.stop();
+    this.erase();
+    say(t("Đang tắt ResearchBook để cập nhật..."));
+    if (!(await requestUpdate(info)) && !requestStop(info, "update")) killTree(this.child);
+    setTimeout(() => killTree(this.child), 30000).unref();
   }
 
   shutdown() {
@@ -1031,12 +1093,28 @@ class Menu {
   }
 }
 
+/** ResearchBook đã chạy ở cửa sổ khác: nhấn Enter mới mở trình duyệt, phím khác thì thôi. */
+function offerOpen(url) {
+  if (!TTY || !process.stdin.isTTY) return Promise.resolve(0);
+  console.log(`  ${dim(t("Enter để mở trên trình duyệt · phím khác để thoát"))}`);
+  return new Promise((resolve) => {
+    readline.emitKeypressEvents(process.stdin);
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.once("keypress", (_str, key) => {
+      process.stdin.setRawMode(false);
+      process.stdin.pause();
+      if (key && key.name === "return") openWeb(url);
+      resolve(0);
+    });
+  });
+}
+
 async function start(opts) {
   const info = await running();
   if (info) {
     say(t("ResearchBook đang chạy ở cửa sổ khác: {url}", { url: bold(info.url) }));
-    if (!opts.noBrowser) openWeb(info.url);
-    return 0;
+    return opts.plain ? 0 : offerOpen(info.url);
   }
   if (!opts.restarted) banner();
   ensureHome();
@@ -1162,7 +1240,6 @@ function cleanAfterUpdate() {
 
 function passThrough(opts) {
   const out = [];
-  if (opts.noBrowser) out.push("--no-browser");
   if (opts.port) out.push("--port", String(opts.port));
   return out;
 }
@@ -1443,7 +1520,7 @@ async function report() {
 
 function help() {
   const rows = [
-    ["rsbook", t("chạy ResearchBook và mở trình duyệt")],
+    ["rsbook", t("chạy ResearchBook và hiện menu (mở trên trình duyệt, cập nhật, tắt...)")],
     ["rsbook stop", t("tắt ResearchBook đang chạy")],
     ["rsbook status", t("xem đang chạy không, phiên bản, dung lượng dữ liệu")],
     ["rsbook update", t("cập nhật lên bản mới nhất")],
@@ -1456,7 +1533,7 @@ function help() {
   const width = Math.max(21, ...rows.map(([cmd]) => displayWidth(cmd) + 2));
   console.log(`${bold("rsbook")} - ResearchBook v${shortVersion(PKG.version)}\n`);
   for (const [cmd, desc] of rows) console.log(`  ${padEndW(cmd, width)}${desc}`);
-  console.log(`\n  ${t("Tuỳ chọn khi chạy:  --no-browser (không tự mở trình duyệt)   --port <số> (đổi cổng)")}`);
+  console.log(`\n  ${t("Tuỳ chọn khi chạy:  --port <số> (đổi cổng)")}`);
   console.log(`  ${t("Dữ liệu: {path}", { path: HOME })}`);
   return 0;
 }
@@ -1489,11 +1566,11 @@ function langCommand(arg) {
 async function main(argv) {
   const major = Number(process.versions.node.split(".")[0]);
   if (major < 18) fail(t("Cần Node.js 18 trở lên (đang dùng {version}).", { version: process.versions.node }));
-  const opts = { noBrowser: false, restarted: false, yes: false, plain: false, port: null };
+  const opts = { restarted: false, yes: false, plain: false, port: null };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--no-browser") opts.noBrowser = true;
+    if (a === "--no-browser") continue; // từ 1.9.14 rsbook không tự mở trình duyệt; giữ cho script cũ khỏi lỗi
     else if (a === "--restarted") opts.restarted = true;
     else if (a === "--yes" || a === "-y") opts.yes = true;
     else if (a === "--plain") opts.plain = true;
@@ -1520,11 +1597,11 @@ async function main(argv) {
     case "language":
       return langCommand(rest[1]);
     case "mcp":
-      if (rest[1] === "config") return require("./mcp.js").printConfig(rest[2]);
-      if (rest[1] === "install") return require("./mcp.js").installConfig(rest[2]);
+      if (rest[1] === "config") return require("./mcp.js").printConfig(rest[2], t);
+      if (rest[1] === "install") return require("./mcp.js").installConfig(rest[2], t);
       // Không process.exit() khi xong: trên Windows, thoát ngay lúc kết nối fetch còn đang đóng làm Node sập
       // ("Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)"). Đặt mã thoát rồi để Node tự kết thúc khi hết việc.
-      return require("./mcp.js").run().then((code) => {
+      return require("./mcp.js").run(t).then((code) => {
         process.exitCode = code;
         return new Promise(() => {});
       });
@@ -1705,6 +1782,48 @@ function messages() {
       zh: "生成错误报告",
       es: "Crear informe de errores",
       de: "Fehlerbericht erstellen",
+    },
+    "Kiểm tra bản mới": {
+      en: "Check for updates",
+      fr: "Rechercher une mise à jour",
+      zh: "检查更新",
+      es: "Buscar actualizaciones",
+      de: "Nach Updates suchen",
+    },
+    "Cập nhật lên bản mới": {
+      en: "Update to the new version",
+      fr: "Installer la nouvelle version",
+      zh: "更新到新版本",
+      es: "Actualizar a la nueva versión",
+      de: "Auf die neue Version aktualisieren",
+    },
+    "Đang kiểm tra bản mới...": {
+      en: "Checking for updates...",
+      fr: "Recherche d'une mise à jour...",
+      zh: "正在检查更新……",
+      es: "Buscando actualizaciones...",
+      de: "Suche nach Updates...",
+    },
+    "Có bản {version}. Nhấn Enter ở mục Cập nhật lên bản mới để cài.": {
+      en: "{version} is available. Press Enter on Update to the new version to install it.",
+      fr: "{version} est disponible. Appuyez sur Entrée sur Installer la nouvelle version pour l'installer.",
+      zh: "有新版本 {version}。选中“更新到新版本”并按 Enter 即可安装。",
+      es: "{version} está disponible. Pulsa Enter en Actualizar a la nueva versión para instalarla.",
+      de: "{version} ist verfügbar. Drücke Enter bei Auf die neue Version aktualisieren, um sie zu installieren.",
+    },
+    "Đang tắt ResearchBook để cập nhật...": {
+      en: "Turning off ResearchBook to update...",
+      fr: "Arrêt de ResearchBook pour la mise à jour...",
+      zh: "正在关闭 ResearchBook 以便更新……",
+      es: "Apagando ResearchBook para actualizar...",
+      de: "ResearchBook wird für das Update beendet...",
+    },
+    "Enter để mở trên trình duyệt · phím khác để thoát": {
+      en: "Enter to open it in the browser · any other key to exit",
+      fr: "Entrée pour l'ouvrir dans le navigateur · une autre touche pour quitter",
+      zh: "按 Enter 在浏览器中打开 · 按其他键退出",
+      es: "Enter para abrirlo en el navegador · otra tecla para salir",
+      de: "Enter öffnet es im Browser · jede andere Taste beendet",
     },
     "Ngôn ngữ": { en: "Language", fr: "Langue", zh: "语言", es: "Idioma", de: "Sprache" },
     "Tắt ResearchBook": {
@@ -2075,12 +2194,12 @@ function messages() {
     },
 
     // --- rsbook help / lang / lỗi lệnh
-    "chạy ResearchBook và mở trình duyệt": {
-      en: "start ResearchBook and open the browser",
-      fr: "lancer ResearchBook et ouvrir le navigateur",
-      zh: "启动 ResearchBook 并打开浏览器",
-      es: "iniciar ResearchBook y abrir el navegador",
-      de: "ResearchBook starten und den Browser öffnen",
+    "chạy ResearchBook và hiện menu (mở trên trình duyệt, cập nhật, tắt...)": {
+      en: "start ResearchBook and show the menu (open in the browser, update, turn off...)",
+      fr: "démarrer ResearchBook et afficher le menu (ouvrir dans le navigateur, mettre à jour, arrêter...)",
+      zh: "启动 ResearchBook 并显示菜单（在浏览器中打开、更新、关闭……）",
+      es: "iniciar ResearchBook y mostrar el menú (abrir en el navegador, actualizar, apagar...)",
+      de: "ResearchBook starten und das Menü anzeigen (im Browser öffnen, aktualisieren, beenden...)",
     },
     "tắt ResearchBook đang chạy": {
       en: "turn off the running ResearchBook",
@@ -2125,6 +2244,175 @@ function messages() {
       es: "añadir ResearchBook a la configuración MCP de esa app",
       de: "ResearchBook automatisch in die MCP-Konfiguration dieser App eintragen",
     },
+    // --- rsbook mcp install / config / chạy tay (bin/mcp.js)
+    "Ứng dụng AI (Claude, Codex, Antigravity...) tự chạy lệnh này, bạn không cần gõ tay.": {
+      en: "AI apps (Claude, Codex, Antigravity...) run this command themselves; you don't need to type it.",
+      fr: "Les applications d'IA (Claude, Codex, Antigravity...) lancent elles-mêmes cette commande ; vous n'avez pas à la taper.",
+      zh: "AI 应用（Claude、Codex、Antigravity 等）会自行运行此命令，你无需手动输入。",
+      es: "Las aplicaciones de IA (Claude, Codex, Antigravity...) ejecutan este comando por su cuenta; no hace falta que lo escribas.",
+      de: "KI-Apps (Claude, Codex, Antigravity...) führen diesen Befehl selbst aus; du musst ihn nicht eintippen.",
+    },
+    "Nối ResearchBook vào ứng dụng của bạn: {cmd}": {
+      en: "Connect ResearchBook to your app: {cmd}",
+      fr: "Connecter ResearchBook à votre application : {cmd}",
+      zh: "把 ResearchBook 连接到你的应用：{cmd}",
+      es: "Conecta ResearchBook a tu aplicación: {cmd}",
+      de: "ResearchBook mit deiner App verbinden: {cmd}",
+    },
+    "Không biết ứng dụng \"{app}\". Chọn một trong: {apps}": {
+      en: "Unknown app \"{app}\". Choose one of: {apps}",
+      fr: "Application « {app} » inconnue. Choisissez parmi : {apps}",
+      zh: "未知的应用“{app}”。请选择其中之一：{apps}",
+      es: "No se conoce la aplicación \"{app}\". Elige una de estas: {apps}",
+      de: "Unbekannte App \"{app}\". Wähle eine davon: {apps}",
+    },
+    "Claude Code - chạy lệnh này trong Terminal:": {
+      en: "Claude Code - run this command in the terminal:",
+      fr: "Claude Code - lancez cette commande dans le terminal :",
+      zh: "Claude Code - 在终端中运行此命令：",
+      es: "Claude Code - ejecuta este comando en la terminal:",
+      de: "Claude Code - führe diesen Befehl im Terminal aus:",
+    },
+    "Claude Desktop - thêm vào {file} (Settings → Developer → Edit Config), rồi khởi động lại Claude:": {
+      en: "Claude Desktop - add to {file} (Settings → Developer → Edit Config), then restart Claude:",
+      fr: "Claude Desktop - à ajouter dans {file} (Settings → Developer → Edit Config), puis redémarrez Claude :",
+      zh: "Claude Desktop - 添加到 {file}（Settings → Developer → Edit Config），然后重启 Claude：",
+      es: "Claude Desktop - añade esto a {file} (Settings → Developer → Edit Config) y reinicia Claude:",
+      de: "Claude Desktop - in {file} einfügen (Settings → Developer → Edit Config), dann Claude neu starten:",
+    },
+    "OpenAI Codex (CLI, tiện ích IDE, app) - thêm vào {file}:": {
+      en: "OpenAI Codex (CLI, IDE extension, app) - add to {file}:",
+      fr: "OpenAI Codex (CLI, extension IDE, application) - à ajouter dans {file} :",
+      zh: "OpenAI Codex（CLI、IDE 扩展、应用）- 添加到 {file}：",
+      es: "OpenAI Codex (CLI, extensión del IDE, aplicación) - añade esto a {file}:",
+      de: "OpenAI Codex (CLI, IDE-Erweiterung, App) - in {file} einfügen:",
+    },
+    "Google Antigravity - khung Agent → \"...\" → MCP Servers → Manage MCP Servers → View raw config ({file}):": {
+      en: "Google Antigravity - Agent panel → \"...\" → MCP Servers → Manage MCP Servers → View raw config ({file}):",
+      fr: "Google Antigravity - panneau Agent → \"...\" → MCP Servers → Manage MCP Servers → View raw config ({file}) :",
+      zh: "Google Antigravity - Agent 面板 → \"...\" → MCP Servers → Manage MCP Servers → View raw config（{file}）：",
+      es: "Google Antigravity - panel Agent → \"...\" → MCP Servers → Manage MCP Servers → View raw config ({file}):",
+      de: "Google Antigravity - Agent-Bereich → \"...\" → MCP Servers → Manage MCP Servers → View raw config ({file}):",
+    },
+    "{app} - thêm vào {file}:": {
+      en: "{app} - add to {file}:",
+      fr: "{app} - à ajouter dans {file} :",
+      zh: "{app} - 添加到 {file}：",
+      es: "{app} - añade esto a {file}:",
+      de: "{app} - in {file} einfügen:",
+    },
+    "VS Code (Copilot) - lệnh \"MCP: Open User Configuration\" hoặc tệp .vscode/mcp.json:": {
+      en: "VS Code (Copilot) - the \"MCP: Open User Configuration\" command, or the .vscode/mcp.json file:",
+      fr: "VS Code (Copilot) - commande \"MCP: Open User Configuration\" ou fichier .vscode/mcp.json :",
+      zh: "VS Code (Copilot) - 使用命令 \"MCP: Open User Configuration\"，或编辑 .vscode/mcp.json 文件：",
+      es: "VS Code (Copilot) - comando \"MCP: Open User Configuration\" o archivo .vscode/mcp.json:",
+      de: "VS Code (Copilot) - Befehl \"MCP: Open User Configuration\" oder die Datei .vscode/mcp.json:",
+    },
+    "Tệp cấu hình đã có mục \"{key}\" thì chỉ thêm phần \"researchbook\" vào trong đó.": {
+      en: "If the config file already has an \"{key}\" section, add only the \"researchbook\" part inside it.",
+      fr: "Si le fichier contient déjà une section \"{key}\", ajoutez-y seulement la partie \"researchbook\".",
+      zh: "如果配置文件中已有 \"{key}\"，只需把 \"researchbook\" 部分加到里面。",
+      es: "Si el archivo ya tiene una sección \"{key}\", añade dentro solo la parte \"researchbook\".",
+      de: "Enthält die Datei bereits einen Abschnitt \"{key}\", füge dort nur den Teil \"researchbook\" ein.",
+    },
+    "Đường dẫn trên là của máy này; đổi phiên bản Node.js (nvm...) thì chạy lại lệnh này.": {
+      en: "The paths above are for this computer; run this command again after switching Node.js versions (nvm...).",
+      fr: "Les chemins ci-dessus sont propres à cet ordinateur ; relancez cette commande après un changement de version de Node.js (nvm...).",
+      zh: "以上路径仅适用于这台电脑；更换 Node.js 版本（nvm 等）后请重新运行此命令。",
+      es: "Las rutas de arriba son de este equipo; vuelve a ejecutar este comando si cambias de versión de Node.js (nvm...).",
+      de: "Die Pfade oben gelten für diesen Computer; führe den Befehl nach einem Wechsel der Node.js-Version (nvm...) erneut aus.",
+    },
+    "Chỉ cho đọc / tìm: thêm biến môi trường RESEARCHBOOK_MCP_READONLY=1 (mục \"env\").": {
+      en: "Read and search only: add the environment variable RESEARCHBOOK_MCP_READONLY=1 (in \"env\").",
+      fr: "Lecture et recherche seules : ajoutez la variable d'environnement RESEARCHBOOK_MCP_READONLY=1 (dans \"env\").",
+      zh: "仅允许读取和搜索：添加环境变量 RESEARCHBOOK_MCP_READONLY=1（写在 \"env\" 中）。",
+      es: "Solo lectura y búsqueda: añade la variable de entorno RESEARCHBOOK_MCP_READONLY=1 (en \"env\").",
+      de: "Nur lesen und suchen: Umgebungsvariable RESEARCHBOOK_MCP_READONLY=1 hinzufügen (unter \"env\").",
+    },
+    "{file} có chú thích hoặc lỗi cú pháp JSON nên không sửa tự động được. Thêm tay bằng: {cmd}": {
+      en: "{file} has comments or a JSON syntax error, so it can't be edited automatically. Add it by hand: {cmd}",
+      fr: "{file} contient des commentaires ou une erreur de syntaxe JSON : modification automatique impossible. Ajout manuel : {cmd}",
+      zh: "{file} 含有注释或 JSON 语法错误，无法自动修改。请手动添加：{cmd}",
+      es: "{file} tiene comentarios o un error de sintaxis JSON y no se puede editar automáticamente. Añádelo a mano: {cmd}",
+      de: "{file} enthält Kommentare oder einen JSON-Syntaxfehler und kann nicht automatisch geändert werden. Von Hand hinzufügen: {cmd}",
+    },
+    "{file} không phải đối tượng JSON. Thêm tay bằng: {cmd}": {
+      en: "{file} is not a JSON object. Add it by hand: {cmd}",
+      fr: "{file} n'est pas un objet JSON. Ajout manuel : {cmd}",
+      zh: "{file} 不是 JSON 对象。请手动添加：{cmd}",
+      es: "{file} no es un objeto JSON. Añádelo a mano: {cmd}",
+      de: "{file} ist kein JSON-Objekt. Von Hand hinzufügen: {cmd}",
+    },
+    "Cách dùng: {cmd}": {
+      en: "Usage: {cmd}",
+      fr: "Utilisation : {cmd}",
+      zh: "用法：{cmd}",
+      es: "Uso: {cmd}",
+      de: "Verwendung: {cmd}",
+    },
+    "Ứng dụng: {apps}": {
+      en: "Apps: {apps}",
+      fr: "Applications : {apps}",
+      zh: "应用：{apps}",
+      es: "Aplicaciones: {apps}",
+      de: "Apps: {apps}",
+    },
+    "Lệnh này tự thêm ResearchBook vào tệp cấu hình MCP của ứng dụng (giữ nguyên các máy chủ khác, có bản sao lưu .researchbook.bak).": {
+      en: "This command adds ResearchBook to the app's MCP config file (other servers are kept, a .researchbook.bak backup is made).",
+      fr: "Cette commande ajoute ResearchBook au fichier de configuration MCP de l'application (les autres serveurs sont conservés, une sauvegarde .researchbook.bak est créée).",
+      zh: "此命令会把 ResearchBook 添加到应用的 MCP 配置文件（保留其他服务器，并生成 .researchbook.bak 备份）。",
+      es: "Este comando añade ResearchBook al archivo de configuración MCP de la aplicación (conserva los demás servidores y crea una copia .researchbook.bak).",
+      de: "Dieser Befehl trägt ResearchBook in die MCP-Konfigurationsdatei der App ein (andere Server bleiben erhalten, eine Sicherung .researchbook.bak wird angelegt).",
+    },
+    "Đã thêm ResearchBook vào Claude Code. Mở phiên Claude Code mới để dùng.": {
+      en: "Added ResearchBook to Claude Code. Open a new Claude Code session to use it.",
+      fr: "ResearchBook a été ajouté à Claude Code. Ouvrez une nouvelle session Claude Code pour l'utiliser.",
+      zh: "已将 ResearchBook 添加到 Claude Code。打开新的 Claude Code 会话即可使用。",
+      es: "ResearchBook se añadió a Claude Code. Abre una sesión nueva de Claude Code para usarlo.",
+      de: "ResearchBook wurde zu Claude Code hinzugefügt. Öffne eine neue Claude-Code-Sitzung, um es zu nutzen.",
+    },
+    "Claude Code đã có máy chủ \"researchbook\". Muốn cài lại: chạy {cmd} rồi chạy lại lệnh này.": {
+      en: "Claude Code already has a \"researchbook\" server. To reinstall: run {cmd}, then run this command again.",
+      fr: "Claude Code a déjà un serveur \"researchbook\". Pour le réinstaller : lancez {cmd}, puis relancez cette commande.",
+      zh: "Claude Code 中已有 \"researchbook\" 服务器。如需重新安装：先运行 {cmd}，再重新运行此命令。",
+      es: "Claude Code ya tiene un servidor \"researchbook\". Para reinstalarlo: ejecuta {cmd} y repite este comando.",
+      de: "Claude Code hat bereits einen Server \"researchbook\". Zum Neuinstallieren: {cmd} ausführen, dann diesen Befehl wiederholen.",
+    },
+    "Không chạy được lệnh claude. Chạy tay trong Terminal:": {
+      en: "Couldn't run the claude command. Run this in the terminal:",
+      fr: "Impossible de lancer la commande claude. Lancez ceci dans le terminal :",
+      zh: "无法运行 claude 命令。请在终端中手动运行：",
+      es: "No se pudo ejecutar el comando claude. Ejecuta esto en la terminal:",
+      de: "Der Befehl claude konnte nicht ausgeführt werden. Führe dies im Terminal aus:",
+    },
+    "Đã thêm ResearchBook vào {file}": {
+      en: "Added ResearchBook to {file}",
+      fr: "ResearchBook a été ajouté à {file}",
+      zh: "已将 ResearchBook 添加到 {file}",
+      es: "ResearchBook se añadió a {file}",
+      de: "ResearchBook wurde hinzugefügt: {file}",
+    },
+    "Đã cập nhật ResearchBook trong {file}": {
+      en: "Updated ResearchBook in {file}",
+      fr: "ResearchBook a été mis à jour dans {file}",
+      zh: "已更新 {file} 中的 ResearchBook",
+      es: "ResearchBook se actualizó en {file}",
+      de: "ResearchBook wurde aktualisiert: {file}",
+    },
+    "ResearchBook đã có sẵn trong {file}": {
+      en: "ResearchBook is already in {file}",
+      fr: "ResearchBook figure déjà dans {file}",
+      zh: "{file} 中已有 ResearchBook",
+      es: "ResearchBook ya está en {file}",
+      de: "ResearchBook ist bereits eingetragen: {file}",
+    },
+    "Khởi động lại {app} để dùng.": {
+      en: "Restart {app} to use it.",
+      fr: "Redémarrez {app} pour l'utiliser.",
+      zh: "重启 {app} 即可使用。",
+      es: "Reinicia {app} para usarlo.",
+      de: "Starte {app} neu, um es zu nutzen.",
+    },
     "tạo tệp báo lỗi để gửi người hỗ trợ (không có tài liệu hay API key)": {
       en: "create a bug report to send to whoever helps you (no documents or API keys)",
       fr: "créer un rapport de bug à envoyer à la personne qui vous aide (sans documents ni clés API)",
@@ -2140,12 +2428,12 @@ function messages() {
       es: "ver / cambiar el idioma ({codes})",
       de: "Sprache anzeigen / ändern ({codes})",
     },
-    "Tuỳ chọn khi chạy:  --no-browser (không tự mở trình duyệt)   --port <số> (đổi cổng)": {
-      en: "Start options:  --no-browser (don't open the browser)   --port <number> (use another port)",
-      fr: "Options de lancement :  --no-browser (ne pas ouvrir le navigateur)   --port <numéro> (changer de port)",
-      zh: "启动选项：  --no-browser（不自动打开浏览器）   --port <端口号>（更换端口）",
-      es: "Opciones al iniciar:  --no-browser (no abrir el navegador)   --port <número> (cambiar de puerto)",
-      de: "Startoptionen:  --no-browser (Browser nicht öffnen)   --port <Nummer> (anderen Port verwenden)",
+    "Tuỳ chọn khi chạy:  --port <số> (đổi cổng)": {
+      en: "Start options:  --port <number> (use another port)",
+      fr: "Options de lancement :  --port <numéro> (changer de port)",
+      zh: "启动选项：  --port <端口号>（更换端口）",
+      es: "Opciones al iniciar:  --port <número> (cambiar de puerto)",
+      de: "Startoptionen:  --port <Nummer> (anderen Port verwenden)",
     },
     "Dữ liệu: {path}": { en: "Data: {path}", fr: "Données : {path}", zh: "数据：{path}", es: "Datos: {path}", de: "Daten: {path}" },
     'Không có ngôn ngữ "{code}". Chọn một trong: {codes}': {

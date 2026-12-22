@@ -75,7 +75,7 @@ npm i -g researchbook
 rsbook
 ```
 
-Unter Windows führst du diese Befehle in der **Eingabeaufforderung** (`cmd`) aus. Der erste Start dauert ein paar Sekunden bis ein paar Minuten, danach öffnet sich ResearchBook in deinem Browser unter `http://127.0.0.1:8000`. Lieber Container? Siehe [Docker](#-docker).
+Unter Windows führst du diese Befehle in der **Eingabeaufforderung** (`cmd`) aus. Der erste Start dauert ein paar Sekunden bis ein paar Minuten, danach erscheint ein Menü: Drücke **Enter** bei *ResearchBook im Browser öffnen* (`http://127.0.0.1:8000`). Lieber Container? Siehe [Docker](#-docker).
 
 **2. KI-Anbieter verbinden** - **Einstellungen** (Zahnrad-Symbol) → **KI & API** → Anbieter wählen → **Schlüssel holen** → einfügen → **Schlüssel speichern**. Google Gemini hat eine kostenlose Stufe und ist der einfachste Einstieg.
 
@@ -139,6 +139,8 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 ## 🤖 Mit KI-Assistenten nutzen (MCP)
 
 ResearchBook bringt einen lokalen **MCP**-Server (Model Context Protocol) mit. Claude Code, Claude Desktop, OpenAI Codex, Google Antigravity, Cursor, VS Code und Gemini CLI können deine Notebooks auflisten, Textstellen mit Seitenzahlen suchen, Quellen lesen, Dateien hinzufügen, Notizen speichern und Studio nutzen. Ist ResearchBook nicht geöffnet, startet es im Hintergrund.
+
+**Schritt für Schritt, mit Bildern** - **Einstellungen → MCP** in der App: KI-App wählen und jeden Befehl per Klick kopieren.
 
 **Schnellste Einrichtung** - lass `rsbook` sich selbst in die MCP-Konfiguration deiner App eintragen (andere Server bleiben erhalten, eine Sicherung `.researchbook.bak` wird angelegt), oder gib eine fertige Konfiguration zum Einfügen aus:
 
@@ -206,7 +208,7 @@ docker run -d --name researchbook --restart unless-stopped \
 
 | Befehl | Was er macht |
 |---|---|
-| `rsbook` | Startet ResearchBook und öffnet den Browser (Menü: Browser öffnen, Protokolle, Fehlerbericht, Sprache, Beenden) |
+| `rsbook` | Startet ResearchBook (Menü: im Browser öffnen, Protokolle, Fehlerbericht, Update, Sprache, Beenden) |
 | `rsbook stop` | Beendet ResearchBook |
 | `rsbook status` | Läuft es oder nicht, Version, Speicherbelegung, verfügbares Update |
 | `rsbook update` | Aktualisiert auf die neueste Version (oder klick in der App auf **Update installieren**) |

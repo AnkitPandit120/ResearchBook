@@ -75,7 +75,7 @@ npm i -g researchbook
 rsbook
 ```
 
-在 Windows 上，请在 **命令提示符**（`cmd`）中运行这些命令。首次运行需要几秒到几分钟，之后 ResearchBook 会在浏览器中打开 `http://127.0.0.1:8000`。更喜欢容器？请看 [Docker](#-docker)。
+在 Windows 上，请在 **命令提示符**（`cmd`）中运行这些命令。首次运行需要几秒到几分钟，之后会显示菜单：在 *在浏览器中打开 ResearchBook* 上按 **Enter**（`http://127.0.0.1:8000`）。更喜欢容器？请看 [Docker](#-docker)。
 
 **2. 连接 AI 提供商** - **设置**（齿轮图标）→ **AI 与 API 密钥** → 选择提供商 → **获取密钥** → 粘贴 → **保存密钥**。Google Gemini 有免费额度，最容易上手。
 
@@ -139,6 +139,8 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 ## 🤖 配合 AI 助手使用（MCP）
 
 ResearchBook 内置一个本地 **MCP**（Model Context Protocol）服务器。Claude Code、Claude Desktop、OpenAI Codex、Google Antigravity、Cursor、VS Code 和 Gemini CLI 可以列出你的笔记本、搜索带页码的段落、阅读资料、添加文件、保存笔记并运行 Studio。如果 ResearchBook 没有打开，它会在后台自动启动。
+
+**图文分步说明** - 应用内 **设置 → MCP**：选择你的 AI 应用，点击即可复制每条命令。
 
 **最快的配置方式** - 让 `rsbook` 自动把自己加入应用的 MCP 配置（保留其他服务器，并生成备份 `.researchbook.bak`），或打印一份可直接粘贴的配置：
 
@@ -206,7 +208,7 @@ docker run -d --name researchbook --restart unless-stopped \
 
 | 命令 | 作用 |
 |---|---|
-| `rsbook` | 启动 ResearchBook 并打开浏览器（菜单：打开浏览器、日志、错误报告、语言、退出） |
+| `rsbook` | 启动 ResearchBook（菜单：在浏览器中打开、日志、错误报告、更新、语言、退出） |
 | `rsbook stop` | 停止 ResearchBook |
 | `rsbook status` | 是否在运行、版本、磁盘占用、是否有可用更新 |
 | `rsbook update` | 更新到最新版本（或在应用中点击 **安装更新**） |

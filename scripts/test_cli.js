@@ -5,7 +5,8 @@ const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { spawnSync } = require("child_process");
+const http = require("http");
+const { spawn, spawnSync } = require("child_process");
 
 const CLI = path.join(__dirname, "..", "bin", "rsbook.js");
 
@@ -25,6 +26,72 @@ const check = (name, fn) => {
   console.log(`  ✓ ${name}`);
 };
 
+/** Máy chủ giả: /api/health (ResearchBook đang chạy) và /researchbook/latest (registry npm). */
+function fakeServer(latest) {
+  const srv = http.createServer((req, res) => {
+    const body = { "/api/health": { status: "ok" }, "/researchbook/latest": latest && { version: latest } }[req.url];
+    res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(body || {}));
+  });
+  return new Promise((resolve) => srv.listen(0, "127.0.0.1", () => resolve({ srv, url: `http://127.0.0.1:${srv.address().port}` })));
+}
+
+/**
+ * Chạy rsbook như trong cửa sổ lệnh thật (giả TTY), gõ phím `key` khi thấy `when`. Lệnh mở trình duyệt bị chặn lại và
+ * ghi vào tệp thay vì mở thật; trả về các địa chỉ đã định mở.
+ */
+function typed(home, args, when, key) {
+  const opened = path.join(tmp, `opened-${Math.random().toString(36).slice(2)}`);
+  const preload = path.join(tmp, "fake-tty.js");
+  fs.writeFileSync(preload, `
+    const cp = require("child_process"), fs = require("fs");
+    process.stdin.isTTY = process.stdout.isTTY = true;
+    process.stdin.setRawMode = () => process.stdin;
+    const real = cp.spawn;
+    cp.spawn = (cmd, args, opts) => {
+      const url = (args || []).find((a) => /^http/.test(a));
+      if (!url) return real(cmd, args, opts);
+      fs.appendFileSync(process.env.TEST_OPENED, url + "\\n");
+      return { on() {}, unref() {} };
+    };`);
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ["-r", preload, CLI, ...args], {
+      env: { ...process.env, RESEARCHBOOK_HOME: home, RSBOOK_LANG: "vi", TEST_OPENED: opened },
+    });
+    let out = "";
+    let sent = false;
+    const seen = (d) => {
+      out += d;
+      if (!sent && out.includes(when)) {
+        sent = true;
+        child.stdin.write(key);
+      }
+    };
+    child.stdout.on("data", seen);
+    child.stderr.on("data", seen);
+    const timer = setTimeout(() => child.kill(), 15000);
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      resolve({ code, out, opened: fs.existsSync(opened) ? fs.readFileSync(opened, "utf8").trim().split("\n") : [] });
+    });
+  });
+}
+
+/** Menu của rsbook với bản mới nhất trên npm là `latest` (null = không hỏi được); trả về nhãn các mục. */
+function menuItems(home, latest) {
+  const code = `
+    const { Menu } = require(${JSON.stringify(CLI)});
+    const m = new Menu(null);
+    m.latest = ${JSON.stringify(latest)};
+    console.log(JSON.stringify(m.items().map((i) => [i.label, i.hint || ""])));`;
+  const r = spawnSync(process.execPath, ["-e", code], {
+    env: { ...process.env, RESEARCHBOOK_HOME: home, RSBOOK_LANG: "vi" }, encoding: "utf8",
+  });
+  assert.strictEqual(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+}
+
+async function main() {
 try {
   const userHome = rsbook(os.homedir(), ["lang", "en"]);
   check("12 từ chối thư mục người dùng làm thư mục dữ liệu", () => {
@@ -66,8 +133,8 @@ try {
     assert.strictEqual(run.status, 0, run.stderr);
     return run.stdout;
   };
-  const EN = /start ResearchBook and open the browser/;
-  const VI = /chạy ResearchBook và mở trình duyệt/;
+  const EN = /start ResearchBook and show the menu/;
+  const VI = /chạy ResearchBook và hiện menu/;
   const none = path.join(tmp, "none");
   check("ngôn ngữ: C, POSIX và ngôn ngữ chưa hỗ trợ dùng tiếng Anh", () => {
     for (const LANG of ["C", "C.UTF-8", "POSIX", "en_US.UTF-8", "ja_JP.UTF-8"]) assert.match(helpIn(none, { LANG }), EN);
@@ -88,7 +155,50 @@ try {
     assert.strictEqual(fs.readFileSync(path.join(first, ".lang-web"), "utf8"), "en");
   });
 
+  const version = require("../package.json").version;
+  check("menu: có bản mới trên npm thì hiện mục cập nhật", () => {
+    const [, , , item] = menuItems(fresh, "999.1.2");
+    assert.deepStrictEqual(item, ["Cập nhật lên bản mới", `v${version.replace(/^(\d+\.\d+)\.0$/, "$1")} → v999.1.2`]);
+  });
+  check("menu: đang là bản mới nhất / mất mạng thì là mục kiểm tra", () => {
+    for (const latest of [version, "0.0.1", null, undefined]) {
+      const items = menuItems(fresh, latest === undefined ? null : latest);
+      assert.strictEqual(items[3][0], "Kiểm tra bản mới");
+      assert.strictEqual(items.length, 6);
+    }
+  });
+
+  const live = await fakeServer(null);
+  try {
+    fs.writeFileSync(path.join(fresh, "run.json"), JSON.stringify({ url: live.url }));
+    const hint = "Enter để mở trên trình duyệt";
+    const enter = await typed(fresh, [], hint, "\r");
+    const other = await typed(fresh, [], hint, "x");
+    const old = await typed(fresh, ["--no-browser", "--plain"], hint, "");
+    check("trình duyệt: đang chạy ở cửa sổ khác thì chỉ mở khi nhấn Enter", () => {
+      assert.strictEqual(enter.code, 0, enter.out);
+      assert.strictEqual(enter.opened.length, 1);
+      assert.ok(enter.opened[0].startsWith(live.url));
+      assert.strictEqual(other.code, 0, other.out);
+      assert.deepStrictEqual(other.opened, []);
+    });
+    check("trình duyệt: --no-browser của script cũ vẫn nhận, không hỏi gì khi --plain", () => {
+      assert.strictEqual(old.code, 0, old.out);
+      assert.deepStrictEqual(old.opened, []);
+      assert.ok(!old.out.includes(hint));
+    });
+  } finally {
+    live.srv.close();
+    fs.rmSync(path.join(fresh, "run.json"), { force: true });
+  }
+
   console.log(`\n${passed} kiểm tra đạt.`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

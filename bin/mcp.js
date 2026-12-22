@@ -1851,11 +1851,14 @@ async function handle(msg) {
   }
 }
 
-function run() {
+/** Không có hàm dịch (nạp thẳng tệp này): giữ câu tiếng Việt. rsbook truyền t() của nó, bản dịch ở cuối rsbook.js. */
+const plain = (vi, vars = {}) => vi.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+
+function run(t = plain) {
   if (process.stdin.isTTY) {
     process.stderr.write(
-      "rsbook mcp là máy chủ MCP: ứng dụng AI (Claude, Codex, Antigravity...) tự chạy lệnh này, không cần gõ tay.\n" +
-        "Lấy cấu hình dán sẵn cho ứng dụng của bạn:  rsbook mcp config\n",
+      `${t("Ứng dụng AI (Claude, Codex, Antigravity...) tự chạy lệnh này, bạn không cần gõ tay.")}\n` +
+        `${t("Nối ResearchBook vào ứng dụng của bạn: {cmd}", { cmd: `rsbook mcp install ${t("[ứng dụng]")}` })}\n`,
     );
     return Promise.resolve(0);
   }
@@ -1901,14 +1904,21 @@ function run() {
 
 const CLIENTS = ["claude-code", "claude-desktop", "codex", "antigravity", "cursor", "vscode", "gemini"];
 
-function printConfig(which) {
+/** Antigravity (app, CLI, IDE) đọc ~/.gemini/config; bản cũ đọc ~/.gemini/antigravity: chỉ dùng khi máy mới có tệp cũ. */
+function antigravityFile(home) {
+  const file = path.join(home, ".gemini", "config", "mcp_config.json");
+  const legacy = path.join(home, ".gemini", "antigravity", "mcp_config.json");
+  return !fs.existsSync(path.dirname(file)) && fs.existsSync(legacy) ? legacy : file;
+}
+
+function printConfig(which, t = plain) {
   const node = process.execPath;
   const script = path.join(__dirname, "rsbook.js");
   const args = [script, "mcp"];
   const serverJson = { command: node, args };
   const pick = which ? String(which).toLowerCase() : null;
   if (pick && !CLIENTS.includes(pick)) {
-    process.stderr.write(`Không biết ứng dụng "${which}". Chọn một trong: ${CLIENTS.join(", ")}\n`);
+    process.stderr.write(`${t('Không biết ứng dụng "{app}". Chọn một trong: {apps}', { app: which, apps: CLIENTS.join(", ") })}\n`);
     return 1;
   }
   const q = (s) => (/[\s"]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s);
@@ -1922,30 +1932,35 @@ function printConfig(which) {
       : path.join(home, ".config", "Claude", "claude_desktop_config.json");
   const mcpServers = JSON.stringify({ mcpServers: { researchbook: serverJson } }, null, 2);
   const sections = {
-    "claude-code": ["Claude Code - chạy lệnh này trong Terminal:", `claude mcp add researchbook --scope user -- ${q(node)} ${q(script)} mcp`],
-    "claude-desktop": [`Claude Desktop - thêm vào ${desktopFile} (Settings → Developer → Edit Config), rồi khởi động lại Claude:`, mcpServers],
+    "claude-code": [t("Claude Code - chạy lệnh này trong Terminal:"), `claude mcp add researchbook --scope user -- ${q(node)} ${q(script)} mcp`],
+    "claude-desktop": [
+      t("Claude Desktop - thêm vào {file} (Settings → Developer → Edit Config), rồi khởi động lại Claude:", { file: desktopFile }),
+      mcpServers,
+    ],
     codex: [
-      `OpenAI Codex (CLI, tiện ích IDE, app) - thêm vào ${path.join(home, ".codex", "config.toml")}:`,
+      t("OpenAI Codex (CLI, tiện ích IDE, app) - thêm vào {file}:", { file: path.join(home, ".codex", "config.toml") }),
       `[mcp_servers.researchbook]\ncommand = ${JSON.stringify(node)}\nargs = ${JSON.stringify(args)}\ntool_timeout_sec = 300`,
     ],
     antigravity: [
-      `Google Antigravity - khung Agent → "..." → MCP Servers → Manage MCP Servers → View raw config (${path.join(home, ".gemini", "antigravity", "mcp_config.json")}):`,
+      t('Google Antigravity - khung Agent → "..." → MCP Servers → Manage MCP Servers → View raw config ({file}):', {
+        file: antigravityFile(home),
+      }),
       mcpServers,
     ],
-    cursor: [`Cursor - thêm vào ${path.join(home, ".cursor", "mcp.json")}:`, mcpServers],
+    cursor: [t("{app} - thêm vào {file}:", { app: "Cursor", file: path.join(home, ".cursor", "mcp.json") }), mcpServers],
     vscode: [
-      "VS Code (Copilot) - lệnh \"MCP: Open User Configuration\" hoặc tệp .vscode/mcp.json:",
+      t('VS Code (Copilot) - lệnh "MCP: Open User Configuration" hoặc tệp .vscode/mcp.json:'),
       JSON.stringify({ servers: { researchbook: { type: "stdio", ...serverJson } } }, null, 2),
     ],
-    gemini: [`Gemini CLI - thêm vào ${path.join(home, ".gemini", "settings.json")}:`, mcpServers],
+    gemini: [t("{app} - thêm vào {file}:", { app: "Gemini CLI", file: path.join(home, ".gemini", "settings.json") }), mcpServers],
   };
   const out = [];
   for (const key of pick ? [pick] : CLIENTS) out.push(`● ${sections[key][0]}\n\n${sections[key][1]}\n`);
   if (!pick) {
     out.push(
-      "Tệp cấu hình đã có mục \"mcpServers\" thì chỉ thêm phần \"researchbook\" vào trong đó.",
-      "Đường dẫn trên là của máy này; đổi phiên bản Node.js (nvm...) thì chạy lại lệnh này.",
-      "Chỉ cho đọc / tìm: thêm biến môi trường RESEARCHBOOK_MCP_READONLY=1 (mục \"env\").",
+      t('Tệp cấu hình đã có mục "{key}" thì chỉ thêm phần "researchbook" vào trong đó.', { key: "mcpServers" }),
+      t("Đường dẫn trên là của máy này; đổi phiên bản Node.js (nvm...) thì chạy lại lệnh này."),
+      t('Chỉ cho đọc / tìm: thêm biến môi trường RESEARCHBOOK_MCP_READONLY=1 (mục "env").'),
     );
   }
   console.log(out.join("\n"));
@@ -1969,7 +1984,7 @@ function installTargets() {
   return {
     "claude-desktop": { file: path.join(desktopDir, "claude_desktop_config.json"), key: "mcpServers", restart: "Claude Desktop" },
     cursor: { file: path.join(home, ".cursor", "mcp.json"), key: "mcpServers", restart: "Cursor" },
-    antigravity: { file: path.join(home, ".gemini", "antigravity", "mcp_config.json"), key: "mcpServers", restart: "Antigravity" },
+    antigravity: { file: antigravityFile(home), key: "mcpServers", restart: "Antigravity" },
     gemini: { file: path.join(home, ".gemini", "settings.json"), key: "mcpServers", restart: "Gemini CLI" },
     vscode: { file: path.join(vscodeUserDir(home), "mcp.json"), key: "servers", stdio: true, restart: "VS Code" },
     codex: { file: path.join(home, ".codex", "config.toml"), toml: true, restart: "Codex" },
@@ -1984,7 +1999,7 @@ function writeAtomic(file, text, hadFile) {
   fs.renameSync(tmp, file);
 }
 
-function installJson(target, entry) {
+function installJson(target, entry, t) {
   const hadFile = fs.existsSync(target.file);
   let data = {};
   if (hadFile) {
@@ -1993,11 +2008,11 @@ function installJson(target, entry) {
       try {
         data = JSON.parse(raw);
       } catch {
-        throw new UserError(`${target.file} có chú thích hoặc lỗi cú pháp JSON nên không sửa tự động được. Thêm tay bằng: rsbook mcp config`);
+        throw new UserError(t("{file} có chú thích hoặc lỗi cú pháp JSON nên không sửa tự động được. Thêm tay bằng: {cmd}", { file: target.file, cmd: "rsbook mcp config" }));
       }
     }
     if (!data || typeof data !== "object" || Array.isArray(data)) {
-      throw new UserError(`${target.file} không phải đối tượng JSON. Thêm tay bằng: rsbook mcp config`);
+      throw new UserError(t("{file} không phải đối tượng JSON. Thêm tay bằng: {cmd}", { file: target.file, cmd: "rsbook mcp config" }));
     }
   }
   const servers = data[target.key] && typeof data[target.key] === "object" && !Array.isArray(data[target.key]) ? data[target.key] : {};
@@ -2047,22 +2062,23 @@ function installClaudeCode(entry) {
 
 const INSTALL_CLIENTS = ["claude-code", "claude-desktop", "codex", "antigravity", "cursor", "vscode", "gemini"];
 
-function installConfig(which) {
+function installConfig(which, t = plain) {
   const pick = which ? String(which).toLowerCase() : "";
   if (!INSTALL_CLIENTS.includes(pick)) {
     process.stderr.write(
-      `Cách dùng: rsbook mcp install <ứng dụng>\nỨng dụng: ${INSTALL_CLIENTS.join(", ")}\n` +
-        "Lệnh này tự thêm ResearchBook vào tệp cấu hình MCP của ứng dụng (giữ nguyên các máy chủ khác, có bản sao lưu .researchbook.bak).\n",
+      `${t("Cách dùng: {cmd}", { cmd: `rsbook mcp install ${t("[ứng dụng]")}` })}\n${t("Ứng dụng: {apps}", { apps: INSTALL_CLIENTS.join(", ") })}\n` +
+        `${t("Lệnh này tự thêm ResearchBook vào tệp cấu hình MCP của ứng dụng (giữ nguyên các máy chủ khác, có bản sao lưu .researchbook.bak).")}\n`,
     );
     return 1;
   }
   const entry = { command: process.execPath, args: [path.join(__dirname, "rsbook.js"), "mcp"] };
   if (pick === "claude-code") {
     const r = installClaudeCode(entry);
-    if (r.status === "added") console.log("Đã thêm ResearchBook vào Claude Code (phạm vi user). Mở phiên Claude Code mới để dùng.");
-    else if (r.status === "exists") console.log(`Claude Code đã có máy chủ "researchbook". Muốn cài lại: chạy ${r.manual} rồi chạy lại lệnh này.`);
+    if (r.status === "added") console.log(t("Đã thêm ResearchBook vào Claude Code. Mở phiên Claude Code mới để dùng."));
+    else if (r.status === "exists") console.log(t('Claude Code đã có máy chủ "researchbook". Muốn cài lại: chạy {cmd} rồi chạy lại lệnh này.', { cmd: r.manual }));
     else {
-      console.log(`Không chạy được lệnh claude${r.output ? ` (${r.output.split("\n")[0]})` : ""}. Chạy tay trong Terminal:\n\n${r.manual}`);
+      if (r.output) console.log(r.output.split("\n")[0]);
+      console.log(`${t("Không chạy được lệnh claude. Chạy tay trong Terminal:")}\n\n${r.manual}`);
       return 1;
     }
     return 0;
@@ -2070,14 +2086,18 @@ function installConfig(which) {
   const target = installTargets()[pick];
   let status;
   try {
-    status = target.toml ? installToml(target, entry) : installJson(target, entry);
+    status = target.toml ? installToml(target, entry) : installJson(target, entry, t);
   } catch (e) {
     process.stderr.write(`${e.message}\n`);
     return 1;
   }
-  const said = { added: "Đã thêm ResearchBook vào", updated: "Đã cập nhật ResearchBook trong", unchanged: "ResearchBook đã có sẵn trong" }[status];
-  console.log(`${said} ${target.file}.`);
-  if (status !== "unchanged") console.log(`Khởi động lại ${target.restart} để dùng.`);
+  const said = {
+    added: t("Đã thêm ResearchBook vào {file}", { file: target.file }),
+    updated: t("Đã cập nhật ResearchBook trong {file}", { file: target.file }),
+    unchanged: t("ResearchBook đã có sẵn trong {file}", { file: target.file }),
+  };
+  console.log(said[status]);
+  if (status !== "unchanged") console.log(t("Khởi động lại {app} để dùng.", { app: target.restart }));
   return 0;
 }
 

@@ -11,3 +11,12 @@ export const SIZE = {
   deck: [400, 250],
   cards: [400, 230],
 } as const satisfies Record<string, readonly [number, number]>;
+
+/** Khung của các ảnh minh hoạ ở Cài đặt → MCP (McpScenes.tsx). */
+export const MCP_SIZE = {
+  terminal: [400, 244],
+  run: [400, 244],
+  paste: [400, 244],
+  reopen: [400, 244],
+  ask: [400, 244],
+} as const satisfies Record<string, readonly [number, number]>;

@@ -51,7 +51,7 @@ export function SettingsIntro({
       <div className={side ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-8" : ""}>
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 font-serif text-[19px] font-medium tracking-tight text-fg">
-            <Icon className="size-5 text-accent-text" /> {title}
+            <Icon className="size-5 shrink-0 text-accent-text" /> {title}
           </h2>
           <div className="mt-1.5 text-sm leading-relaxed text-fg-2">{description}</div>
           {actions && <div className="mt-4 flex flex-wrap gap-2.5">{actions}</div>}

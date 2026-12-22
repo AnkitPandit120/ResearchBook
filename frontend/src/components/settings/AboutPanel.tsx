@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import {
   BookOpen,
   BookOpenCheck,
@@ -31,12 +31,13 @@ import {
   Smartphone,
   Sparkles,
   Wand2,
-  X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AppLogo } from "../common/AppLogo";
 import { useRemoteView } from "../remote/RemoteLoginGate";
 import { N, t, tr } from "../../i18n";
 import { SCENES, sceneRatio, type SceneId } from "./guide";
+import { GuideFigure, Lightbox, ZoomScene } from "./guide/Figure";
 
 /**
  * Tab "Giới thiệu" trong Cài đặt: ResearchBook là gì, hướng dẫn dùng sổ tay theo chương (mỗi bước có ảnh
@@ -419,7 +420,7 @@ export function AboutPanel() {
       <section className="rb-card overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="border-b border-line bg-linear-to-br from-accent-soft/70 via-surface to-surface px-5 py-6 sm:px-7 sm:py-8">
           <div className="flex items-center gap-3">
-            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" aria-hidden className="size-12 shrink-0" />
+            <AppLogo size={48} />
             <div>
               <h2 className="font-serif text-[24px] font-medium leading-tight tracking-tight text-fg">ResearchBook</h2>
               <p className="text-[13px] text-fg-3">{t("Sổ tay nghiên cứu chạy trên máy tính của bạn")}</p>
@@ -527,10 +528,13 @@ export function AboutPanel() {
                 </div>
                 {s.fig && (
                   <GuideFigure
-                    {...s.fig}
-                    paused={zoom !== null}
+                    alt={t(s.fig.alt)}
+                    caption={t(s.fig.caption)}
+                    narrow={s.fig.narrow}
                     onZoom={() => setZoom({ scene: s.fig!.scene, alt: t(s.fig!.alt) })}
-                  />
+                  >
+                    <Scene id={s.fig.scene} paused={zoom !== null} />
+                  </GuideFigure>
                 )}
               </li>
             ))}
@@ -691,105 +695,29 @@ export function AboutPanel() {
       {/* i18n-ignore: chữ ký tác giả (tên riêng, đã là tiếng Anh) */}
       <p className="pb-2 text-center text-[13px] text-fg-3">2026 Edition - Made in Phạm Quang Huy</p>
 
-      {zoom && <Lightbox zoom={zoom} onClose={() => setZoom(null)} />}
+      {zoom && (
+        <Lightbox label={zoom.alt} onClose={() => setZoom(null)}>
+          {zoom.scene ? (
+            <ZoomScene ratio={sceneRatio(zoom.scene)}>
+              <Scene id={zoom.scene} />
+            </ZoomScene>
+          ) : (
+            <img
+              src={zoom.src}
+              alt={zoom.alt}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
+            />
+          )}
+        </Lightbox>
+      )}
     </div>
   );
 }
 
 type Zoom = { alt: string } & ({ src: string; scene?: undefined } | { scene: SceneId; src?: undefined });
 
-/**
- * Ảnh minh hoạ động của một bước. Cả khung là nút "xem to" (nút phủ lên trên, không lồng trong nút) để người
- * dùng không tưởng nhầm các nút vẽ trong ảnh là nút thật.
- */
-function GuideFigure({
-  scene,
-  alt,
-  caption,
-  narrow,
-  paused,
-  onZoom,
-}: {
-  scene: SceneId;
-  alt: string;
-  caption: string;
-  narrow?: boolean;
-  paused: boolean;
-  onZoom: () => void;
-}) {
-  const C = SCENES[scene];
-  return (
-    <figure className={narrow ? "md:w-full md:max-w-[22rem] md:justify-self-center" : ""}>
-      <div className="group relative overflow-hidden rounded-xl border border-line shadow-[0_1px_3px_rgba(25,24,21,0.08)] transition hover:border-line-strong hover:shadow-[0_4px_14px_rgba(25,24,21,0.12)]">
-        <C paused={paused} />
-        <button
-          type="button"
-          onClick={onZoom}
-          aria-label={t("Xem to ảnh: {name}", { name: t(alt) })}
-          className="absolute inset-0 cursor-zoom-in rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-        >
-          <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-lg border border-line bg-raised/90 text-fg-2 opacity-0 shadow-sm transition group-hover:opacity-100 group-focus-within:opacity-100">
-            <Maximize2 className="size-3.5" aria-hidden />
-          </span>
-        </button>
-      </div>
-      <figcaption className="mt-1.5 text-center text-xs text-fg-3">{t(caption)}</figcaption>
-    </figure>
-  );
-}
-
-/** Xem to (ảnh hoặc ảnh minh hoạ động): bấm ra ngoài, nút X hoặc phím Esc để đóng. */
-function Lightbox({ zoom, onClose }: { zoom: Zoom; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onClose]);
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={zoom.alt}
-      onClick={onClose}
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-3 backdrop-blur-[2px] sm:p-8"
-    >
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label={t("Đóng")}
-        className="absolute right-3 top-3 inline-flex size-9 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
-      >
-        <X className="size-5" />
-      </button>
-      {zoom.scene ? (
-        <ZoomScene id={zoom.scene} />
-      ) : (
-        <img
-          src={zoom.src}
-          alt={zoom.alt}
-          onClick={(e) => e.stopPropagation()}
-          className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
-        />
-      )}
-    </div>
-  );
-}
-
-/** Ảnh minh hoạ động phóng to vừa màn hình (giữ tỉ lệ khung, vẽ lại nên vẫn sắc nét). */
-function ZoomScene({ id }: { id: SceneId }) {
+function Scene({ id, paused }: { id: SceneId; paused?: boolean }) {
   const C = SCENES[id];
-  return (
-    <div
-      onClick={(e) => e.stopPropagation()}
-      className="overflow-hidden rounded-xl border border-line shadow-2xl"
-      style={{ width: `min(100%, 60rem, calc((100dvh - 4rem) * ${sceneRatio(id)}))` }}
-    >
-      <C />
-    </div>
-  );
+  return <C paused={paused} />;
 }

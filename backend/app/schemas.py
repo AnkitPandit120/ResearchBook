@@ -156,6 +156,8 @@ class AddonStatus(BaseModel):
     disk_mb: int                    # ước tính dung lượng chiếm trên máy
     installed: bool
     size_mb: int | None = None      # đã cài: dung lượng thực đang chiếm
+    download_kb: int | None = None  # bộ rất nhẹ (bộ logo): hiện theo KB thay cho MB
+    disk_kb: int | None = None      # chưa cài: ước tính; đã cài: dung lượng thực
     pending_removal: bool = False   # đang được dùng: gỡ khi khởi động lại
     busy: str | None = None         # install | uninstall (đang chạy)
     step: str | None = None
@@ -163,7 +165,7 @@ class AddonStatus(BaseModel):
     error: str | None = None
     switch_from: str | None = None  # đang cài bộ thay thế này (cài bộ này = chuyển sang, bộ kia được gỡ)
     hint: str | None = None         # gợi ý theo tài liệu của người dùng (vd. có tài liệu tiếng Nhật)
-    kind: str = "embed"             # embed: bộ đọc hiểu | rerank: bộ xếp hạng lại
+    kind: str = "embed"             # embed: bộ đọc hiểu | rerank: bộ xếp hạng lại | look: giao diện (bộ logo)
     group: str | None = None        # các mục chung một thẻ, chọn một (E5 Small: Cơ bản / Nâng cao)
     group_title: str | None = None
     group_summary: str | None = None

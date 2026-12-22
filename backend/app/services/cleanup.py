@@ -56,7 +56,7 @@ def orphan_packages() -> list[str]:
 
     keep = set(KEEP) | addons._closure(addons._requirement_specs(BACKEND_DIR / "requirements.txt"))
     for a in addons.ADDONS:
-        if addons._packages_ready(a):
+        if a.requirements and addons._packages_ready(a):
             keep |= set(addons._requirement_names(BACKEND_DIR / a.requirements))
     orphans = sorted(addons._installed_names() - keep)
     # Thư viện đang được nạp trong máy chủ (Windows khoá tệp) thì để lần sau.
@@ -161,7 +161,7 @@ def run_after_update() -> None:
         if HOME_DIR is not None:  # thư mục mã nguồn: không sửa môi trường của người phát triển
             done: set[str] = set()   # các bộ đọc hiểu dùng chung thư viện: mỗi bộ thư viện cắt một lần
             for a in addons.ADDONS:
-                if a.requirements not in done and addons._packages_ready(a):
+                if a.requirements and a.requirements not in done and addons._packages_ready(a):
                     done.add(a.requirements)
                     freed += addons._prune(a)
         for d in _stale_dirs():

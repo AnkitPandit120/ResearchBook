@@ -1,0 +1,17 @@
+{
+  "name": "researchbook-festive-logos",
+  "version": "1.0.0",
+  "description": "Holiday versions of the ResearchBook logo. Bộ logo theo dịp lễ của ResearchBook.",
+  "license": "MIT",
+  "keywords": ["researchbook", "logo", "svg", "holidays"],
+  "homepage": "https://github.com/researchbook-team/ResearchBook/tree/main/packages/researchbook-festive-logos#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/researchbook-team/ResearchBook.git",
+    "directory": "packages/researchbook-festive-logos"
+  },
+  "bugs": {
+    "url": "https://github.com/researchbook-team/ResearchBook/issues"
+  },
+  "files": ["logos/", "manifest.json", "README.md"]
+}

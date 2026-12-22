@@ -14,6 +14,7 @@ import {
   ListOrdered,
   Loader2,
   PackagePlus,
+  PartyPopper,
   Terminal,
   Trash2,
 } from "lucide-react";
@@ -21,10 +22,13 @@ import { api } from "../../api/client";
 import type { AddonStatus } from "../../api/types";
 import { t } from "../../i18n";
 import { UNTITLED_NOTEBOOK, nbTitle } from "../../lib/notebookTitle";
+import { AppLogo } from "../common/AppLogo";
 import { useSystemStatus } from "../common/SystemControls";
 import { ErrorState, Spinner } from "../common/Status";
 import { Button, askConfirm, toast } from "../common/ui";
+import { REMOTE_SESSION_KEY } from "../remote/session";
 import { refreshEmbedding } from "./EmbeddingPanel";
+import { FestiveLogoOptions } from "./FestiveLogoOptions";
 
 export const ADDONS_KEY = ["addons"] as const;
 
@@ -48,13 +52,18 @@ export function useAddons() {
     }
     wasBusy.current = busy;
   }, [busy, qc]);
+  // Bộ logo cài xong trong chưa tới một giây, có khi không kịp thấy trạng thái "đang cài": theo dõi thẳng đã cài hay chưa.
+  const logos = list.data?.find((a) => a.kind === "look")?.installed;
+  useEffect(() => {
+    if (logos !== undefined) void qc.invalidateQueries({ queryKey: REMOTE_SESSION_KEY });
+  }, [logos, qc]);
   return list;
 }
 
 /**
  * Tab "Bộ cài": các phần nặng, tuỳ chọn, KHÔNG BAO GIỜ tự tải. Ba bộ đọc hiểu chạy trên máy khác nhau (E5 Small - một
- * thẻ, chọn một trong hai bản; BGE-M3; Granite) và bộ xếp hạng lại chạy trên máy. Bản cài lõi nhẹ; ai cần thì tải về,
- * không dùng nữa thì gỡ để lấy lại chỗ trống.
+ * thẻ, chọn một trong hai bản; BGE-M3; Granite), bộ xếp hạng lại chạy trên máy và bộ logo theo dịp lễ. Bản cài lõi nhẹ;
+ * ai cần thì tải về, không dùng nữa thì gỡ để lấy lại chỗ trống.
  */
 export function AddonsPanel() {
   const system = useSystemStatus();
@@ -65,6 +74,7 @@ export function AddonsPanel() {
 
   const engines = list.data.filter((a) => (a.kind ?? "embed") === "embed");
   const rerankers = list.data.filter((a) => a.kind === "rerank");
+  const looks = list.data.filter((a) => a.kind === "look");
 
   return (
     <div className="space-y-6">
@@ -100,6 +110,17 @@ export function AddonsPanel() {
           </div>
           <div className="space-y-3">
             <AddonList addons={rerankers} />
+          </div>
+        </section>
+      )}
+
+      {looks.length > 0 && (
+        <section>
+          <div className="mb-2.5 px-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">{t("Giao diện")}</h3>
+          </div>
+          <div className="space-y-3">
+            <AddonList addons={looks} />
           </div>
         </section>
       )}
@@ -141,7 +162,11 @@ export function AddonList({ addons }: { addons: AddonStatus[] }) {
 }
 
 function AddonIcon({ id }: { id: string }) {
-  const Icon = id.includes("reranker") ? ListOrdered : id.includes("bge-m3") ? Gem : id.includes("granite") ? Feather : BrainCircuit;
+  const Icon = id.includes("reranker") ? ListOrdered
+    : id.includes("bge-m3") ? Gem
+    : id.includes("granite") ? Feather
+    : id === "festive-logos" ? PartyPopper
+    : BrainCircuit;
   return (
     <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
       <Icon className="size-[18px]" />
@@ -149,12 +174,13 @@ function AddonIcon({ id }: { id: string }) {
   );
 }
 
-/** Một bộ riêng (BGE-M3, Granite, bộ xếp hạng lại). */
+/** Một bộ riêng (BGE-M3, Granite, bộ xếp hạng lại, bộ logo theo dịp lễ). */
 export function AddonCard({ addon: a }: { addon: AddonStatus }) {
+  const festive = a.kind === "look" && a.installed && a.busy === null;
   return (
     <div className="rb-card rounded-2xl border border-line bg-surface p-4 sm:p-5">
-      <div className="flex items-start gap-3.5">
-        <AddonIcon id={a.id} />
+      <div className="flex items-start gap-3.5 max-sm:flex-wrap">
+        {festive ? <AppLogo size={36} /> : <AddonIcon id={a.id} />}
         <div className="min-w-0 flex-1">
           <h3 className="text-[14.5px] font-medium text-fg">{a.title}</h3>
           <p className="mt-0.5 text-[13px] leading-relaxed text-fg-2">{a.summary}</p>
@@ -163,6 +189,7 @@ export function AddonCard({ addon: a }: { addon: AddonStatus }) {
         </div>
         <AddonActions a={a} />
       </div>
+      {festive && <FestiveLogoOptions />}
       <AddonNotes a={a} />
     </div>
   );
@@ -187,7 +214,7 @@ function AddonGroupCard({ options }: { options: AddonStatus[] }) {
             key={o.id}
             className={`px-3.5 py-3 ${i > 0 ? "border-t border-line" : ""} ${o.installed ? "bg-accent-soft/40" : ""}`}
           >
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3 max-sm:flex-wrap">
               <div className="min-w-0 flex-1">
                 <h4 className="text-[13.5px] font-medium text-fg">{o.option ?? o.title}</h4>
                 <p className="mt-0.5 text-[12.5px] leading-relaxed text-fg-2">{o.summary}</p>
@@ -203,14 +230,19 @@ function AddonGroupCard({ options }: { options: AddonStatus[] }) {
   );
 }
 
+function sizeText(a: AddonStatus): string {
+  if (a.disk_kb != null) {
+    return a.installed
+      ? t("Đang chiếm {size} KB trên máy", { size: a.disk_kb })
+      : t("Tải về khoảng {download} KB · chiếm khoảng {disk} KB trên máy", { download: a.download_kb ?? 0, disk: a.disk_kb });
+  }
+  return a.installed
+    ? t("Đang chiếm {size} MB trên máy", { size: a.size_mb ?? a.disk_mb })
+    : t("Tải về khoảng {download} MB · chiếm khoảng {disk} MB trên máy", { download: a.download_mb, disk: a.disk_mb });
+}
+
 function SizeLine({ a }: { a: AddonStatus }) {
-  return (
-    <p className="mt-1.5 text-[12px] text-fg-3">
-      {a.installed
-        ? t("Đang chiếm {size} MB trên máy", { size: a.size_mb ?? a.disk_mb })
-        : t("Tải về khoảng {download} MB · chiếm khoảng {disk} MB trên máy", { download: a.download_mb, disk: a.disk_mb })}
-    </p>
-  );
+  return <p className="mt-1.5 text-[12px] text-fg-3">{sizeText(a)}</p>;
 }
 
 /** Bộ xếp hạng lại đã cài mà chưa bật: lối tắt sang Cài đặt → Đọc hiểu nguồn. */
@@ -263,7 +295,9 @@ function AddonActions({ a }: { a: AddonStatus }) {
     const size = a.size_mb ?? a.disk_mb;
     const users = a.used_by ?? [];
     // Bộ đang được dùng: nói rõ ai đang dùng và chuyện gì xảy ra sau khi gỡ (không mất dữ liệu).
-    const message = a.rerank_on
+    const message = a.kind === "look"
+      ? t("Logo trở lại hình mặc định. Cài lại lúc nào cũng được.")
+      : a.rerank_on
       ? t(
           "Lấy lại khoảng {size} MB. Xếp hạng lại đang dùng bộ này: gỡ xong, kết quả tìm giữ thứ tự cũ cho tới khi bạn cài lại hoặc chọn bộ khác ở Đọc hiểu nguồn.",
           { size },
@@ -291,8 +325,8 @@ function AddonActions({ a }: { a: AddonStatus }) {
   };
 
   return (
-    // Nhãn trạng thái và nút cùng một hàng, canh giữa theo chiều dọc (màn hẹp mới xuống dòng).
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+    // Nhãn trạng thái và nút cùng một hàng, canh giữa theo chiều dọc. Điện thoại: cả hàng nằm dưới phần chữ.
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 max-sm:w-full">
       {a.busy !== null ? (
         <span className="inline-flex h-8 items-center gap-1.5 text-[13px] font-medium text-fg-2">
           <Loader2 className="size-4 animate-spin text-accent-text" aria-hidden />

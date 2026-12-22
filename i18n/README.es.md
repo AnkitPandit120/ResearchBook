@@ -75,7 +75,7 @@ npm i -g researchbook
 rsbook
 ```
 
-En Windows, ejecuta estos comandos en el **Símbolo del sistema** (`cmd`). El primer arranque tarda entre unos segundos y unos minutos; después ResearchBook se abre en tu navegador en `http://127.0.0.1:8000`. ¿Prefieres contenedores? Consulta [Docker](#-docker).
+En Windows, ejecuta estos comandos en el **Símbolo del sistema** (`cmd`). El primer arranque tarda entre unos segundos y unos minutos; después aparece un menú: pulsa **Intro** en *Abrir ResearchBook en el navegador* (`http://127.0.0.1:8000`). ¿Prefieres contenedores? Consulta [Docker](#-docker).
 
 **2. Conecta un proveedor de IA** - **Ajustes** (icono del engranaje) → **IA y claves API** → elige un proveedor → **Obtener clave** → pégala → **Guardar clave**. Google Gemini tiene un nivel gratuito y es la forma más fácil de empezar.
 
@@ -139,6 +139,8 @@ Google Gemini · OpenAI · Anthropic (Claude) · DeepSeek · xAI (Grok) · Mistr
 ## 🤖 Uso con asistentes de IA (MCP)
 
 ResearchBook incluye un servidor **MCP** (Model Context Protocol) local. Claude Code, Claude Desktop, OpenAI Codex, Google Antigravity, Cursor, VS Code y Gemini CLI pueden listar tus cuadernos, buscar pasajes con número de página, leer fuentes, añadir archivos, guardar notas y usar Studio. Si ResearchBook no está abierto, se inicia en segundo plano.
+
+**Paso a paso, con imágenes** - **Ajustes → MCP** en la aplicación: elige tu aplicación de IA y copia cada comando con un clic.
 
 **Configuración más rápida** - deja que `rsbook` se añada a la configuración MCP de tu app (se conservan los demás servidores y se crea una copia `.researchbook.bak`), o muestra una configuración lista para pegar:
 
@@ -206,7 +208,7 @@ Abre `http://127.0.0.1:8000`. Todo (cuadernos, notas, claves API, copias de segu
 
 | Comando | Qué hace |
 |---|---|
-| `rsbook` | Inicia ResearchBook y abre el navegador (menú: abrir navegador, registros, informe de errores, idioma, salir) |
+| `rsbook` | Inicia ResearchBook (menú: abrir en el navegador, registros, informe de errores, actualizar, idioma, salir) |
 | `rsbook stop` | Detiene ResearchBook |
 | `rsbook status` | Si está en marcha o no, versión, uso de disco, actualización disponible |
 | `rsbook update` | Actualiza a la última versión (o pulsa **Instalar actualización** en la aplicación) |

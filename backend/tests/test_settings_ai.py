@@ -288,7 +288,7 @@ def test_bundled_catalog_is_current():
     first = {p: v[0].model for p, v in by.items()}
     assert first["gemini"] == "gemini-helium" and first["openai"] == "gpt-6.3-astra"
     assert first["xai"] == "grok-4.7" and first["openrouter"].count("/") == 1
-    assert first["anthropic"] == "claude-fable-5-2"
+    assert first["anthropic"] == "claude-opus-5-6"
 
 
 # ------------------------------------------------------------------ provider xAI & OpenRouter

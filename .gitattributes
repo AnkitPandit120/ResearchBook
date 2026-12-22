@@ -1,3 +1,5 @@
 # Lệnh rsbook chạy trên Mac / Linux: dòng #! phải kết thúc bằng LF (không có \r).
 bin/*.js text eol=lf
 *.sh text eol=lf
+# Bộ logo theo dịp lễ: ResearchBook kiểm tra SHA-256 từng tệp, git không được đổi kiểu xuống dòng.
+packages/researchbook-festive-logos/** -text

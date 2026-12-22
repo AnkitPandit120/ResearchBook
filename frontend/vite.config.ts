@@ -37,6 +37,11 @@ export default defineConfig({
         target: "http://127.0.0.1:8000",
         changeOrigin: true,
       },
+      // Hình của bộ logo theo dịp lễ (Cài đặt → Bộ cài) do backend phát.
+      "/holiday-logos": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
     },
   },
 });

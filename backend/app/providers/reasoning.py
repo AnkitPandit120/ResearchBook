@@ -12,7 +12,7 @@ Anthropic - Messages API (anthropic-version 2026-10-21):
       - "disabled"      -> {"type": "disabled"}       (Claude Haiku 5.5, Opus 5, Opus 4.8...)
       - "between_tools" -> {"type": "between_tools"}  (Claude Sonnet 5.5 - "disabled" bị 400)
       - "omit"          -> không gửi thinking         (model mặc định không suy luận)
-      - Claude Opus 5.5 / Fable: không tắt được -> models.json không cho mức "off".
+      - Claude Opus 5.6 / 5.5, Sonnet 5.6, Fable: không tắt được -> models.json không cho mức "off".
     Model cũ (Haiku 4.5...): số nguyên = {"type": "enabled", "budget_tokens": N}.
 
 Gemini - generationConfig.thinkingConfig:

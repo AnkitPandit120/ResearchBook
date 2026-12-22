@@ -77,12 +77,12 @@ def test_login_flow_and_cookie_flags(phone_setup):
     before, state, wrong, no_origin, ok, after, state2 = run(s)
     assert before.status_code == 401 and before.json()["code"] == "remote_login"
     assert before.headers["cache-control"] == "no-store"
-    assert state == {"remote": True, "authenticated": False}
+    assert state == {"remote": True, "authenticated": False, "festive_logos": False}
     assert wrong.status_code == 401 and no_origin.status_code == 403
     assert ok.status_code == 200
     cookie = ok.headers["set-cookie"].lower()
     assert f"{remote.COOKIE}=" in cookie and "httponly" in cookie and "secure" in cookie and "samesite=strict" in cookie
-    assert after.status_code == 200 and state2 == {"remote": True, "authenticated": True}
+    assert after.status_code == 200 and state2 == {"remote": True, "authenticated": True, "festive_logos": False}
     conn = connect()
     stored = conn.execute("SELECT token_hash, user_agent, ip FROM remote_sessions").fetchall()
     conn.close()
@@ -261,7 +261,7 @@ def test_enable_opens_real_https_port(client, tmp_path, monkeypatch):
 
 
 def test_local_session_endpoint(client):
-    assert client.get("/api/remote/session").json() == {"remote": False, "authenticated": True}
+    assert client.get("/api/remote/session").json() == {"remote": False, "authenticated": True, "festive_logos": False}
     assert client.post("/api/remote/login", json={"password": "x"}).status_code == 400
 
 
@@ -277,7 +277,7 @@ def test_logout_on_phone_ends_session_immediately(phone_setup, client):
     listed, out, after, state = run(s)
     assert listed == 1 and out.status_code == 200
     assert "max-age=0" in out.headers["set-cookie"].lower() or "expires=" in out.headers["set-cookie"].lower()
-    assert after == 401 and state == {"remote": True, "authenticated": False}
+    assert after == 401 and state == {"remote": True, "authenticated": False, "festive_logos": False}
     assert client.get("/api/remote").json()["sessions"] == []          # máy tính thấy ngay: không còn thiết bị
 
 

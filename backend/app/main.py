@@ -33,7 +33,7 @@ from .routers import templates as templates_router
 from .i18n import LangMiddleware, tr
 from .schemas import Health
 from .security import LocalOnlyMiddleware
-from .services import ingestion, report, system
+from .services import festive_logos, ingestion, report, system
 from .services.notebook_lock import NotebookLockMiddleware
 
 
@@ -169,6 +169,15 @@ app.include_router(folders_router.router, prefix="/api")
 app.include_router(storage_router.router, prefix="/api")
 app.include_router(templates_router.router, prefix="/api")
 
+
+@app.get("/holiday-logos/{name}", include_in_schema=False)
+def holiday_logo(name: str):
+    """Hình của bộ logo theo dịp lễ (Cài đặt → Bộ cài). Ngoài /api như mọi tệp giao diện: màn hình đăng nhập trên điện
+    thoại cũng tải được. Chưa cài: 404, giao diện dùng logo mặc định."""
+    file = festive_logos.path(name)
+    if file is None:
+        return UTF8JSONResponse(status_code=404, content={"detail": tr("Không tìm thấy")})
+    return FileResponse(file, media_type="image/svg+xml", headers={"Cache-Control": "no-cache"})
 
 # ----- Phục vụ frontend đã build (frontend/dist) -----
 # Một số bản Python (và máy Windows thiếu khai báo trong registry) không biết các đuôi này, sẽ gửi

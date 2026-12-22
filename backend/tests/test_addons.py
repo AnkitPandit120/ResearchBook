@@ -17,6 +17,7 @@ from app.db import connect
 from app.services import addons
 
 VIEN, MULTI = "local-embed", "local-embed-multi"
+LOGOS = "festive-logos"   # bộ logo theo dịp lễ: test_festive_logos.py
 BGE, GRANITE, RERANK = "onnx-bge-m3", "onnx-granite-97m-r2", "onnx-bge-reranker-v2-m3"
 
 
@@ -78,12 +79,12 @@ def _status(client):
 
 def test_three_engines_and_reranker_with_sizes(client, fake):
     st = _status(client)
-    assert list(st) == [VIEN, MULTI, BGE, GRANITE, RERANK]
+    assert list(st) == [VIEN, MULTI, BGE, GRANITE, RERANK, LOGOS]
     # E5 Small: một thẻ, hai bản chọn một.
     assert st[VIEN]["group"] == st[MULTI]["group"] == "e5" and st[VIEN]["group_title"] == "E5 Small"
     assert (st[VIEN]["option"], st[MULTI]["option"]) == ("Cơ bản", "Nâng cao") and st[VIEN]["group_summary"]
     assert all(st[a]["group"] is None for a in (BGE, GRANITE, RERANK))
-    assert [st[a]["kind"] for a in st] == ["embed"] * 4 + ["rerank"]
+    assert [st[a]["kind"] for a in st] == ["embed"] * 4 + ["rerank", "look"]
     assert st[BGE]["title"] == "BGE-M3 · Tốt nhất" and "100 ngôn ngữ" in st[BGE]["summary"]
     assert st[VIEN]["download_mb"] < st[MULTI]["download_mb"] and st[VIEN]["disk_mb"] < st[MULTI]["disk_mb"]
     assert st[GRANITE]["download_mb"] < st[VIEN]["download_mb"] * 3 < st[BGE]["download_mb"]

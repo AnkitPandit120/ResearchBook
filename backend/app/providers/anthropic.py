@@ -23,7 +23,7 @@ from .sse import SSEEvent
 
 API_VERSION = "2026-10-21"
 # Tự chuyển sang model dự phòng khi bị bộ lọc an toàn từ chối (bật bằng
-# "fallbacks" trong models.json cho model hỗ trợ, vd. Claude Opus 5.5 / Sonnet 5.5).
+# "fallbacks" trong models.json cho model hỗ trợ, vd. Claude Opus 5.6 / Sonnet 5.6).
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 _ERROR_TYPES = {

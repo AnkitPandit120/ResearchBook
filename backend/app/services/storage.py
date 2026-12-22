@@ -277,6 +277,8 @@ def _models() -> dict:
     items: list[dict] = []
     seen: set[str] = set()   # các bộ dùng chung một tệp requirements: đo thư viện một lần
     for a in addons.ADDONS:
+        if not a.requirements:   # bộ logo: vài trăm KB, nằm trong thư mục dữ liệu (tính vào "Khác")
+            continue
         try:
             if a.requirements not in seen and addons._packages_ready(a):
                 seen.add(a.requirements)
