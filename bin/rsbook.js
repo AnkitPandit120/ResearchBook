@@ -10,7 +10,7 @@
  *   rsbook report          tạo tệp báo lỗi (phiên bản, nhật ký - đã xoá key) để gửi người hỗ trợ
  *   rsbook lang [mã]       xem / đổi ngôn ngữ của rsbook (vi, en, fr, zh, es, de; cũng đổi được ở menu "Ngôn ngữ · Language")
  *
- * Ngôn ngữ: mặc định tiếng Việt; lựa chọn lưu ở ~/.researchbook/.lang (biến RSBOOK_LANG ghi đè, cho script / kiểm
+ * Ngôn ngữ: theo ngôn ngữ của máy, không hỗ trợ thì tiếng Anh; lựa chọn lưu ở ~/.researchbook/.lang (biến RSBOOK_LANG ghi đè, cho script / kiểm
  * tra). Chữ hiển thị viết bằng t("câu tiếng Việt") như giao diện web (docs/i18n.md); bản dịch ở cuối tệp (messages()).
  *
  * Mọi thứ của người dùng nằm trong ~/.researchbook (đổi bằng biến RESEARCHBOOK_HOME): Python riêng (tải ở lần chạy
@@ -53,7 +53,7 @@ const UPDATE_SPEC = process.env.RESEARCHBOOK_UPDATE_SPEC || `${PKG.name}@latest`
 
 // ------------------------------------------------------------------ ngôn ngữ
 
-// Tên ngôn ngữ luôn viết bằng chính ngôn ngữ đó (giống frontend/src/i18n). Mặc định tiếng Việt.
+// Tên ngôn ngữ luôn viết bằng chính ngôn ngữ đó (giống frontend/src/i18n).
 const LANGS = [
   { code: "vi", name: "Tiếng Việt", locale: "vi-VN" },
   { code: "en", name: "English", locale: "en-GB" },
@@ -62,7 +62,8 @@ const LANGS = [
   { code: "es", name: "Español", locale: "es-ES" },
   { code: "de", name: "Deutsch", locale: "de-DE" },
 ];
-const DEFAULT_LANG = "vi";
+const SOURCE_LANG = "vi";
+const DEFAULT_LANG = "en";
 const LANG_FILE = path.join(HOME, ".lang"); // ngôn ngữ đã chọn (menu "Ngôn ngữ · Language" hoặc rsbook lang)
 // Vừa đổi ngôn ngữ ở rsbook: lần mở trình duyệt kế tiếp thêm ?lang=<mã> MỘT lần để trang web đổi theo (web tự nhớ),
 // sau đó mở địa chỉ thường để không ghi đè ngôn ngữ người dùng tự chọn trên web.
@@ -74,13 +75,50 @@ function normLang(value) {
   return LANGS.some((l) => l.code === code) ? code : null;
 }
 
+function firstLang(values) {
+  return values.map(normLang).find(Boolean) || DEFAULT_LANG;
+}
+
+function envLang(env) {
+  const value = env.LC_ALL || env.LC_MESSAGES || env.LANG;
+  if (!value) return null;
+  if (/^(c|posix)([.@]|$)/i.test(value.trim())) return DEFAULT_LANG;
+  return firstLang([...(env.LANGUAGE || "").split(":"), value]);
+}
+
+function windowsLanguages() {
+  const desktop = "HKCU\\Control Panel\\Desktop";
+  const sources = [
+    [desktop, "PreferredUILanguages"],
+    [`${desktop}\\MuiCached`, "MachinePreferredUILanguages"],
+  ];
+  const reg = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "reg.exe");
+  for (const [key, name] of sources) {
+    const r = spawnSync(reg, ["query", key, "/v", name], { encoding: "utf8", windowsHide: true, timeout: 3000 });
+    const found = /REG_(?:MULTI_)?SZ\s+(\S+)/.exec(r.stdout || "");
+    if (r.status === 0 && found) return found[1].split("\\0").filter(Boolean);
+  }
+  return [];
+}
+
+function systemLang() {
+  const fromEnv = envLang(process.env);
+  if (fromEnv) return fromEnv;
+  const languages = IS_WIN ? windowsLanguages() : [];
+  return firstLang(languages.length ? languages : [Intl.DateTimeFormat().resolvedOptions().locale]);
+}
+
+function storedLang() {
+  try {
+    return normLang(fs.readFileSync(LANG_FILE, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 /** Ngôn ngữ đã lưu (bỏ qua biến RSBOOK_LANG). */
 function savedLang() {
-  try {
-    return normLang(fs.readFileSync(LANG_FILE, "utf8")) || DEFAULT_LANG;
-  } catch {
-    return DEFAULT_LANG;
-  }
+  return storedLang() || systemLang();
 }
 
 let LANG = normLang(process.env.RSBOOK_LANG) || savedLang();
@@ -97,7 +135,7 @@ let catalog = null;
  */
 function t(vi, vars) {
   if (!catalog) catalog = messages();
-  const entry = LANG === DEFAULT_LANG ? null : catalog[vi];
+  const entry = LANG === SOURCE_LANG ? null : catalog[vi];
   let s = (entry && entry[LANG]) || vi.split("||")[0];
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
   return s;
@@ -105,7 +143,7 @@ function t(vi, vars) {
 
 /** Đổi ngôn ngữ ngay (cả phiên này) và nhớ cho lần sau; trang web đổi theo ở lần mở tới. */
 function setLang(code) {
-  const before = savedLang();
+  const before = storedLang();
   LANG = code;
   try {
     fs.writeFileSync(LANG_FILE, code);

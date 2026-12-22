@@ -56,6 +56,38 @@ try {
   const again = rsbook(fresh, ["lang", "vi"]);
   check("12 dùng lại thư mục đã đánh dấu", () => assert.strictEqual(again.code, 0, again.out));
 
+  const helpIn = (home, env) => {
+    const clean = { ...process.env };
+    for (const k of ["RSBOOK_LANG", "LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]) delete clean[k];
+    const run = spawnSync(process.execPath, [CLI, "--help"], {
+      env: { ...clean, RESEARCHBOOK_HOME: home, ...env },
+      encoding: "utf8",
+    });
+    assert.strictEqual(run.status, 0, run.stderr);
+    return run.stdout;
+  };
+  const EN = /start ResearchBook and open the browser/;
+  const VI = /chạy ResearchBook và mở trình duyệt/;
+  const none = path.join(tmp, "none");
+  check("ngôn ngữ: C, POSIX và ngôn ngữ chưa hỗ trợ dùng tiếng Anh", () => {
+    for (const LANG of ["C", "C.UTF-8", "POSIX", "en_US.UTF-8", "ja_JP.UTF-8"]) assert.match(helpIn(none, { LANG }), EN);
+  });
+  check("ngôn ngữ: theo ngôn ngữ của máy", () => {
+    assert.match(helpIn(none, { LANG: "vi_VN.UTF-8" }), VI);
+    assert.match(helpIn(none, { LANG: "en_US.UTF-8", LC_ALL: "vi_VN.UTF-8" }), VI);
+    assert.match(helpIn(none, { LANG: "ja_JP.UTF-8", LANGUAGE: "ja:vi" }), VI);
+    assert.ok(!fs.existsSync(none));
+  });
+  check("ngôn ngữ: lựa chọn đã lưu và RSBOOK_LANG được ưu tiên", () => {
+    assert.match(helpIn(fresh, { LANG: "en_US.UTF-8" }), VI);
+    assert.match(helpIn(fresh, { LANG: "vi_VN.UTF-8", RSBOOK_LANG: "en" }), EN);
+  });
+  check("ngôn ngữ: chọn lần đầu luôn báo cho trang web", () => {
+    const first = path.join(tmp, "first");
+    assert.strictEqual(rsbook(first, ["lang", "en"]).code, 0);
+    assert.strictEqual(fs.readFileSync(path.join(first, ".lang-web"), "utf8"), "en");
+  });
+
   console.log(`\n${passed} kiểm tra đạt.`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

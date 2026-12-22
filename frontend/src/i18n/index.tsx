@@ -1,5 +1,6 @@
 /**
- * Đa ngôn ngữ cho giao diện (Tiếng Việt mặc định + English, Français, 中文, Español, Deutsch).
+ * Đa ngôn ngữ cho giao diện (Tiếng Việt là ngôn ngữ gốc + English, Français, 中文, Español, Deutsch).
+ * Chưa chọn thì theo ngôn ngữ của trình duyệt, không hỗ trợ thì tiếng Anh.
  *
  * Cách dùng (kiểu gettext: CÂU TIẾNG VIỆT chính là khoá, thiếu bản dịch thì hiện tiếng Việt):
  *   t("Tạo notebook")                          -> chuỗi đã dịch
@@ -13,6 +14,7 @@
  *   py -X utf8 scripts/i18n_check.py
  */
 import { Fragment, createElement, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { matchLang } from "./detect";
 
 export type Lang = "vi" | "en" | "fr" | "zh" | "es" | "de";
 
@@ -34,7 +36,8 @@ export const LANGS: LangInfo[] = [
   { code: "de", name: "Deutsch", locale: "de-DE" },
 ];
 
-export const DEFAULT_LANG: Lang = "vi";
+const SOURCE_LANG: Lang = "vi";
+export const DEFAULT_LANG: Lang = "en";
 /** Header gửi kèm mọi request để máy chủ trả thông báo đúng ngôn ngữ (backend/app/i18n.py). */
 export const LANG_HEADER = "X-RB-Lang";
 const KEY = "rb-lang";
@@ -54,16 +57,21 @@ function isLang(v: unknown): v is Lang {
   return typeof v === "string" && LANGS.some((l) => l.code === v);
 }
 
-function savedLang(): Lang {
+function browserLang(): Lang {
+  const preferred = navigator.languages?.length ? navigator.languages : [navigator.language ?? ""];
+  return matchLang(preferred, LANGS.map((l) => l.code), DEFAULT_LANG);
+}
+
+function savedLang(): Lang | null {
   try {
     const v = localStorage.getItem(KEY);
-    return isLang(v) ? v : DEFAULT_LANG;
+    return isLang(v) ? v : null;
   } catch {
-    return DEFAULT_LANG;
+    return null;
   }
 }
 
-let current: Lang = DEFAULT_LANG;
+let current: Lang = SOURCE_LANG;
 let catalog: Catalog | null = null;
 const listeners = new Set<() => void>();
 
@@ -89,21 +97,20 @@ function langFromUrl(): Lang | null {
     url.searchParams.delete("lang");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     if (!isLang(v)) return null;
-    if (v === DEFAULT_LANG) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, v);
+    localStorage.setItem(KEY, v);
     return v;
   } catch {
     return null;
   }
 }
 
-/** Gọi một lần trước khi render: nạp bản dịch của ngôn ngữ đã chọn (mặc định tiếng Việt, không cần tải gì). */
+/** Gọi một lần trước khi render: nạp bản dịch của ngôn ngữ đã chọn hoặc của trình duyệt (tiếng Việt không cần tải gì). */
 export async function initLang(): Promise<void> {
-  const lang = langFromUrl() ?? savedLang();
+  const lang = langFromUrl() ?? savedLang() ?? browserLang();
   try {
     apply(lang, await loadCatalog(lang));
   } catch {
-    apply(DEFAULT_LANG, null); // không tải được bản dịch: dùng tiếng Việt
+    apply(SOURCE_LANG, null); // không tải được bản dịch: dùng tiếng Việt
   }
 }
 
@@ -112,8 +119,7 @@ export async function setLang(lang: Lang): Promise<void> {
   if (lang === current) return;
   const cat = await loadCatalog(lang);
   try {
-    if (lang === DEFAULT_LANG) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, lang);
+    localStorage.setItem(KEY, lang);
   } catch {
     /* trình duyệt chặn lưu trữ: vẫn đổi được trong phiên */
   }

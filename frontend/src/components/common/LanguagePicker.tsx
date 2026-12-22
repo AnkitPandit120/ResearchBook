@@ -6,7 +6,7 @@ import { toast } from "./ui";
 
 /**
  * Chọn ngôn ngữ giao diện: nút cờ ở thanh trên cùng, bấm mở menu 6 ngôn ngữ (tên viết bằng chính
- * ngôn ngữ đó để người nước ngoài nhận ra). Mặc định tiếng Việt; lựa chọn lưu trong trình duyệt.
+ * ngôn ngữ đó để người nước ngoài nhận ra). Mặc định theo trình duyệt; lựa chọn lưu trong trình duyệt.
  */
 export function LanguagePicker({ align = "right" }: { align?: "left" | "right" }) {
   const lang = useLang();
