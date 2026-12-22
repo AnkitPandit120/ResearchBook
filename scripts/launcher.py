@@ -17,7 +17,7 @@ Nút "Tắt" / "Cập nhật" trên giao diện: máy chủ ghi "shutdown" / "re
   update   -> thoát mã UPDATE_CODE (76): (bản npm) rsbook cài bản mới từ npm rồi chạy lại.
 
 Ngôn ngữ thông báo: biến RESEARCHBOOK_LANG (vi, en, fr, zh, es, de; rsbook truyền ngôn ngữ đang chọn), không có thì đọc
-<thư mục dữ liệu>/.lang (bản npm), mặc định tiếng Việt (start.bat / dev.bat). Bản dịch: MESSAGES ở cuối tệp.
+<thư mục dữ liệu>/.lang (bản npm), không có nữa thì theo ngôn ngữ của máy, không hỗ trợ thì tiếng Anh. Bản dịch: MESSAGES ở cuối tệp.
 """
 
 from __future__ import annotations
@@ -67,7 +67,22 @@ def norm_lang(value: str | None) -> str | None:
     return code if code in LANGS else None
 
 
-LANG = norm_lang(os.environ.get("RESEARCHBOOK_LANG")) or "vi"
+def system_lang() -> str:
+    env = os.environ
+    value = env.get("LC_ALL") or env.get("LC_MESSAGES") or env.get("LANG") or ""
+    candidates = [value]
+    if value and not re.match(r"(c|posix)([.@]|$)", value.strip(), re.I):
+        candidates = [*env.get("LANGUAGE", "").split(":"), value]
+    elif not value and IS_WIN:
+        import ctypes
+        import locale
+
+        lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        candidates = [locale.windows_locale.get(lang_id, "")]
+    return next((code for code in map(norm_lang, candidates) if code), "en")
+
+
+LANG = norm_lang(os.environ.get("RESEARCHBOOK_LANG")) or system_lang()
 
 
 def tr(vi: str, **values: object) -> str:

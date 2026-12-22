@@ -238,7 +238,7 @@ Open `http://127.0.0.1:8000`. Everything (notebooks, notes, API keys, backups, o
 
 **Does it work offline?** Reading, organising and on-device search work offline. Answers and Studio need the AI provider you configured (or a local model behind an OpenAI compatible gateway).
 
-**Which languages?** The interface supports English, Vietnamese, French, Chinese, Spanish and German. AI answers in all six (or in the language of your question); the Advanced reader searches documents in many more languages.
+**Which languages?** The interface supports English, Vietnamese, French, Chinese, Spanish and German. It follows your browser language (the terminal follows your system language) and falls back to English; you can change it at any time. AI answers in all six (or in the language of your question); the Advanced reader searches documents in many more languages.
 
 **Can my assistant read password-protected notebooks?** No. Those notebooks are only available in the web app.
 
