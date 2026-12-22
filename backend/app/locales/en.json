@@ -634,6 +634,7 @@
  },
  "Tức thì": "Instant",
  "Tự nhiên, biểu cảm nhất": "Most natural and expressive",
+ "Có thể nhập tệp TXT UTF-8 có một byte lỗi mà vẫn giữ nguyên phần văn bản đọc được.": "UTF-8 TXT files with one damaged byte can be imported while preserving the readable text.",
  "Tự nhận ngôn ngữ của máy và trình duyệt": "Follows your system and browser language",
  "Tự sao lưu dữ liệu ngay trước khi chạy bản mới. Bản sao nằm ở Cài đặt → Chi phí & sao lưu.": "Your data is backed up automatically right before a new version runs. Backups are in Settings → Costs & backup.",
  "Vector của bộ đọc hiểu không sổ tay nào đang dùng. Sau này chọn lại bộ đó thì phải đọc lại nguồn từ đầu (bộ chạy qua API có thể tốn phí).": "Vectors from understanding engines that no notebook uses. If you pick that engine again later, sources must be read again from scratch (API-based engines may cost money).",
