@@ -117,7 +117,7 @@ class _Writer:
                 parts.append(node.text)
             for child in node:
                 cname = local_name(child)
-                if cname and not self._skipped(child, cname):
+                if cname and not (_hidden(child) if cname == "math" else self._skipped(child, cname)):
                     if cname == "br":
                         parts.append(" ")
                     elif cname in _BLOCKS or cname in _HEADINGS:

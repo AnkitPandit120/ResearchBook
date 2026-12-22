@@ -385,7 +385,7 @@ async function main() {
     });
 
     // Issue #38: search_notebook over all notebooks must not swallow errors
-    const makeErrServer = (failIds) => new Promise((resolve) => {
+    const makeErrServer = (failIds, failStatus = 500) => new Promise((resolve) => {
       const s = http.createServer((req, res) => {
         const send = (code, obj) => {
           res.writeHead(code, { "Content-Type": "application/json" });
@@ -399,10 +399,11 @@ async function main() {
         }
         const m = req.url.match(/^\/api\/notebooks\/([^/]+)\/retrieve$/);
         if (m) {
-          if (failIds.includes(m[1])) return send(500, { detail: "boom" });
+          if (failIds.includes(m[1])) return send(failStatus, { detail: "boom" });
+          const top = m[1] === "a" ? 0.9 : 0.5;
           return send(200, {
             retrievers: ["fts"],
-            chunks: [{ chunk_id: 1, source_id: "s1", source_title: "Doc", content: "hit", score: 0.9 }],
+            chunks: [0, 1].map((i) => ({ chunk_id: i + 1, source_id: "s1", source_title: "Doc", content: `hit ${m[1]}${i}`, score: top - i * 0.1 })),
           });
         }
         return send(404, { detail: "not found" });
@@ -420,6 +421,28 @@ async function main() {
       });
     } finally {
       allFail.s.close();
+    }
+
+    const busy = await makeErrServer(["a", "b"], 429);
+    try {
+      const rb = await mcp({ RESEARCHBOOK_URL: busy.url }, [call("search_notebook", { query: "test" })]);
+      check("38 search_notebook giữ mã lỗi khi mọi notebook lỗi giống nhau", () => {
+        assert.strictEqual(rb[0].result.structuredContent.error.code, "RATE_LIMITED");
+        assert.strictEqual(rb[0].result.structuredContent.error.retriable, true);
+      });
+    } finally {
+      busy.s.close();
+    }
+
+    const allOk = await makeErrServer([]);
+    try {
+      const ro = await mcp({ RESEARCHBOOK_URL: allOk.url }, [call("search_notebook", { query: "test" })]);
+      check("38 search_notebook xen kẽ kết quả của các notebook theo thứ hạng", () => {
+        const order = ro[0].result.structuredContent.chunks.map((c) => c.content);
+        assert.deepStrictEqual(order, ["hit a0", "hit b0", "hit a1", "hit b1"]);
+      });
+    } finally {
+      allOk.s.close();
     }
 
     const partialFail = await makeErrServer(["b"]);

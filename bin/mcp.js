@@ -711,16 +711,17 @@ const TOOLS = [
         const results = await mapLimit(all, 4, (nb) =>
           searchOne(nb, Math.min(k, 10))
             .then((r) => ({ ok: true, value: r }))
-            .catch((err) => ({ ok: false, id: nb.id, title: nb.title, error: err?.message || String(err) }))
+            .catch((err) => ({ ok: false, id: nb.id, title: nb.title, error: err?.message || String(err), code: err?.code || "INTERNAL" }))
         );
         const succeeded = results.filter((r) => r.ok).map((r) => r.value);
         failedNotebooks = results.filter((r) => !r.ok).map(({ id, title, error }) => ({ id, title, error }));
         if (!succeeded.length) {
           const detail = failedNotebooks.map((f) => `${f.title} (${f.error})`).join("; ");
-          throw new Error(`Tìm kiếm thất bại ở tất cả ${all.length} notebook: ${detail}`);
+          const codes = [...new Set(results.map((r) => r.code))];
+          throw new UserError(`Tìm kiếm thất bại ở tất cả ${all.length} notebook: ${detail}`, codes.length === 1 ? codes[0] : "INTERNAL");
         }
         const ranked = succeeded.flatMap((r) => r.chunks.map((c, rank) => ({ c, rank })));
-        ranked.sort((a, b) => a.rank - a.rank || b.c.score - a.c.score);
+        ranked.sort((a, b) => a.rank - b.rank || b.c.score - a.c.score);
         chunks = ranked.slice(0, k).map((x) => x.c);
         retrievers = [...new Set(succeeded.flatMap((r) => r.retrievers))];
         label = `${all.length} notebook`;

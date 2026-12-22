@@ -265,6 +265,7 @@ def test_line_breaks_do_not_glue_words_in_html_epub_and_pptx(tmp_path):
         "<table>"
         "<tr><td><p>Mức phạt</p><p>Từ 1 triệu</p></td><td>Mức phạt<br>Từ 1 triệu</td></tr>"
         "<tr><td><b>Re</b>search</td><td><div>Dòng 1</div><div>Dòng 2</div></td></tr>"
+        "<tr><td>Năng lượng</td><td><math><mi>E</mi><mo>=</mo><mi>m</mi></math></td></tr>"
         "</table>"
         "</body></html>"
     )
@@ -273,6 +274,7 @@ def test_line_breaks_do_not_glue_words_in_html_epub_and_pptx(tmp_path):
     assert "## Research" in doc.text
     assert "| Mức phạt Từ 1 triệu | Mức phạt Từ 1 triệu |" in doc.text
     assert "| Research | Dòng 1 Dòng 2 |" in doc.text
+    assert "| Năng lượng | E=m |" in doc.text
 
     epub = _epub(chapters=[(
         "c1.xhtml",
