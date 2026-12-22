@@ -90,6 +90,23 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
   const [mode, setMode] = useState<RetrievalMode>("auto");
   const [estimate, setEstimate] = useState<ContextEstimate | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 80;
+    stickToBottomRef.current = atBottom;
+    setShowJumpToLatest(!atBottom);
+  };
+
+  const jumpToLatest = () => {
+    stickToBottomRef.current = true;
+    setShowJumpToLatest(false);
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  };
 
   // Ước lượng context khi đổi model / chế độ (chỉ hiện cảnh báo khi vượt ngưỡng hoặc chạm ngân sách).
   useEffect(() => {
@@ -104,11 +121,17 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
     };
   }, [notebookId, ai.model, mode, messages.data?.length, activeSession]);
 
-  // Có hội thoại: cuộn xuống tin mới nhất. Chưa hỏi gì: giữ ở đầu để thấy biểu tượng, tên, mô tả.
+  // Có hội thoại: cuộn xuống tin mới nhất khi người dùng đang ở cuối. Chưa hỏi gì: giữ ở đầu để thấy biểu tượng, tên, mô tả.
   const hasConversation = (messages.data?.length ?? 0) > 0 || !!live;
   useEffect(() => {
-    if (hasConversation) bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [hasConversation, messages.data?.length, live?.content, live?.thinking, live?.status]);
+    stickToBottomRef.current = true;
+    setShowJumpToLatest(false);
+  }, [notebookId, activeSession]);
+  useEffect(() => {
+    if (hasConversation && stickToBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [hasConversation, activeSession, messages.data?.length, live?.content, live?.thinking, live?.status]);
 
   const ask = async (question: string) => {
     const q = question.trim();
@@ -125,6 +148,8 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
         return;
       }
     }
+    stickToBottomRef.current = true;
+    setShowJumpToLatest(false);
     void send({
       question: q,
       model: ai.model.id,
@@ -158,6 +183,8 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
     const target = (modelId && ai.models?.models.find((x) => x.id === modelId)) || ai.model;
     if (!target) return;
     if (target.id !== ai.model?.id) ai.selectModel(target);
+    stickToBottomRef.current = true;
+    setShowJumpToLatest(false);
     void send({
       question,
       model: target.id,
@@ -279,7 +306,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+      <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
         <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col">
           {sessions.isPending || messages.isPending ? (
             <div className="my-auto flex justify-center py-10 text-fg-3" role="status" aria-label={t("Đang tải cuộc trò chuyện")}>
@@ -333,6 +360,17 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
 
       <div className="px-4 pb-3.5 pt-1 sm:px-6">
         <div className="mx-auto w-full max-w-5xl">
+          {showJumpToLatest && hasConversation && (
+            <div className="mb-2 flex justify-center">
+              <button
+                type="button"
+                onClick={jumpToLatest}
+                className="cursor-pointer rounded-full border border-line-strong bg-raised px-3 py-1 text-xs font-medium text-fg-2 shadow-sm transition hover:bg-subtle hover:text-fg"
+              >
+                {t("Xuống tin mới nhất")}
+              </button>
+            </div>
+          )}
           <SourceGateNotice gate={gate} onOpenSources={onOpenSources} sourcesOpen={sourcesOpen} className="mb-2" />
           {estimate?.budget?.message && (
             <div

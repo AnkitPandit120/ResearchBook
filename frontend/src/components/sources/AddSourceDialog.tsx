@@ -150,13 +150,22 @@ export default function AddSourceDialog({
 
       {tab === "file" && (
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
+          onDragEnter={(e) => {
+            e.stopPropagation();
             setDragging(true);
           }}
-          onDragLeave={() => setDragging(false)}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setDragging(true);
+          }}
+          onDragLeave={(e) => {
+            e.stopPropagation();
+            setDragging(false);
+          }}
           onDrop={(e) => {
             e.preventDefault();
+            e.stopPropagation();
             setDragging(false);
             void upload(Array.from(e.dataTransfer.files));
           }}

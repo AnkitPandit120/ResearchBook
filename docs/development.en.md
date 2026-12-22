@@ -24,7 +24,7 @@ This guide translates section 8 of the [full Vietnamese developer documentation]
 | `backend/models.json` | model list + prices |
 | `backend/app/main.py` | FastAPI, Vietnamese error handling, serves frontend/dist |
 | `backend/app/security.py` | Host allowlist, CSRF protection, body size limits, security headers |
-| `backend/app/config.py, db.py` | configuration, SQLite + migrations (migrations/001..008) |
+| `backend/app/config.py, db.py` | configuration, SQLite + migrations (migrations/*.sql) |
 | `backend/app/routers/` | notebooks, sources, folders (source folders), retrieval, chat, notes, studio, backup |
 | `backend/app/ingest/` | pdf, word, office (pptx/xlsx), odf (odt/ods/odp), epub, markup (html), text, url (SSRF protection), ocr (AI text recognition) |
 | `backend/app/services/` | chunker, ingestion (background processing), vi_text, budget (cost log, budgets), backup (backups, automatic backup before updates, notebook export/import), whatsnew (What's new, first-run guide), tokencal (provider-specific token estimate calibration), uvtool, addons, cleanup, remote + remote_server (phone access), report (bug report file) |
@@ -39,7 +39,7 @@ This guide translates section 8 of the [full Vietnamese developer documentation]
 | `frontend/src/pages/` | notebook list, notebook page, Cost & backup |
 | `frontend/src/components/` | sources, chat, studio, ai (model picker), common |
 | `frontend/src/lib/` | theme, models, cost |
-| `frontend/src/i18n/vi.ts` | Vietnamese UI strings |
+| `frontend/src/i18n/locales/*.json` | UI translations (the Vietnamese sentence is the key) |
 
 <details>
 <summary>Original repository tree (Vietnamese annotations)</summary>
@@ -64,7 +64,7 @@ backend/
   app/
     main.py             FastAPI, xử lý lỗi tiếng Việt, phục vụ frontend/dist
     security.py         Host allowlist, chống CSRF, giới hạn body, header bảo mật
-    config.py, db.py    cấu hình, SQLite + migration (migrations/001..008)
+    config.py, db.py    cấu hình, SQLite + migration (migrations/*.sql)
     routers/            notebooks, sources, folders (thư mục nguồn), retrieval, chat, notes, studio, backup
     ingest/             pdf, word, office (pptx/xlsx), odf (odt/ods/odp), epub, markup (html), text, url (chặn SSRF),
                         ocr (AI đọc chữ)
@@ -87,7 +87,7 @@ frontend/src/
   pages/                danh sách notebook, trang notebook, Chi phí & sao lưu
   components/           sources, chat, studio, ai (bộ chọn model), common
   lib/                  theme, models, cost
-  i18n/vi.ts            chuỗi giao diện tiếng Việt
+  i18n/locales/*.json   bản dịch giao diện (khoá là câu tiếng Việt)
 ```
 
 </details>
