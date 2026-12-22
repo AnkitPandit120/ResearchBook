@@ -6,6 +6,7 @@ name: Thử cài đặt (Windows / Mac / Linux)
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     tags: ["v*"]
 
