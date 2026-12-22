@@ -3,11 +3,12 @@
 # Chỉ chạy khi bấm "Run workflow" trên GitHub (tab Actions) hoặc khi được gọi từ workflow khác, để không tốn
 # phút chạy của GitHub ở mỗi lần đẩy code. Không dùng API key nào.
 name: Thử cài đặt (Windows / Mac / Linux)
- 
+
 on:
   workflow_dispatch:
   workflow_call:
-permissions
+
+permissions:
   contents: read
 
 jobs:
