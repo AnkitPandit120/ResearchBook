@@ -17,7 +17,10 @@ env:
   IMAGE: ghcr.io/researchbook-team/researchbook
 
 jobs:
+  ci: {uses: ./.github/workflows/ci.yml}
+  install: {uses: ./.github/workflows/install-test.yml}
   container:
+    needs: [ci, install]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
