@@ -663,7 +663,7 @@ function FolderSection({
                 onClick={toggle}
                 aria-label={t("Tuỳ chọn thư mục {name}", { name: folder.name })}
                 className={`cursor-pointer rounded-lg p-1 text-fg-3 transition hover:bg-muted hover:text-fg ${
-                  isOpen ? "bg-muted text-fg" : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+                  isOpen ? "bg-muted text-fg" : "opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
                 }`}
               >
                 <MoreVertical className="size-3.5" />
@@ -837,7 +837,7 @@ function SourceRow({
               }}
               aria-label={t("Tuỳ chọn nguồn")}
               className={`cursor-pointer rounded-lg p-1 text-fg-3 transition hover:bg-muted hover:text-fg ${
-                open ? "bg-muted text-fg" : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+                open ? "bg-muted text-fg" : "opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
               }`}
             >
               <MoreVertical className="size-3.5" />

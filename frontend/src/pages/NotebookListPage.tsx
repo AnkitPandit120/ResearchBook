@@ -402,7 +402,7 @@ function PinButton({ nb }: { nb: Notebook }) {
       className={`cursor-pointer rounded-lg p-1.5 transition hover:bg-subtle ${
         nb.pinned
           ? "text-accent-text"
-          : "text-fg-3 hover:text-fg sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+          : "text-fg-3 hover:text-fg sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 [@media(hover:none)]:opacity-100"
       }`}
     >
       <Pin className={`size-4 ${nb.pinned ? "fill-current" : ""}`} />
@@ -458,7 +458,7 @@ function NotebookMenu({ nb, onRename }: { nb: Notebook; onRename: () => void }) 
               toggle();
             }}
             className={`cursor-pointer rounded-lg p-1.5 text-fg-3 transition hover:bg-subtle hover:text-fg ${
-              isOpen ? "bg-subtle text-fg" : "sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+              isOpen ? "bg-subtle text-fg" : "sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 [@media(hover:none)]:opacity-100"
             }`}
           >
             <MoreVertical className="size-4" />
