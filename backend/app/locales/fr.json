@@ -414,6 +414,7 @@
   "other": "{n} passages les plus pertinents retenus."
  },
  "Lần đầu mở ResearchBook có hướng dẫn từng bước: nhập API key, chọn model, cài bộ đọc hiểu trên máy.": "À la première ouverture, ResearchBook vous guide pas à pas : saisir une clé API, choisir un modèle, installer le moteur de compréhension local.",
+ "Lần đầu mở, giao diện web theo ngôn ngữ của trình duyệt, cửa sổ lệnh theo ngôn ngữ của máy; ngôn ngữ chưa hỗ trợ thì dùng tiếng Anh.": "Au premier lancement, l'interface web suit la langue du navigateur et le terminal celle du système ; si cette langue n'est pas prise en charge, l'anglais est utilisé.",
  "Lỗi không xác định khi xử lý nguồn ({name}).": "Erreur inconnue lors du traitement de la source ({name}).",
  "MAI Code 2 Flash (xem trước)": "MAI Code 2 Flash (préversion)",
  "MAI Thinking 1 (xem trước)": "MAI Thinking 1 (préversion)",
@@ -507,6 +508,7 @@
  },
  "Nút Dọn dẹp: xoá tệp tạm và nén dữ liệu sổ tay. Với dữ liệu mẫu, phần dữ liệu sổ tay nhỏ đi khoảng một phần ba.": "Bouton Nettoyer : supprime les fichiers temporaires et compacte les données des notebooks. Sur des données de test, elles ont diminué d'environ un tiers.",
  "Nút Tạo tệp báo lỗi (Cài đặt → Giới thiệu) và lệnh rsbook report: gom phiên bản và nhật ký, tự xoá API key, để gửi cho người hỗ trợ.": "Bouton Créer un rapport de bug (Paramètres → À propos) et commande rsbook report : rassemble la version et les journaux, retire les clés API, prêt à envoyer à la personne qui vous aide.",
+ "Nếu giao diện chuyển sang tiếng Anh sau khi cập nhật, hãy bấm nút cờ ở thanh trên cùng để chọn lại ngôn ngữ một lần; lựa chọn sẽ được ghi nhớ.": "Si l'interface passe en anglais après la mise à jour, cliquez sur le drapeau dans la barre du haut pour choisir à nouveau votre langue une seule fois ; votre choix sera mémorisé.",
  "Nối ResearchBook với trợ lý AI qua MCP": "Connecter ResearchBook aux assistants IA via MCP",
  "Nội dung & chỉ mục tìm kiếm": "Contenu et index de recherche",
  "Nội dung file không phải {label} dù có đuôi tương ứng (file hỏng hoặc bị đổi đuôi).": "Le contenu du fichier n'est pas au format {label} malgré son extension (fichier endommagé ou renommé).",
@@ -632,6 +634,7 @@
  },
  "Tức thì": "Rapide",
  "Tự nhiên, biểu cảm nhất": "Le plus naturel et expressif",
+ "Tự nhận ngôn ngữ của máy và trình duyệt": "Suit la langue de votre système et de votre navigateur",
  "Tự sao lưu dữ liệu ngay trước khi chạy bản mới. Bản sao nằm ở Cài đặt → Chi phí & sao lưu.": "Vos données sont sauvegardées automatiquement juste avant le lancement d'une nouvelle version. Les sauvegardes se trouvent dans Paramètres → Coûts et sauvegarde.",
  "Vector của bộ đọc hiểu không sổ tay nào đang dùng. Sau này chọn lại bộ đó thì phải đọc lại nguồn từ đầu (bộ chạy qua API có thể tốn phí).": "Vecteurs des moteurs de compréhension qu'aucun notebook n'utilise. Si vous rechoisissez ce moteur plus tard, les sources devront être relues depuis le début (les moteurs via API peuvent être payants).",
  "Video không tồn tại hoặc đã bị gỡ.": "La vidéo n'existe pas ou a été supprimée.",

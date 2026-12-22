@@ -414,6 +414,7 @@
   "other": "Using the {n} most relevant passages."
  },
  "Lần đầu mở ResearchBook có hướng dẫn từng bước: nhập API key, chọn model, cài bộ đọc hiểu trên máy.": "The first time you open ResearchBook, a step-by-step guide helps you enter an API key, choose a model and install the on-device understanding engine.",
+ "Lần đầu mở, giao diện web theo ngôn ngữ của trình duyệt, cửa sổ lệnh theo ngôn ngữ của máy; ngôn ngữ chưa hỗ trợ thì dùng tiếng Anh.": "On first launch, the web interface follows your browser language and the terminal follows your system language; if that language isn't supported, English is used.",
  "Lỗi không xác định khi xử lý nguồn ({name}).": "Unknown error while processing the source ({name}).",
  "MAI Code 2 Flash (xem trước)": "MAI Code 2 Flash (preview)",
  "MAI Thinking 1 (xem trước)": "MAI Thinking 1 (preview)",
@@ -507,6 +508,7 @@
  },
  "Nút Dọn dẹp: xoá tệp tạm và nén dữ liệu sổ tay. Với dữ liệu mẫu, phần dữ liệu sổ tay nhỏ đi khoảng một phần ba.": "Clean up button: deletes temporary files and compacts notebook data. On sample data, notebook data shrank by about a third.",
  "Nút Tạo tệp báo lỗi (Cài đặt → Giới thiệu) và lệnh rsbook report: gom phiên bản và nhật ký, tự xoá API key, để gửi cho người hỗ trợ.": "Create bug report button (Settings → About) and the rsbook report command: collects version info and logs, strips API keys, ready to send to whoever is helping you.",
+ "Nếu giao diện chuyển sang tiếng Anh sau khi cập nhật, hãy bấm nút cờ ở thanh trên cùng để chọn lại ngôn ngữ một lần; lựa chọn sẽ được ghi nhớ.": "If the interface switches to English after updating, click the flag button in the top bar to pick your language again once; your choice will be remembered.",
  "Nối ResearchBook với trợ lý AI qua MCP": "Connect ResearchBook to AI assistants via MCP",
  "Nội dung & chỉ mục tìm kiếm": "Content & search index",
  "Nội dung file không phải {label} dù có đuôi tương ứng (file hỏng hoặc bị đổi đuôi).": "The file isn't a valid {label} even though it has that extension (the file is damaged or was renamed).",
@@ -632,6 +634,7 @@
  },
  "Tức thì": "Instant",
  "Tự nhiên, biểu cảm nhất": "Most natural and expressive",
+ "Tự nhận ngôn ngữ của máy và trình duyệt": "Follows your system and browser language",
  "Tự sao lưu dữ liệu ngay trước khi chạy bản mới. Bản sao nằm ở Cài đặt → Chi phí & sao lưu.": "Your data is backed up automatically right before a new version runs. Backups are in Settings → Costs & backup.",
  "Vector của bộ đọc hiểu không sổ tay nào đang dùng. Sau này chọn lại bộ đó thì phải đọc lại nguồn từ đầu (bộ chạy qua API có thể tốn phí).": "Vectors from understanding engines that no notebook uses. If you pick that engine again later, sources must be read again from scratch (API-based engines may cost money).",
  "Video không tồn tại hoặc đã bị gỡ.": "The video doesn't exist or has been removed.",
