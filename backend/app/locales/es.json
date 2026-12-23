@@ -643,6 +643,7 @@
  },
  "Tức thì": "Rápido",
  "Tự nhiên, biểu cảm nhất": "El más natural y expresivo",
+ "Có thể nhập tệp TXT UTF-8 có một byte lỗi mà vẫn giữ nguyên phần văn bản đọc được.": "Se pueden importar archivos TXT en UTF-8 con un byte dañado y conservar el texto legible.",
  "Tự nhận ngôn ngữ của máy và trình duyệt": "Sigue el idioma del sistema y del navegador",
  "Tự sao lưu dữ liệu ngay trước khi chạy bản mới. Bản sao nằm ở Cài đặt → Chi phí & sao lưu.": "Tus datos se copian automáticamente justo antes de ejecutar una versión nueva. Las copias están en Ajustes → Costes y copia de seguridad.",
  "Vector của bộ đọc hiểu không sổ tay nào đang dùng. Sau này chọn lại bộ đó thì phải đọc lại nguồn từ đầu (bộ chạy qua API có thể tốn phí).": "Vectores de motores de comprensión que ningún cuaderno usa. Si más adelante vuelves a elegir ese motor, habrá que leer las fuentes desde cero (los motores por API pueden tener coste).",

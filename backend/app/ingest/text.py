@@ -10,7 +10,7 @@ from .base import ExtractedDoc, IngestError, clean_text, has_meaningful_text
 
 
 def decode_bytes(data: bytes) -> str:
-    """UTF-8/UTF-16 (có BOM) trước, sau đó UTF-8, cuối cùng đoán bằng charset-normalizer."""
+    """Đọc theo BOM hoặc UTF-8, rồi dùng charset-normalizer nếu cần."""
     if data.startswith(codecs.BOM_UTF8):
         return data[len(codecs.BOM_UTF8):].decode("utf-8", errors="replace")
     if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
@@ -18,10 +18,11 @@ def decode_bytes(data: bytes) -> str:
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
-        pass
-
-    if b"\x00" in data[:8192]:
-        raise IngestError(tr("File không phải văn bản thuần (có vẻ là file nhị phân)."))
+        if b"\x00" in data[:8192]:
+            raise IngestError(tr("File không phải văn bản thuần (có vẻ là file nhị phân)."))
+        repaired = _recover_utf8(data)
+        if repaired is not None:
+            return repaired
 
     from charset_normalizer import from_bytes
 
@@ -31,6 +32,17 @@ def decode_bytes(data: bytes) -> str:
             "Không nhận dạng được bảng mã của file. Hãy lưu lại file với bảng mã UTF-8."
         ))
     return str(best)
+
+
+def _recover_utf8(data: bytes) -> str | None:
+    text = data.decode("utf-8", errors="replace")
+    # Một ký tự thay thế đã có trong tệp không phải là lỗi giải mã.
+    damaged = text.count("\ufffd") - data.count(b"\xef\xbf\xbd")
+    intact_non_ascii = sum(not char.isascii() and char != "\ufffd" for char in text)
+    # Chỉ cứu văn bản có nhiều ký tự UTF-8 hợp lệ và rất ít lỗi giải mã.
+    if intact_non_ascii >= 3 and damaged * 20 <= len(text):
+        return text
+    return None
 
 
 def extract_text_file(path: Path) -> ExtractedDoc:
