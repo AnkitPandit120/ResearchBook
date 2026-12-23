@@ -17,10 +17,10 @@ def decode_bytes(data: bytes) -> str:
         return data.decode("utf-16", errors="replace")
     try:
         return data.decode("utf-8")
-    except UnicodeDecodeError as error:
+    except UnicodeDecodeError:
         if b"\x00" in data[:8192]:
             raise IngestError(tr("File không phải văn bản thuần (có vẻ là file nhị phân)."))
-        repaired = _repair_utf8_byte(data, error)
+        repaired = _recover_utf8(data)
         if repaired is not None:
             return repaired
 
@@ -34,20 +34,15 @@ def decode_bytes(data: bytes) -> str:
     return str(best)
 
 
-def _repair_utf8_byte(data: bytes, error: UnicodeDecodeError) -> str | None:
-    if error.end - error.start != 1:
-        return None
-
-    before = data[:error.start].decode("utf-8")
-    try:
-        after = data[error.end:].decode("utf-8")
-    except UnicodeDecodeError:
-        return None
-
-    # Một byte lỗi giữa nhiều ký tự UTF-8 hợp lệ khác với văn bản mã cũ gần như toàn ASCII.
-    if sum(not char.isascii() for char in before + after) < 3:
-        return None
-    return before + "\ufffd" + after
+def _recover_utf8(data: bytes) -> str | None:
+    text = data.decode("utf-8", errors="replace")
+    # Một ký tự thay thế đã có trong tệp không phải là lỗi giải mã.
+    damaged = text.count("\ufffd") - data.count(b"\xef\xbf\xbd")
+    intact_non_ascii = sum(not char.isascii() and char != "\ufffd" for char in text)
+    # Chỉ cứu văn bản có nhiều ký tự UTF-8 hợp lệ và rất ít lỗi giải mã.
+    if intact_non_ascii >= 3 and damaged * 20 <= len(text):
+        return text
+    return None
 
 
 def extract_text_file(path: Path) -> ExtractedDoc:
