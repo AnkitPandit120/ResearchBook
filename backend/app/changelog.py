@@ -25,7 +25,6 @@ RELEASES: list[dict] = [
         "version": "1.9.13",
         "title": N_("Tự nhận ngôn ngữ của máy và trình duyệt"),
         "items": [
-            N_("Có thể nhập tệp TXT UTF-8 có một byte lỗi mà vẫn giữ nguyên phần văn bản đọc được."),
             N_("Lần đầu mở, giao diện web theo ngôn ngữ của trình duyệt, cửa sổ lệnh theo ngôn ngữ của máy; ngôn ngữ chưa hỗ trợ thì dùng tiếng Anh."),
             N_("Nếu giao diện chuyển sang tiếng Anh sau khi cập nhật, hãy bấm nút cờ ở thanh trên cùng để chọn lại ngôn ngữ một lần; lựa chọn sẽ được ghi nhớ."),
         ],

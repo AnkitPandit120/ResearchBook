@@ -35,6 +35,19 @@ def test_legacy_encoding_still_uses_detection():
     assert decode_bytes(text.encode("cp932")) == text
 
 
+@pytest.mark.parametrize("encoding,line", [
+    ("gb18030", "这是一个用于检查编码的中文注释，请不要修改这里的内容。系统会自动保存用户的设置并重新启动服务。"),
+    ("big5", "這是一個用於檢查編碼的中文註解，請不要修改這裡的內容。系統會自動儲存使用者的設定並重新啟動服務。"),
+    ("euc_kr", "이 함수는 설정 파일을 읽고 현재 값을 반환합니다. 값이 없으면 기본값을 사용합니다. 서버는 변경 후 다시 시작됩니다."),
+    ("cp932", "この関数は設定ファイルを読み込み、現在の値を返します。値がない場合は既定値を使用します。"),
+])
+def test_mostly_english_file_in_a_legacy_encoding_is_not_taken_as_damaged_utf8(encoding, line):
+    english = "This function reads the configuration file and returns the current value. " * 60
+    text = line + "\n" + english
+
+    assert decode_bytes(text.encode(encoding)) == text
+
+
 def test_damaged_utf8_does_not_hide_binary_data():
     data = "Chương một: Tài liệu nghiên cứu".encode() + b"\xff\x00"
     with pytest.raises(IngestError):

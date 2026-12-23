@@ -40,7 +40,7 @@ def _recover_utf8(data: bytes) -> str | None:
     damaged = text.count("\ufffd") - data.count(b"\xef\xbf\xbd")
     intact_non_ascii = sum(not char.isascii() and char != "\ufffd" for char in text)
     # Chỉ cứu văn bản có nhiều ký tự UTF-8 hợp lệ và rất ít lỗi giải mã.
-    if intact_non_ascii >= 3 and damaged * 20 <= len(text):
+    if intact_non_ascii >= 3 and damaged * 3 <= intact_non_ascii:
         return text
     return None
 

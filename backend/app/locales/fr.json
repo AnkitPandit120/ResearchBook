@@ -643,7 +643,6 @@
  },
  "Tức thì": "Rapide",
  "Tự nhiên, biểu cảm nhất": "Le plus naturel et expressif",
- "Có thể nhập tệp TXT UTF-8 có một byte lỗi mà vẫn giữ nguyên phần văn bản đọc được.": "Les fichiers TXT UTF-8 contenant un octet endommagé peuvent être importés tout en conservant le texte lisible.",
  "Tự nhận ngôn ngữ của máy và trình duyệt": "Suit la langue de votre système et de votre navigateur",
  "Tự sao lưu dữ liệu ngay trước khi chạy bản mới. Bản sao nằm ở Cài đặt → Chi phí & sao lưu.": "Vos données sont sauvegardées automatiquement juste avant le lancement d'une nouvelle version. Les sauvegardes se trouvent dans Paramètres → Coûts et sauvegarde.",
  "Vector của bộ đọc hiểu không sổ tay nào đang dùng. Sau này chọn lại bộ đó thì phải đọc lại nguồn từ đầu (bộ chạy qua API có thể tốn phí).": "Vecteurs des moteurs de compréhension qu'aucun notebook n'utilise. Si vous rechoisissez ce moteur plus tard, les sources devront être relues depuis le début (les moteurs via API peuvent être payants).",

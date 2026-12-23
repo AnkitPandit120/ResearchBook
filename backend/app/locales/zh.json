@@ -604,7 +604,6 @@
  "Tổng dung lượng tải lên quá lớn ({size} MB). Mỗi file tối đa {mb} MB, tối đa {n} file mỗi lần.": "上传总大小过大（{size} MB）。每个文件最大 {mb} MB，每次最多 {n} 个文件。",
  "Tức thì": "即时",
  "Tự nhiên, biểu cảm nhất": "最自然、最有表现力",
- "Có thể nhập tệp TXT UTF-8 có một byte lỗi mà vẫn giữ nguyên phần văn bản đọc được.": "导入含有一个损坏字节的 UTF-8 TXT 文件时，仍会保留可读文本。",
  "Tự nhận ngôn ngữ của máy và trình duyệt": "自动跟随系统和浏览器语言",
  "Tự sao lưu dữ liệu ngay trước khi chạy bản mới. Bản sao nằm ở Cài đặt → Chi phí & sao lưu.": "运行新版本前会自动备份数据。备份位于“设置 → 费用与备份”。",
  "Vector của bộ đọc hiểu không sổ tay nào đang dùng. Sau này chọn lại bộ đó thì phải đọc lại nguồn từ đầu (bộ chạy qua API có thể tốn phí).": "没有任何笔记本在使用的理解引擎的向量。之后若重新选择该引擎，需要从头重新读取来源（通过 API 运行的引擎可能产生费用）。",
