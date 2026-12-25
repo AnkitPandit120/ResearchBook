@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+
+from markdown_it import MarkdownIt
+from markdown_it.rules_inline import StateInline, backtick
 
 from .citation_check import page_range_label
 from .prompts import SourceRef
@@ -18,6 +21,37 @@ MAX_RANGE = 20
 QUOTE_CHARS = 300
 
 
+def _track_code_span(state: StateInline, silent: bool) -> bool:
+    # Keep raw offsets so citation matching still sees the original link and interval syntax.
+    start, before = state.pos, len(state.tokens)
+    matched = backtick(state, silent)
+    if not silent and len(state.tokens) > before and state.tokens[-1].type == "code_inline":
+        state.tokens[-1].meta["citation_span"] = (start, state.pos)
+    return matched
+
+
+_MARKDOWN = MarkdownIt("commonmark").enable("table")
+_MARKDOWN.inline.ruler.at("backticks", _track_code_span)
+
+
+def _citation_prose(text: str) -> Iterator[str]:
+    if "[" not in text:
+        return
+    for block in _MARKDOWN.parse(text):
+        if block.type == "html_block":
+            yield block.content
+        if block.type != "inline":
+            continue
+        offset = 0
+        for token in block.children or []:
+            if token.type != "code_inline":
+                continue
+            start, end = token.meta["citation_span"]
+            yield block.content[offset:start]
+            offset = end
+        yield block.content[offset:]
+
+
 def _numbers(inner: str) -> list[int]:
     nums: list[int] = []
     for part in _PART.finditer(inner):
@@ -29,28 +63,30 @@ def _numbers(inner: str) -> list[int]:
     return nums
 
 
-def _citations(text: str, max_n: int):
+def _citations(text: str, max_n: int) -> Iterator[list[int]]:
     """(các số, có phải trích dẫn) cho từng cụm [..]. Cụm NHIỀU số ([a, b], [a-b]) chỉ là trích dẫn khi mọi số đều là
     nguồn có thật - "[18, 60]" trong "tuổi từ 18 đến 60" là khoảng giá trị, giữ nguyên chữ. Đứng sau ký hiệu / từ chỉ
     khoảng (∈, =, "miền", "khoảng"...) thì không bao giờ là trích dẫn."""
-    for m in _CITE.finditer(text):
-        if _MATH_BEFORE.search(text[max(0, m.start() - 16):m.start()]):
-            continue
-        nums = _numbers(m.group(1))
-        group = len(re.findall(r"\d{1,3}", m.group(1))) > 1
-        if group and not all(1 <= n <= max_n for n in nums):
-            continue
-        yield nums
+    for prose in _citation_prose(text):
+        for m in _CITE.finditer(prose):
+            if _MATH_BEFORE.search(prose[max(0, m.start() - 16):m.start()]):
+                continue
+            nums = _numbers(m.group(1))
+            group = len(re.findall(r"\d{1,3}", m.group(1))) > 1
+            if group and not all(1 <= n <= max_n for n in nums):
+                continue
+            yield nums
+
+
+def classify_citations(text: str, known: set[int]) -> tuple[list[int], list[int]]:
+    found = dict.fromkeys(n for nums in _citations(text, len(known)) for n in nums)
+    return [n for n in found if n in known], sorted(found.keys() - known)
 
 
 def cited_numbers(text: str, max_n: int) -> list[int]:
     """Các số [n] hợp lệ (1..max_n) theo thứ tự xuất hiện lần đầu."""
-    seen: dict[int, None] = {}
-    for nums in _citations(text, max_n):
-        for n in nums:
-            if 1 <= n <= max_n:
-                seen.setdefault(n, None)
-    return list(seen)
+    used, _ = classify_citations(text, set(range(1, max_n + 1)))
+    return used
 
 
 def make_quote(content: str, limit: int = QUOTE_CHARS) -> str:
@@ -84,8 +120,7 @@ def map_citations(
 ) -> tuple[list[dict], list[int]]:
     """Trả về (citations được dùng - theo thứ tự xuất hiện, các số [n] không hợp lệ)."""
     by_n = {r.n: r for r in refs}
-    used = cited_numbers(answer, max_n=len(refs))
+    used, invalid = classify_citations(answer, set(by_n))
     labels = page_labels or {}
     citations = [citation_dict(by_n[n], labels.get(by_n[n].chunk.source_id)) for n in used]
-    invalid = sorted({n for nums in _citations(answer, len(refs)) for n in nums} - set(by_n))
     return citations, invalid

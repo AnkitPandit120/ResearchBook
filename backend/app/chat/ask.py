@@ -18,7 +18,7 @@ from ..providers.pricing import usage_cost
 from ..services import budget
 from ..services.langdetect import PROMPT_NAMES, detect
 from ..services.quick_ai import complete
-from .citations import _citations, cited_numbers, make_quote
+from .citations import classify_citations, make_quote
 from .language import NATIVE_DIRECTIVE
 from .prompts import escape, today_line
 from .service import RETRY_OTHER_MODEL_CODES, sse
@@ -205,9 +205,8 @@ def answer_turn(question: str, sources: Sequence[AskSource]) -> str:
 
 def map_ask_citations(answer: str, sources: Sequence[AskSource]) -> tuple[list[dict], list[int]]:
     by_n = {s.n: s for s in sources}
-    citations = [by_n[n].as_dict() for n in cited_numbers(answer, max_n=len(sources))]
-    invalid = sorted({n for nums in _citations(answer, len(sources)) for n in nums} - set(by_n))
-    return citations, invalid
+    used, invalid = classify_citations(answer, set(by_n))
+    return [by_n[n].as_dict() for n in used], invalid
 
 
 def _alternatives(req: AskRequest) -> list[dict]:

@@ -729,6 +729,37 @@ def test_numeric_intervals_are_not_citations():
     assert invalid == [9]                                                  # chỉ trích dẫn bịa mới bị báo
 
 
+@pytest.mark.parametrize("code", [
+    "`data[1] [99]`",
+    "``inside `data[1]` and [99]``",
+    "`data[1]\n[99]`",
+    "```python\ndata[1]\n[99]\n```",
+    "~~~~python\ndata[1]\n~~~\n[99]\n~~~~",
+    "> ```python\n> data[1]\n> [99]\n> ```",
+    "    data[1]\n    [99]",
+])
+def test_code_is_ignored_in_valid_and_invalid_citations(code):
+    from app.retrieval import RetrievedChunk
+
+    refs = number_chunks([
+        RetrievedChunk(chunk_id=i, source_id=f"s{i}", source_title=f"T{i}", source_type="pdf", position=0,
+                       content="text", char_start=0, char_end=4, page=1, page_end=1, heading=None,
+                       token_estimate=1, score=1.0)
+        for i in (1, 2)
+    ])
+    text = f"{code}\n\nEvidence [2]. Invalid [98]."
+    assert cited_numbers(text, 2) == [2]
+    citations, invalid = map_citations(text, refs)
+    assert [citation["n"] for citation in citations] == [2]
+    assert invalid == [98]
+
+
+def test_unclosed_fence_and_unmatched_inline_delimiter():
+    assert cited_numbers("Evidence [2].\n\n```python\ndata[1]", 2) == [2]
+    assert cited_numbers("An unmatched ` and evidence [1].", 2) == [1]
+    assert cited_numbers(r"Escaped \` then evidence [1].", 2) == [1]
+
+
 def test_long_history_gets_cache_point(nb, client, fake):
     """Trò chuyện dài: tin nhắn cuối của lịch sử được đánh dấu điểm cache (Anthropic đọc lại từ cache ở lượt sau);
     lịch sử ngắn thì không (ghi cache tốn thêm mà ít lợi)."""

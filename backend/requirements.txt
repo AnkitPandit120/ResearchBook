@@ -7,6 +7,7 @@ uvicorn>=0.32,<1.0
 pydantic>=2.9,<3.0
 python-dotenv>=1.0,<2.0
 python-multipart>=0.0.18      # file uploads (multipart/form-data)
+markdown-it-py>=4.4,<5.0      # CommonMark code spans and blocks in citation parsing
 
 # --- Source text extraction (all lightweight, no torch/ML) ---
 pypdf[crypto]>=5.0,<8.0       # PDF, pure Python; [crypto] opens AES-encrypted PDFs with empty password

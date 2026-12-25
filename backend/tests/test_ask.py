@@ -142,3 +142,6 @@ def test_map_ask_citations_ignores_value_ranges():
                     page_label=None, heading=None, char_start=0, char_end=3, content="abc", tokens=1)
     cites, invalid = map_ask_citations("Tuổi trong khoảng [18, 60] theo [1].", [src])
     assert [c["n"] for c in cites] == [1] and invalid == []
+
+    cites, invalid = map_ask_citations("Code: `data[1] [99]`. Bad citation [98].", [src])
+    assert cites == [] and invalid == [98]
