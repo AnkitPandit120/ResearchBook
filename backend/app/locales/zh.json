@@ -527,6 +527,7 @@
  "Sắp xếp nguồn theo tên hoặc theo loại giờ theo đúng ngôn ngữ giao diện đang dùng, và áp dụng cả cho nguồn trong từng thư mục.": "按名称或类型排序来源时，现在会遵循当前界面语言，并且同样适用于每个文件夹中的来源。",
  "Sổ tay có tài liệu {lang}: cài bộ đọc hiểu Nâng cao ở Cài đặt → Bộ cài để AI hiểu tốt hơn.": "该笔记本含有{lang}文档：请在“设置 → 扩展组件”中安装高级版理解引擎，让 AI 理解得更好。",
  "Sửa lỗi và tối ưu trải nghiệm người dùng": "修复错误并优化用户体验",
+ "Giữ nguyên mã và khoảng số khi hiển thị hoặc sao chép câu trả lời có trích dẫn.": "阅读或复制带引文的回答时，代码和数值区间会保持原样。",
  "Sửa một số lỗi khi trò chuyện, thêm nguồn và tìm kiếm.": "修复了聊天、添加来源和搜索时的一些问题。",
  "Sửa một số lỗi và tối ưu hóa trải nghiệm người dùng.": "修复了一些错误，并优化了用户体验。",
  "Tab Cài đặt → Bộ cài: tải thêm thành phần khi cần, giữ bản cài gốc nhẹ.": "“设置 → 扩展组件”标签页：按需下载额外组件，基础安装保持轻量。",

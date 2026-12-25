@@ -539,7 +539,7 @@ function AssistantMessage({
         <StoppedNotice status={m.status} />
       )}
       {m.content && m.status !== "error" && (
-        <AnswerActions content={m.content} noteId={m.note_id} onSaveNote={onSaveNote} />
+        <AnswerActions content={m.content} citations={m.citations} noteId={m.note_id} onSaveNote={onSaveNote} />
       )}
       {onAsk && m.suggestions && <Suggestions questions={m.suggestions} onAsk={onAsk} disabled={busy} />}
     </div>

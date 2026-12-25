@@ -18,6 +18,7 @@ RELEASES: list[dict] = [
             N_("Bộ cài có thêm Logo theo dịp lễ: logo đổi theo ngày lễ của nơi bạn sống, tắt được bất cứ lúc nào."),
             N_("Mở ResearchBook từ cửa sổ lệnh không còn tự bật trình duyệt: chọn “Mở ResearchBook trên trình duyệt” rồi nhấn Enter. Trong menu có thêm mục cập nhật lên bản mới."),
             N_("Chữ phụ (ngày tháng, gợi ý, ghi chú nhỏ) và chữ trên nút chính rõ hơn, dễ đọc hơn ở cả giao diện sáng và tối."),
+            N_("Giữ nguyên mã và khoảng số khi hiển thị hoặc sao chép câu trả lời có trích dẫn."),
             N_("Sửa một số lỗi khi trò chuyện, thêm nguồn và tìm kiếm."),
         ],
     },

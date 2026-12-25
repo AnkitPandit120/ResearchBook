@@ -563,6 +563,7 @@
  "Sắp xếp nguồn theo tên hoặc theo loại giờ theo đúng ngôn ngữ giao diện đang dùng, và áp dụng cả cho nguồn trong từng thư mục.": "Sorting sources by name or by type now follows the interface language you use, and also applies to the sources inside each folder.",
  "Sổ tay có tài liệu {lang}: cài bộ đọc hiểu Nâng cao ở Cài đặt → Bộ cài để AI hiểu tốt hơn.": "This notebook has documents in {lang}: install the Advanced understanding engine in Settings → Add-ons so the AI understands them better.",
  "Sửa lỗi và tối ưu trải nghiệm người dùng": "Bug fixes and user experience improvements",
+ "Giữ nguyên mã và khoảng số khi hiển thị hoặc sao chép câu trả lời có trích dẫn.": "Code and number ranges stay intact when you read or copy answers with citations.",
  "Sửa một số lỗi khi trò chuyện, thêm nguồn và tìm kiếm.": "Fixed several issues when chatting, adding sources and searching.",
  "Sửa một số lỗi và tối ưu hóa trải nghiệm người dùng.": "Fixed some bugs and improved the user experience.",
  "Tab Cài đặt → Bộ cài: tải thêm thành phần khi cần, giữ bản cài gốc nhẹ.": "Settings → Add-ons tab: download extra components when you need them, keeping the base install light.",

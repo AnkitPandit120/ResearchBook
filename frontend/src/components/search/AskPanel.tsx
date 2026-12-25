@@ -198,7 +198,9 @@ export function AskPanel({ question, onOpen }: { question: string; onOpen: (c: A
               <NotebookList citations={state.citations} />
             </>
           )}
-          {state.status === "done" && <AnswerActions content={state.content} noteId={null} />}
+          {state.status === "done" && (
+            <AnswerActions content={state.content} citations={state.citations} noteId={null} />
+          )}
         </div>
       )}
       {state.status === "stopped" && <p className="mt-2 text-xs text-fg-3">{t("Đã dừng.")}</p>}

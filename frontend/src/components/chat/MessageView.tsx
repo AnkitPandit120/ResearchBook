@@ -1,4 +1,4 @@
-import { linkCitations } from "../../lib/citations";
+import { linkCitations, plainForCopy } from "../../lib/citations";
 import { remarkInlineTags } from "../../lib/inlineTags";
 import { isValidElement, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { type Options } from "react-markdown";
@@ -24,18 +24,6 @@ import { t } from "../../i18n";
 import { SourceIcon } from "../sources/SourceIcon";
 import { CitationChip, CitationGroupChip } from "./CitationChip";
 import { MermaidBlock } from "./MermaidBlock";
-
-const MERMAID_FENCE = /```mermaid[^\n]*\n[\s\S]*?(?:\n```|$)/g;
-
-function outsideMermaid(markdown: string, fn: (part: string) => string): string {
-  let out = "";
-  let last = 0;
-  for (const m of markdown.matchAll(MERMAID_FENCE)) {
-    out += fn(markdown.slice(last, m.index)) + m[0];
-    last = m.index + m[0].length;
-  }
-  return out + fn(markdown.slice(last));
-}
 
 function mermaidCode(children: ReactNode): string | null {
   const child = Array.isArray(children) ? children[0] : children;
@@ -114,7 +102,7 @@ export function AnswerMarkdown({
 }) {
   const byN = useMemo(() => new Map((citations ?? []).map((c) => [c.n, c])), [citations]);
   const text = useMemo(
-    () => outsideMermaid(content, (part) => linkCitations(part, new Set(byN.keys()), citations !== null)),
+    () => linkCitations(content, new Set(byN.keys()), citations !== null),
     [content, byN, citations],
   );
   const openFence = ((text.match(/^```/gm) ?? []).length & 1) === 1;
@@ -334,17 +322,14 @@ export function ErrorBox({
 
 // ------------------------------------------------------------------ hành động & gợi ý
 
-/** Bỏ dấu trích dẫn [n] khi sao chép ra ngoài (không còn bấm được). */
-export function plainForCopy(content: string): string {
-  return content.replace(/\s?\[(\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*)\](?!\()/g, "").trim();
-}
-
 export function AnswerActions({
   content,
+  citations,
   noteId,
   onSaveNote,
 }: {
   content: string;
+  citations: Citation[] | null;
   noteId: string | null;
   onSaveNote?: () => Promise<void> | void;
 }) {
@@ -352,7 +337,9 @@ export function AnswerActions({
   const [saving, setSaving] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(plainForCopy(content));
+      await navigator.clipboard.writeText(
+        plainForCopy(content, new Set(citations?.map((citation) => citation.n)), citations !== null),
+      );
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {

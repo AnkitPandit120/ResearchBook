@@ -1,8 +1,11 @@
+import { fromMarkdown } from "mdast-util-from-markdown";
+
 /** Ngay trước ngoặc là ký hiệu / từ chỉ khoảng giá trị ("x ∈ [0, 1]", "miền [18, 60]"): ký hiệu toán, không phải
  * trích dẫn. Cùng quy tắc với backend (app/chat/citations.py). */
 export const MATH_BEFORE = /(?:[∈=≤≥<>]|(?:^|[^\p{L}])(?:khoảng|đoạn|miền|interval|range))\s*$/iu;
 
 const CITE_RE = /\[(\s*\d{1,3}(?:\s*(?:[,;]|[-–])\s*\d{1,3})*\s*)\](?!\()/g;
+const COPY_CITE_RE = new RegExp(`[ \\t]?${CITE_RE.source}`, "g");
 // Trích dẫn đã nhận ra, đánh dấu tạm giữa hai ký tự điều khiển (không bao giờ có trong câu trả lời).
 const OPEN = "\u0001";
 const CLOSE = "\u0002";
@@ -15,6 +18,31 @@ const ONE_RE = new RegExp(`${OPEN}([\\d.]+)${CLOSE}`, "g");
 /** Từ chừng này trích dẫn liền nhau trở lên thì gộp thành một chip gọn (bấm để xem từng cái). */
 export const GROUP_MIN = 4;
 const MAX_RANGE = 60;
+
+interface MarkdownNode {
+  type: string;
+  position?: { start: { offset?: number }; end: { offset?: number } };
+  children?: MarkdownNode[];
+}
+
+function outsideCode(markdown: string, transform: (part: string) => string): string {
+  let result = "";
+  let offset = 0;
+  function visit(node: MarkdownNode) {
+    if (node.type === "code" || node.type === "inlineCode") {
+      const start = node.position?.start.offset;
+      const end = node.position?.end.offset;
+      if (start !== undefined && end !== undefined) {
+        result += transform(markdown.slice(offset, start)) + markdown.slice(start, end);
+        offset = end;
+      }
+      return;
+    }
+    node.children?.forEach(visit);
+  }
+  visit(fromMarkdown(markdown));
+  return result + transform(markdown.slice(offset));
+}
 
 function parseInner(inner: string): number[] {
   const nums: number[] = [];
@@ -58,15 +86,27 @@ export function compressRanges(nums: number[]): string {
  * để lại ("****" khi trích dẫn nằm trong chữ đậm, "()").
  */
 export function linkCitations(markdown: string, valid: Set<number>, dropMissing: boolean): string {
-  let text = markdown.replace(CITE_RE, (whole, inner: string, offset: number, all: string) => {
+  return outsideCode(markdown, (part) => linkProse(part, valid, dropMissing));
+}
+
+export function plainForCopy(markdown: string, valid: Set<number>, dropMissing: boolean): string {
+  return outsideCode(markdown, (part) => markCitations(part, valid, dropMissing, true));
+}
+
+function markCitations(text: string, valid: Set<number>, dropMissing: boolean, forCopy: boolean): string {
+  return text.replace(forCopy ? COPY_CITE_RE : CITE_RE, (whole, inner: string, offset: number, all: string) => {
     if (MATH_BEFORE.test(all.slice(Math.max(0, offset - 16), offset))) return whole;
     const group = (inner.match(/\d{1,3}/g) ?? []).length > 1;
     const nums = parseInner(inner);
     const ok = nums.filter((n) => valid.has(n));
     if (group && ok.length !== nums.length) return whole; // không phải trích dẫn: giữ nguyên chữ
     if (!ok.length) return valid.size || dropMissing ? "" : whole;
-    return `${OPEN}${ok.join(".")}${CLOSE}`;
+    return forCopy ? "" : `${OPEN}${ok.join(".")}${CLOSE}`;
   });
+}
+
+function linkProse(markdown: string, valid: Set<number>, dropMissing: boolean): string {
+  let text = markCitations(markdown, valid, dropMissing, false);
   text = text.replace(/(^|[^*])\*\*\*\*(?!\*)/g, "$1").replace(/\(\s*\)/g, "");
 
   // Gộp chuỗi liền nhau. "[46]–[55]" (đúng hai trích dẫn nối bằng gạch) = từ 46 tới 55.
